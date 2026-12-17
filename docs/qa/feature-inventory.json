@@ -1,12 +1,10 @@
 {
   "schemaVersion": 1,
   "features": [
-    { "id": "catalog", "core": true, "paths": ["src/catalog/**", "src/pages/**", "public/images/**"] },
-    { "id": "player", "core": true, "paths": ["src/player/**"] },
-    { "id": "nightline", "core": true, "paths": ["src/games/nightline/**"] },
-    { "id": "encore", "core": true, "paths": ["src/games/encore/**"] },
-    { "id": "daily-share", "core": true, "paths": ["src/daily/**"] },
-    { "id": "save", "core": true, "foundation": true, "paths": ["src/storage/**"] },
-    { "id": "consent-analytics", "core": true, "foundation": true, "paths": ["src/analytics/**"] }
+    { "id": "home", "core": true, "paths": ["index.html", "assets/**", "404.html"] },
+    { "id": "daily-puzzle", "core": true, "paths": ["src/puzzle*"] },
+    { "id": "crossing", "core": true, "paths": ["play/duckling-crossing/**", "src/game*", "src/art*"] },
+    { "id": "save", "core": true, "foundation": true, "paths": ["src/storage*"] },
+    { "id": "share", "core": true, "paths": ["src/share*"] }
   ]
 }
