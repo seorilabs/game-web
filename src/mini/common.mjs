@@ -1,0 +1,273 @@
+import {el,t,language} from '../../assets/language.mjs'
+import {records} from './record.mjs'
+
+const id=document.body.dataset.game
+const {default:game}=await import('./'+id+'.mjs')
+const main=document.querySelector('main')
+const stat=records(id,game.lower)
+const arrows={ArrowLeft:'left',ArrowUp:'up',ArrowDown:'down',ArrowRight:'right'}
+const signs={left:'←',up:'↑',down:'↓',right:'→'}
+const btn=(action,text,cls='')=>`<button type="button" data-act="${action}" class="${cls}">${text}</button>`
+const actionLabel={
+  snake:()=>t('시작','Start'),
+  'sky-ray':()=>t('날아오르기','Fly'),
+  bricks:()=>t('공 쏘기','Launch')
+}
+main.insertAdjacentHTML('afterbegin',`<div class="tools">
+  <a href="../../#games" data-en="‹ All games">‹ 전체 게임</a>
+  <button id="sound" type="button"></button></div>`)
+main.querySelector('h1').insertAdjacentHTML('afterend','<div id="score"></div>')
+main.insertAdjacentHTML('beforeend',`<div class="stage">
+  <div id="mini-board" role="group" tabindex="0" aria-describedby="goal help"></div>
+  <div id="pause" hidden><button data-act="resume" class="primary" data-en="Resume">계속하기</button></div>
+</div>
+<div class="row" id="controls"></div>
+<p id="help" aria-live="polite"></p>
+<div class="row bottom"><span id="best"></span><button data-act="new" data-en="New game">새 판</button></div>
+<p id="warning" role="alert" hidden data-en="Best scores are available in this tab only.">지금 탭에서만 최고 기록을 볼 수 있어요.</p>
+<dialog aria-labelledby="outcome"><div id="burst" aria-hidden="true">✦　★　✦</div>
+<h2 id="outcome"></h2><p id="result"></p><p id="summary"></p>
+<button data-act="new" class="primary" data-en="Play again">다시 하기</button>
+<button id="inspect" data-en="View board">판 보기</button>
+<a href="../../#games" data-en="More games">다른 게임</a></dialog>`)
+const board=el('mini-board'),controls=el('controls'),dialog=document.querySelector('dialog')
+let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null
+let sound=true,audio
+try { sound=localStorage.getItem('seori:mini:sound')!=='off' } catch {}
+function tone(freq=432){
+  if(!sound) return
+  try {
+    audio??=new AudioContext()
+    if(audio.state==='suspended') audio.resume().catch(()=>{})
+    const wave=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
+    wave.connect(gain).connect(audio.destination)
+    wave.frequency.value=freq
+    gain.gain.setValueAtTime(.042,now)
+    gain.gain.exponentialRampToValueAtTime(.0001,now+.095)
+    wave.start()
+    wave.stop(now+.1)
+  } catch { /* Sound is optional when audio devices or autoplay are blocked. */ }
+}
+function soundLabel(){
+  el('sound').textContent=sound?t('♪ 소리 켬','♪ Sound on'):t('소리 끔','Sound off')
+  el('sound').setAttribute('aria-pressed',sound)
+}
+el('sound').onclick=()=>{
+  sound=!sound
+  try { localStorage.setItem('seori:mini:sound',sound?'on':'off') } catch {}
+  soundLabel()
+}
+const done=()=>['won','lost'].includes(state.phase)
+const value=n=>game.units(n,t)
+function end(){
+  const win=state.phase==='won'
+  const first=!recorded
+  if(first){
+    if(win||game.action) stat.update(state.score)
+    recorded=true
+    tone(win?990:218)
+    if(win&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      for(let j=0;j<16;j++){
+        const particle=document.createElement('i')
+        particle.style.cssText=`--turn:${j*22.5}deg;--hue:${j*37}`
+        el('burst').append(particle)
+        particle.onanimationend=()=>particle.remove()
+      }
+    }
+  }
+  dialog.classList.toggle('won',win)
+  el('outcome').textContent=win?t('성공했어요!','You did it!'):
+    id==='mines'?t('지뢰를 밟았어요','You hit a mine'):t('이번 판 끝!','Game over')
+  el('result').textContent=game.display(state,t)
+  el('summary').textContent=stat.best===null?'':t('최고 기록 ','Best ')+value(stat.best)
+  if(first) dialog.showModal()
+}
+
+function renderControls(){
+  if(game.action){
+    const list=id==='snake'?['left','up','down','right']:id==='bricks'?['left','right']:[]
+    const arrows=list.map(dir=>btn(dir,signs[dir],'dir')).join('')
+    controls.innerHTML=`<div class="arrows">${arrows}</div>`+
+      (paused ? btn('resume',t('계속','Resume'),'primary') : state.phase==='running'
+        ? btn('pause',t('일시정지','Pause')) : btn('start',actionLabel[id](),'primary'))
+    const names={left:t('왼쪽','Left'),right:t('오른쪽','Right'),up:t('위','Up'),down:t('아래','Down')}
+    for(const b of controls.querySelectorAll('.dir')) b.setAttribute('aria-label',names[b.dataset.act])
+  }
+  if(id==='mines'){
+    controls.innerHTML=btn('open',t('칸 열기','Reveal'),state.mark?'':'primary')+
+      btn('flag-mode',t('⚑ 깃발 꽂기','⚑ Flag'),state.mark?'primary':'')
+    for(const b of controls.children) b.setAttribute('aria-pressed',b.classList.contains('primary'))
+  }
+  if(id==='solitaire'){
+    controls.innerHTML=btn('undo',t('↶ 되돌리기','↶ Undo'))+btn('hint',t('힌트','Hint'),'primary')
+    controls.firstChild.disabled=!state.history.length
+  }
+  el('pause').hidden=!paused
+  board.inert=paused||done()
+}
+function help(){
+  if(game.message) return game.message(state,t)
+  if(id==='pairs') return ''
+  if(id==='snake') return t('방향키나 화면 버튼을 누르거나 판 위에서 밀어 보세요.','Use the arrow keys, buttons or swipe on the board.')
+  if(id==='sky-ray') return t('게임판을 누르거나 스페이스를 누르세요.','Tap the board or press Space to rise.')
+  if(state.lives<3&&state.phase==='ready') return t('공을 다시 쏘세요. 남은 벽돌부터 시작해요.','Launch again to clear the remaining bricks.')
+  return t('좌우 방향키 또는 드래그로 이동해요.','Move with the arrow keys or drag on the board.')
+}
+function render(redraw=true){
+  const focus=document.activeElement
+  const data=focus?.dataset
+  const selector=data?.pick!==undefined?`[data-pick="${data.pick}"]`:data?.act?`[data-act="${data.act}"]`:null
+  if(redraw) board.innerHTML=game.paint(state,t)
+  if(done()) end()
+  renderControls()
+  const hint=help()
+  if(el('help').textContent!==hint) el('help').textContent=hint
+  el('score').textContent=game.display(state,t)
+  el('best').textContent=t('최고 기록 ','Best ')+(stat.best===null?'—':value(stat.best))
+  el('warning').hidden=!stat.temporary
+  if(!dialog.open&&selector&&!focus.isConnected){
+    const replacement=main.querySelector(selector)
+    const next=!replacement||replacement.disabled ? board : replacement
+    next.focus({preventScroll:true})
+  }
+}
+function pause(yes){
+  if(!game.action||state.phase!=='running'||done()) return
+  paused=yes
+  held=null
+  renderControls()
+  ;(yes?el('pause').firstChild:board).focus({preventScroll:true})
+  schedule()
+}
+
+function input(action,arg){
+  if(action==='new'){
+    if(dialog.open) dialog.close()
+    state=game.create()
+    paused=recorded=false
+    held=null
+    render()
+    board.focus({preventScroll:true})
+    board.scrollIntoView({block:'nearest'})
+    schedule()
+    return
+  }
+  if(done()) return
+  if(action==='pause'||action==='resume'){ pause(action==='pause'); return }
+  if(paused) return
+  if(action==='open'||action==='flag-mode'){
+    if(state.mark===(action==='flag-mode')) return
+    action='mode'
+  }
+  const before=state.phase
+  game.move(state,action,arg)
+  render()
+  if(before!==state.phase&&!done()) board.focus({preventScroll:true})
+  schedule()
+}
+
+// Use small physics steps and discard background time on resume.
+function schedule(timestamp=performance.now()){
+  const active = game.tick && state.phase==='running' && !paused && !document.hidden &&
+    (id!=='pairs'||state.delay>0)
+  if(!active){ cancelAnimationFrame(frame); frame=0; return }
+  if(!frame){ last=timestamp; frame=requestAnimationFrame(advance) }
+}
+function advance(now){
+  let delta=Math.max(0,Math.min(.08,(now-last)/1000))
+  const phase=state.phase,score=state.score
+  let changed=false
+  if(held&&id==='bricks') game.move(state,'pad',state.pad+held*delta*285)
+  while(delta>0 && state.phase==='running'){
+    const dt=Math.min(delta,1/120)
+    if(game.tick(state,dt)!==false) changed=true
+    delta-=dt
+  }
+  if(score!==state.score && game.action) tone(790)
+  if(phase!==state.phase||id==='pairs'&&changed) render()
+  else if(changed){
+    if(id!=='mines') board.innerHTML=game.paint(state,t)
+    if(score!==state.score) el('score').textContent=game.display(state,t)
+  }
+  frame=0
+  schedule(now)
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) pause(true)
+  schedule()
+})
+window.addEventListener('blur',()=>pause(true))
+function inspect(){
+  dialog.close()
+  main.querySelector('.bottom button').focus()
+}
+el('inspect').onclick=inspect
+dialog.addEventListener('cancel',event=>{ event.preventDefault(); inspect() })
+document.addEventListener('click',e=>{
+  const button=e.target.closest('button')
+  if(!button) return
+  tone()
+  if(button.dataset.act) input(button.dataset.act)
+  if(button.dataset.pick!==undefined) input('pick',id==='solitaire'?button.dataset.pick:Number(button.dataset.pick))
+})
+board.addEventListener('contextmenu',e=>{
+  const cell=e.target.closest('[data-pick]')
+  if(id==='mines'&&cell){ e.preventDefault(); input('flag',Number(cell.dataset.pick)) }
+})
+function paddle(e){
+  const box=board.getBoundingClientRect()
+  input('pad',(e.clientX-box.left)*360/box.width)
+}
+let swipe
+board.addEventListener('pointerdown',e=>{
+  if(!game.action||!e.isPrimary||e.button!==0||paused||done()) return
+  board.setPointerCapture(e.pointerId)
+  if(id==='sky-ray'){ input('flap'); tone(550) }
+  if(id==='snake') swipe=[e.clientX,e.clientY]
+  if(id==='bricks') paddle(e)
+})
+board.addEventListener('pointermove',e=>{
+  if(!board.hasPointerCapture(e.pointerId)||paused||done()) return
+  if(id==='bricks') paddle(e)
+  if(id!=='snake'||!swipe) return
+  const dx=e.clientX-swipe[0],dy=e.clientY-swipe[1]
+  if(Math.max(Math.abs(dx),Math.abs(dy))<13) return
+  input(Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down')
+  swipe=[e.clientX,e.clientY]
+})
+
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||done()) return
+  const dir=arrows[e.key]
+  if(id==='mines'&&e.target.dataset.pick!==undefined){
+    const i=Number(e.target.dataset.pick)
+    if(e.code==='KeyF'){ e.preventDefault(); input('flag',i) }
+    if(dir){
+      e.preventDefault()
+      const j=i+{up:-7,down:7,left:-1,right:1}[dir]
+      if(Math.abs(j%7-i%7)<2) board.children[j]?.focus()
+    }
+  }
+  if(!game.action) return
+  if(e.code==='KeyP'||e.code==='Escape'){ e.preventDefault(); if(!e.repeat) pause(!paused); return }
+  if(paused) return
+  if(dir&&id!=='sky-ray'){
+    e.preventDefault()
+    if(e.repeat) return
+    if(id==='bricks'&&['left','right'].includes(dir)) held=dir==='left'?-1:1
+    input(dir)
+  }
+  if(e.code==='Space'&&(!e.target.closest('button,a')||e.target.classList.contains('dir'))){
+    e.preventDefault()
+    if(!e.repeat) input(id==='sky-ray'?'flap':'start')
+  }
+})
+window.addEventListener('keyup',e=>{ if(arrows[e.key]) held=null })
+
+language(()=>{
+  const title=main.querySelector('h1').textContent
+  board.setAttribute('aria-label',title)
+  document.title=title+' · Seori Arcade'
+  soundLabel()
+  render()
+})
