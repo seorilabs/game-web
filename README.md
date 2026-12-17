@@ -2,14 +2,28 @@
 
 [엄마한테 가자](https://game.seorilabs.com/play/duckling-crossing/)는 UTC 자정마다 세 연못이 열리는 웹 퍼즐이다. 다리의 회전 표시를 눌러 아래 아기 오리부터 위 엄마 오리까지 한 줄로 잇는다. 같은 날짜는 같은 퍼즐을 제공한다. 진행과 기록은 그 브라우저에만 저장한다.
 
+## 미니게임
+
+[미니게임 목록](https://game.seorilabs.com/#games)에서 날짜 제한 없이 시작한다. 여섯 게임은 각각 별도 주소가 있다. 첫 조작 전까지 움직이지 않고, 액션 게임은 P 키로 멈추거나 다시 시작할 수 있다. 새로고침하면 새 판이 시작된다. 각 게임의 최고 기록과 소리 설정은 현재 브라우저에 저장한다.
+
+| 주소 | 조작 | 목표 |
+|---|---|---|
+| [과일 스네이크](https://game.seorilabs.com/play/snake/) | 방향키, 버튼, 밀기 | 벽과 몸을 피해 딸기 먹기 |
+| [구름 가오리](https://game.seorilabs.com/play/sky-ray/) | 탭, 스페이스 | 구름 사이로 날아가고 별 모으기 |
+| [카드놀이](https://game.seorilabs.com/play/solitaire/) | 카드나 묶음을 고르고 목적지 누르기 | 네 무늬를 A부터 K까지 위에 모으기 |
+| [지뢰찾기](https://game.seorilabs.com/play/mines/) | 칸 열기, 표시 모드, 우클릭이나 F | 지뢰를 피해서 41칸 열기 |
+| [숲속 짝 맞추기](https://game.seorilabs.com/play/pairs/) | 그림 두 장 뒤집기 | 여덟 쌍 찾기 |
+| [별빛 벽돌깨기](https://game.seorilabs.com/play/bricks/) | 스페이스로 발사, 좌우 키나 끌기 | 공 세 개로 벽돌 32개 깨기 |
+
 ## 개발과 검증
 
-저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유를 검증한다. 두 번째 명령으로 로컬 서버를 열고 별도 터미널에서 마지막 명령을 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다.
+저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유를 검증한다. 두 번째 명령으로 로컬 서버를 열고 별도 터미널에서 마지막 두 명령을 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다.
 
 ```sh
 node --test tests/*.test.mjs
 python3 -m http.server 17649 --bind 127.0.0.1
 python3 tests/browser.py
+python3 tests/mini_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.

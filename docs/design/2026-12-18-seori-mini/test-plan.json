@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "74e1f542bd53f269821008f504f460b2d6dd1d03",
+  "changedFeatures": ["home", "mini-games", "snake", "sky-ray", "solitaire", "mines", "pairs", "bricks"],
+  "environments": ["dev"],
+  "redesign": true,
+  "foundationRerun": true,
+  "floorOverrides": [],
+  "release": { "markets": ["web"], "until": "public" }
+}

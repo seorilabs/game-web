@@ -1,0 +1,222 @@
+"""Six games, one temporary profile per engine. Only the test browser controls the shuffle."""
+from pathlib import Path
+import json
+import os
+from playwright.sync_api import sync_playwright, expect
+
+BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
+OUT = os.getenv('QA_SHOTS')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks')
+
+
+def capture(page, name):
+    if OUT:
+        page.screenshot(path=Path(OUT)/(name+'.png'),full_page=True)
+
+
+def layout(p):
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),p.url
+
+
+def shuffled(values, target):
+    result=[]
+    for i in range(len(values)-1,0,-1):
+        j=values.index(target[i])
+        assert j<=i
+        result.append((j+0.5)/(i+1))
+        values[i],values[j]=values[j],values[i]
+    return result
+
+
+def fixtures():
+    # Arrange legal ace-to-king runs. The test still plays every draw and move.
+    columns=[]
+    for n in range(1,8):
+        columns.extend(reversed(range(len(columns),len(columns)+n)))
+    cards=columns+list(reversed(range(28,52)))
+    safe=[k for k in range(49) if abs(k%7-3)>1 or abs(k//7-3)>1]
+    bombs=[8,12,22,6,34,37,45,48]
+    sequences={'solitaire':shuffled(list(range(52)),cards),
+               'mines':shuffled(safe,bombs+[k for k in safe if k not in bombs]),
+               'pairs':[.99999]*15}
+    return """(() => {
+        const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
+        if(!seq)return
+        const original=Math.random
+        Math.random=()=>seq.length?seq.shift():original()
+    })()"""
+
+
+def run(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    def action(a):
+        return tab('[data-act="'+a+'"]:visible').first
+
+    def pick(k):
+        return tab('[data-pick="'+str(k)+'"]')
+
+    def enter(game):
+        p.goto(BASE+'/play/'+game+'/')
+        tab('#mini-board').wait_for()
+        layout(p)
+        capture(p,name+'-'+game)
+
+    p.goto(BASE+'/')
+    assert tab('.mini-card').count()==6
+    assert p.title()==tab('meta[property="og:title"]').get_attribute('content')
+    assert '미니게임' in p.title()
+    tab('#language').click()
+    assert 'Mini Games' in p.title()
+    tab('#language').click()
+    assert p.evaluate('Array.from(document.images).every(img=>img.naturalWidth>0)')
+    capture(p,name+'-home')
+    for slug in GAMES:
+        tab('a[href="play/'+slug+'/"]').tap()
+        tab('#mini-board').wait_for()
+        assert p.url==BASE+'/play/'+slug+'/'
+        tab('#language').click()
+        assert tab('html').get_attribute('lang')=='en'
+        tab('.tools a').click()
+        assert p.url==BASE+'/#games'
+        tab('#language').click()
+
+    enter('snake')
+    tab('#sound').click()
+    action('start').tap()
+    expect(tab('#score')).to_contain_text('1개')
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    tab('#language').click()
+    assert '1' in tab('#score').inner_text()
+    action('resume').click()
+    tab('dialog').wait_for()
+    capture(p,name+'-result')
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    assert not tab('#pause').is_visible()
+    assert not tab('#controls').is_visible()
+    action('new').click()
+    expect(tab('#score')).to_contain_text('0')
+    action('up').tap()
+    expect(action('pause')).to_be_visible()
+    p.reload()
+    expect(tab('#best')).to_contain_text('1')
+    tab('#language').click()
+
+    enter('sky-ray')
+    pos=action('start').bounding_box()
+    for _ in range(2):
+        p.touchscreen.tap(pos['x']+pos['width']/2,pos['y']+pos['height']/2)
+        p.wait_for_timeout(200)
+    assert not tab('#pause').is_visible()
+    tab('#mini-board').tap()
+    action('pause').click()
+    action('resume').click()
+    p.keyboard.press('Space')
+    tab('dialog').wait_for()
+    tab('dialog .primary').tap()
+    expect(action('start')).to_be_visible()
+
+    enter('bricks')
+    p.keyboard.press('Space')
+    expect(tab('#score')).to_contain_text('1 / 32')
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    action('resume').click()
+    p.keyboard.press('ArrowLeft')
+    action('new').click()
+    expect(tab('#score')).to_contain_text('0 / 32')
+
+    enter('pairs')
+    pick(0).tap()
+    pick(1).tap()
+    pick(2).tap()
+    expect(tab('#score')).to_contain_text('1회')
+    expect(tab('.up')).to_have_count(0)
+    for i in range(8):
+        pick(i).click()
+        pick(i+8).click()
+    expect(tab('#outcome')).to_contain_text('성공')
+    capture(p,name+'-won')
+    tab('dialog .primary').click()
+    expect(tab('#best')).to_contain_text('9회')
+    p.reload()
+    expect(tab('#best')).to_contain_text('9회')
+
+    enter('mines')
+    action('flag-mode').tap()
+    pick(8).tap()
+    action('open').tap()
+    pick(24).tap()
+    assert pick(8).inner_text()=='⚑'
+    assert pick(24).inner_text()==''
+    capture(p,name+'-opened')
+    pick(8).press('f')
+    pick(8).click()
+    expect(tab('#outcome')).to_contain_text('지뢰')
+    p.reload()
+    pick(24).press('Enter')
+    for i in range(49):
+        if i not in (8,12,22,6,34,37,45,48) and not tab('dialog').is_visible():
+            pick(i).click()
+    expect(tab('#outcome')).to_contain_text('성공')
+
+    enter('solitaire')
+    action('hint').tap()
+    assert tab('.suggest').count()==2
+    pick('c0:0').tap()
+    pick('h0').tap()
+    action('undo').tap()
+    expect(tab('#score')).to_contain_text('0 / 52')
+    # Keyboard, then ordinary button actions for the entire remaining deck.
+    for i in range(52):
+        if i<28:
+            col=next(j for j in range(7) if i<(j+1)*(j+2)//2)
+            index=(col+1)*(col+2)//2-i-1
+            pick('c'+str(col)+':'+str(index)).press('Enter')
+        else:
+            action('draw').press('Enter')
+            pick('w').press('Enter')
+        pick('h'+str(i//13)).press('Enter')
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('52 / 52')
+    tab('dialog .primary').tap()
+    assert tab('.cover').count()==21
+
+    p.set_viewport_size({'width':320,'height':568})
+    for slug in GAMES:
+        enter(slug)
+        tab('#language').click()
+        p.evaluate("document.documentElement.style.fontSize='21px'")
+        layout(p)
+        tab('#language').click()
+    p.set_viewport_size({'width':844,'height':390})
+    for slug in GAMES:
+        enter(slug)
+        for element in ['#mini-board','#controls']:
+            box=tab(element).bounding_box()
+            assert not box or box['y']+box['height']<=390, (slug,box)
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.goto(BASE+'/play/pairs/')
+    tab('#warning').wait_for()
+    pick(0).tap()
+    pick(8).tap()
+    expect(tab('#score')).to_contain_text('1 / 8')
+    assert not errors,errors
+    p.close()
+    print(name, 'PASS all six games, UI, results, new rounds, records and blocked storage',flush=True)
+
+
+if __name__=='__main__':
+    with sync_playwright() as pw:
+        for engine in (pw.chromium,pw.webkit):
+            browser=engine.launch()
+            try:
+                run(browser,engine.name)
+            finally:
+                browser.close()

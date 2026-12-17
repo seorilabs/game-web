@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seori Arcade · 오늘의 도전</title>
-<meta name="description" content="매일 새로 열리는 세 연못에서 아기 오리와 엄마 오리를 만나게 해 주세요.">
+<title>Seori Arcade · 매일의 퍼즐과 미니게임</title>
+<meta name="description" content="매일 바뀌는 연못 퍼즐과 스네이크, 카드놀이, 지뢰찾기 등 일곱 게임을 즐기세요.">
 <meta name="theme-color" content="#f6faf6">
-<meta property="og:title" content="Seori Arcade · 오늘의 도전">
-<meta property="og:description" content="매일 새로 열리는 세 연못에서 아기 오리와 엄마 오리를 만나게 해 주세요.">
+<meta property="og:title" content="Seori Arcade · 매일의 퍼즐과 미니게임">
+<meta property="og:description" content="매일 바뀌는 연못 퍼즐과 스네이크, 카드놀이, 지뢰찾기 등 일곱 게임을 즐기세요.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://game.seorilabs.com/assets/pond.png">
 <meta property="og:image:alt" content="엄마 오리와 아기 오리 · Duckling Crossing">
@@ -19,8 +19,10 @@
 <a class="brand" href="./"><img src="assets/mark.svg" width="34" height="34" alt="">Seori Arcade</a>
 <button id="language" type="button" lang="en" data-en="한국어">English</button>
 </header>
-<main class="home">
+<main>
+<div class="home">
 <section>
+  <a class="skip" href="#games" data-en="6 mini games ↓">미니게임 6편 ↓</a>
   <div class="eyebrow"><span data-en="Daily challenge">오늘의 도전</span><time></time></div>
   <h1 data-en="Duckling Crossing">엄마한테 가자</h1>
   <p class="lead" data-en="Turn the bridges to help each duckling reach its mom. Can you cross all three ponds in fewer turns?">다리를 돌려 아기 오리를 엄마에게 데려다주세요. 세 연못을 몇 번 만에 건널 수 있을까요?</p>
@@ -28,6 +30,36 @@
   <p class="muted" data-en="Three new ponds every day at 00:00 UTC">매일 한국 시간 오전 9시에 새 연못 3개가 열려요.</p>
 </section>
 <div id="scene" role="img" aria-label="Duckling Crossing"></div>
+</div>
+<section id="games">
+<div class="row"><h2 data-en="Mini games">미니게임</h2><span class="muted" data-en="Play as often as you like">언제든 다시 한 판</span></div>
+<div class="shelf">
+  <a class="mini-card" href="play/snake/">
+    <img src="assets/snake.svg" alt="" width="360" height="300">
+    <div><h3 data-en="Berry Snake">과일 스네이크</h3><p data-en="Turn to eat berries. Avoid the walls and your tail.">방향을 바꿔 딸기를 먹으세요. 벽과 꼬리를 피하세요.</p></div>
+  </a>
+  <a class="mini-card" href="play/sky-ray/">
+    <img src="assets/sky-ray.svg" alt="" width="360" height="300">
+    <div><h3 data-en="Cloud Ray">구름 가오리</h3><p data-en="Tap to fly through gaps. Collect stars for an extra point!">눌러서 구름 사이를 지나세요. 별을 모으면 1점 더!</p></div>
+  </a>
+  <a class="mini-card" href="play/solitaire/">
+    <img src="assets/solitaire.svg" alt="" width="360" height="300">
+    <div><h3 data-en="Solitaire">카드놀이</h3><p data-en="Collect each suit from ace to king at the top. Draw from the top left.">위 칸에 무늬별로 A부터 모아요. 막히면 왼쪽 위에서 한 장 뽑으세요.</p></div>
+  </a>
+  <a class="mini-card" href="play/mines/">
+    <img src="assets/mines.svg" alt="" width="360" height="300">
+    <div><h3 data-en="Minesweeper">지뢰찾기</h3><p data-en="Open every safe square without hitting the eight mines.">지뢰 8개를 피해서 안전한 칸을 모두 여세요.</p></div>
+  </a>
+  <a class="mini-card" href="play/pairs/">
+    <img src="assets/pairs.svg" alt="" width="360" height="300">
+    <div><h3 data-en="Forest Pairs">숲속 짝 맞추기</h3><p data-en="Turn over two cards at a time to find all eight pairs.">카드를 두 장씩 뒤집어 같은 그림을 모두 찾으세요.</p></div>
+  </a>
+  <a class="mini-card" href="play/bricks/">
+    <img src="assets/bricks.svg" alt="" width="360" height="300">
+    <div><h3 data-en="Star Breaker">별빛 벽돌깨기</h3><p data-en="Launch the ball and move the paddle to break every brick.">공을 쏜 뒤 받침을 움직여 벽돌을 모두 깨세요.</p></div>
+  </a>
+</div>
+</section>
 </main>
 <footer>© Seorilabs</footer>
 <script type="module" src="assets/home.mjs"></script>
