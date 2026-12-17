@@ -21,7 +21,7 @@ export async function share(item, fallback) {
       if (e.name === 'AbortError') return
     }
   }
-  fallback([item.text,item.url].filter(Boolean).join('\n'))
+  fallback()
 }
 
 export async function card(lang, day, scores) {

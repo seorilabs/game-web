@@ -145,7 +145,9 @@ function showResults() {
   el('family').innerHTML = family()
   el('sum').textContent = values.join(' + ')+' = '+turns(total(values))
   for (const id of ['first','best']) el(id).textContent = turns(state.record[id])
-  el('manual').hidden = true
+  const item = result(lang,day,values,location.href)
+  el('text').value = [item.text,item.url].filter(Boolean).join('\n')
+  el('copied').textContent = ''
   el('image').hidden = true
   const current = ++imageGeneration
   card(lang,day,values).then(url=>{
@@ -155,14 +157,14 @@ function showResults() {
 }
 
 el('restart').onclick = () => {
+  el('manual').hidden = true
   Object.assign(state,fresh(state.record))
   persist()
   showBoard()
   el('level').focus()
 }
 
-el('share').onclick = () => share(result(lang,day,scores(),location.href), text=>{
-  el('text').value = text
+el('share').onclick = () => share(result(lang,day,scores(),location.href), ()=>{
   el('manual').hidden = false
   el('copied').textContent = ''
   el('copy').focus()

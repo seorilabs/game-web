@@ -141,7 +141,7 @@ def run(browser, name):
     p.locator("#copy").click()
     assert p.evaluate("window.copiedResult") == p.locator("#text").input_value()
     p.locator("#language").click()
-    p.locator("#share").click()
+    assert p.locator("#manual").is_visible()
     assert 'Duckling Crossing' in p.locator("#text").input_value()
     p.evaluate("document.documentElement.style.fontSize='24px'")
     layout(p)
