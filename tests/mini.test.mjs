@@ -215,3 +215,23 @@ test('AC-3 hints skip a reversible move when neither pile would open a new card'
   g.move(s,'pick','c2:2')
   assert.equal(s.columns[2].at(-1),2)
 })
+
+test('AC-3 no useful hint does not mean there are no legal moves',async()=>{
+  const {default:g}=await import('../src/mini/solitaire.mjs')
+  const s=g.create()
+  // 6♠ can move from 7♥ to 7♦ and back. Neither move reveals another card.
+  s.homes=[4,5,9,5].map((count,i)=>Array.from({length:count},(_,j)=>13*i+j))
+  const open=[[19,5],[45],[11],[37],[8],[21],[47]]
+  const dealt=new Set([...open.flat(),...s.homes.flat()])
+  const rest=Array.from({length:52},(_,i)=>i).filter(card=>!dealt.has(card))
+  s.columns=open.map((cards,i)=>[...rest.splice(0,i),...cards])
+  s.stock=rest
+  assert.equal(rest.length,0)
+  g.move(s,'hint')
+  assert.deepEqual(s.tip,[])
+  assert.match(g.message(s,ko=>ko),/추천/)
+  assert.match(g.message(s,(_,en)=>en),/hint/i)
+  g.move(s,'pick','c0:1')
+  g.move(s,'pick','c1:1')
+  assert.equal(s.columns[1].at(-1),5)
+})

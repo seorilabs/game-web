@@ -125,7 +125,7 @@ export default {create,move,paint,lower:true,
   display:(s,t)=>s.homes.flat().length+' / 52 · '+s.score+t('수',s.score===1?' move':' moves'),
   units:(n,t)=>n+t('수',' moves'),
   message(s,t){
-    if(s.tip?.length===0) return t('옮길 수가 없어요. 되돌리거나 새 판을 시작하세요.','No forward move. Undo or deal again.')
+    if(s.tip?.length===0) return t('추천할 수를 찾지 못했어요. 막히면 한 수 되돌려 보세요.','No hint available. If you’re stuck, try Undo.')
     if(s.tip?.[0]==='draw') return t('왼쪽 위 더미를 누르세요.','Tap the deck at the top left.')
     if(s.tip) return t('표시한 1번을 누른 뒤 2번을 누르세요.','Tap marker 1, then marker 2.')
     if(s.choice) return t('놓을 곳을 고르세요. 같은 카드를 누르면 취소해요.','Choose a destination. Tap the card again to cancel.')

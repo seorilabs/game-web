@@ -98,6 +98,7 @@ def run(browser,name):
     capture(p,name+'-result')
     tab('#inspect').click()
     assert not tab('dialog').is_visible()
+    assert not tab('#pause').is_visible()
     assert not tab('#controls').is_visible()
     action('new').click()
     expect(tab('#score')).to_contain_text('0')
