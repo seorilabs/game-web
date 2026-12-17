@@ -68,6 +68,11 @@ def run(browser,name):
 
     p.goto(BASE+'/')
     assert tab('.mini-card').count()==6
+    assert p.title()==tab('meta[property="og:title"]').get_attribute('content')
+    assert '미니게임' in p.title()
+    tab('#language').click()
+    assert 'Mini Games' in p.title()
+    tab('#language').click()
     assert p.evaluate('Array.from(document.images).every(img=>img.naturalWidth>0)')
     capture(p,name+'-home')
     for slug in GAMES:
@@ -93,6 +98,7 @@ def run(browser,name):
     capture(p,name+'-result')
     tab('#inspect').click()
     assert not tab('dialog').is_visible()
+    assert not tab('#controls').is_visible()
     action('new').click()
     expect(tab('#score')).to_contain_text('0')
     action('up').tap()
@@ -102,6 +108,11 @@ def run(browser,name):
     tab('#language').click()
 
     enter('sky-ray')
+    pos=action('start').bounding_box()
+    for _ in range(2):
+        p.touchscreen.tap(pos['x']+pos['width']/2,pos['y']+pos['height']/2)
+        p.wait_for_timeout(200)
+    assert not tab('#pause').is_visible()
     tab('#mini-board').tap()
     action('pause').click()
     action('resume').click()
@@ -183,6 +194,12 @@ def run(browser,name):
         p.evaluate("document.documentElement.style.fontSize='21px'")
         layout(p)
         tab('#language').click()
+    p.set_viewport_size({'width':844,'height':390})
+    for slug in GAMES:
+        enter(slug)
+        for element in ['#mini-board','#controls']:
+            box=tab(element).bounding_box()
+            assert not box or box['y']+box['height']<=390, (slug,box)
     p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
     p.goto(BASE+'/play/pairs/')
     tab('#warning').wait_for()

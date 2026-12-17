@@ -84,7 +84,17 @@ function end(){
 }
 
 function renderControls(){
-  if(game.action){
+  controls.hidden=done()
+  main.querySelector('.bottom button').classList.toggle('primary',done())
+  board.inert=paused||done()
+  el('pause').hidden=!paused
+  if(done()) return
+  if(id==='sky-ray'){
+    // Reserve both slots from the first frame so repeat taps always lift.
+    controls.innerHTML=btn('start',actionLabel[id](),'primary')+
+      (paused?btn('resume',t('계속','Resume')):btn('pause',t('일시정지','Pause')))
+    controls.lastChild.disabled=state.phase==='ready'
+  } else if(game.action){
     const list=id==='snake'?['left','up','down','right']:id==='bricks'?['left','right']:[]
     const arrows=list.map(dir=>btn(dir,signs[dir],'dir')).join('')
     controls.innerHTML=`<div class="arrows">${arrows}</div>`+
@@ -102,10 +112,9 @@ function renderControls(){
     controls.innerHTML=btn('undo',t('↶ 되돌리기','↶ Undo'))+btn('hint',t('힌트','Hint'),'primary')
     controls.firstChild.disabled=!state.history.length
   }
-  el('pause').hidden=!paused
-  board.inert=paused||done()
 }
 function help(){
+  if(done()) return el('outcome').textContent
   if(game.message) return game.message(state,t)
   if(id==='pairs') return ''
   if(id==='snake') return t('방향키나 화면 버튼을 누르거나 판 위에서 밀어 보세요.','Use the arrow keys, buttons or swipe on the board.')

@@ -50,6 +50,13 @@ export function hint(s){
     if(first!==undefined && allowed(s,from,'h'+suit(first))) return [from,'h'+suit(first)]
   }
   for(const from of sources){
+    // Don't keep shuttling a stack between two equal ranks. Exposing a
+    // face-up card is useful when it can be collected immediately.
+    if(from!=='w'){
+      const index=Number(from.split(':')[1])
+      const below=pile(s,from)[index-1]
+      if(index>s.hidden[+from[1]] && rank(below)!==s.homes[suit(below)].length) continue
+    }
     for(const [col,cards] of s.columns.entries()){
       if(!cards.length && from.endsWith(':0')) continue
       const to='c'+col+':'+Math.max(0,cards.length-1)

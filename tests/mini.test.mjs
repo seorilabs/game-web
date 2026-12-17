@@ -198,3 +198,20 @@ test('AC-2 brick edge never breaks adjacent bricks on the same bounce at differe
     assert.ok(s.vy>0)
   }
 })
+
+test('AC-3 hints skip a reversible move when neither pile would open a new card',async()=>{
+  const {default:g,hint}=await import('../src/mini/solitaire.mjs')
+  const s=g.create()
+  const faceUp=[2,16,42,6,32,22,48]
+  const rest=Array.from({length:52},(_,i)=>i).filter(i=>!faceUp.includes(i))
+  s.columns=faceUp.map((card,i)=>[...rest.splice(0,i),card])
+  s.stock=rest
+  const advice=hint(s)
+  assert.deepEqual(advice,['c0:0','c1:1'])
+  for(const id of advice) g.move(s,'pick',id)
+  assert.deepEqual(hint(s),['draw'])
+  // A player can still rearrange the visible cards.
+  g.move(s,'pick','c1:2')
+  g.move(s,'pick','c2:2')
+  assert.equal(s.columns[2].at(-1),2)
+})
