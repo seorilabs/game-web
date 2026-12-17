@@ -5,6 +5,13 @@
     { "id": "daily-puzzle", "core": true, "paths": ["src/puzzle*"] },
     { "id": "crossing", "core": true, "paths": ["play/duckling-crossing/**", "src/game*", "src/art*"] },
     { "id": "save", "core": true, "foundation": true, "paths": ["src/storage*"] },
-    { "id": "share", "core": true, "paths": ["src/share*"] }
+    { "id": "share", "core": true, "paths": ["src/share*"] },
+    { "id": "mini-games", "core": true, "paths": ["src/mini/common*", "src/mini/record*"] },
+    { "id": "snake", "core": true, "paths": ["play/snake/**", "src/mini/snake*"] },
+    { "id": "sky-ray", "core": true, "paths": ["play/sky-ray/**", "src/mini/sky-ray*"] },
+    { "id": "solitaire", "core": true, "paths": ["play/solitaire/**", "src/mini/solitaire*"] },
+    { "id": "mines", "core": true, "paths": ["play/mines/**", "src/mini/mines*"] },
+    { "id": "pairs", "core": true, "paths": ["play/pairs/**", "src/mini/pairs*"] },
+    { "id": "bricks", "core": true, "paths": ["play/bricks/**", "src/mini/bricks*"] }
   ]
 }

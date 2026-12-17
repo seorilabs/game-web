@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>미니게임 여섯 편</title>
+<style>
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --ink: #1f2a29;
+  --muted: #5a6866;
+  --line: #d5dddb;
+  --accent: #2b6f7b;
+  --accent-soft: #e0eeef;
+  --ok: #2f7a45;
+  --warn: #9a6512;
+  --bad: #a33a32;
+  --sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131a1a;
+    --surface: #1c2525;
+    --ink: #e2eae8;
+    --muted: #9eaeab;
+    --line: #314140;
+    --accent: #7cc2cc;
+    --accent-soft: #213a3d;
+    --ok: #7fcf95;
+    --warn: #e6b866;
+    --bad: #f08a80;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.65 var(--sans);
+  /* 한국어는 어절 단위로 줄을 바꾸고, 긴 경로나 영문 토큰만 필요할 때 끊는다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  padding: 32px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 44px; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 머리말: 무엇을 판단하는 페이지인지 첫 화면에서 보이게 한다. */
+header { display: grid; gap: 10px; max-width: 46rem; }
+.eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--accent); }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); line-height: 1.2; font-weight: 800; text-wrap: balance; }
+h2 { margin: 0; font-size: 21px; font-weight: 800; text-wrap: balance; }
+h3 { margin: 0; font-size: 16px; font-weight: 700; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+h3 small { font-weight: 400; font-size: 14px; color: var(--muted); }
+p { margin: 0; }
+.lead, .muted { color: var(--muted); }
+
+section { display: grid; gap: 16px; }
+section > .intro { display: grid; gap: 6px; max-width: 46rem; }
+
+main{max-width:930px;gap:24px;grid-template-columns:minmax(0,1fr)}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+button{font:700 .95rem/1.4 var(--sans);cursor:pointer;color:var(--ink);padding:0 0 10px;background:var(--surface);border:2px solid transparent;border-radius:16px;overflow:hidden}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);box-shadow:0 4px var(--accent)}
+button svg{width:100%;display:block;margin-bottom:8px}
+#compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+article h2{margin-bottom:10px}
+.phone{background:#faffe9;color:#154b42;padding:21px;box-shadow:inset 0 0 0 1px #d6e6c8,0 7px 12px #163c3310;border-radius:28px;display:flex;flex-direction:column;gap:14px;line-height:1.45}
+.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+strong{font:900 clamp(1.1rem,3vw,1.55rem) "Arial Rounded MT Bold","Apple SD Gothic Neo",sans-serif;letter-spacing:-.05em}
+.badge,.keys span{font-weight:800;background:#fffef2;box-shadow:0 3px #abc8a3;border:1px solid #cbdebe;border-radius:24px;padding:5px 12px;font-size:14px}
+.keys{display:flex;gap:5px}
+.field{border-radius:18px;display:block;width:100%;box-shadow:0 5px #759c71}
+.action{background:linear-gradient(#268e72,#12614e);box-shadow:0 4px #094534,inset 0 2px #69bf9b;border-radius:16px;padding:11px 14px;color:white;font-weight:800;text-align:center;flex:1}
+.attempts{font-weight:700;padding:8px 0}.night{background:#171732;box-shadow:inset 0 0 0 3px #403973;color:#f5f2ff;border-radius:10px}
+.night strong{font-family:var(--mono);text-shadow:2px 2px #984dae}
+.night .field{border-radius:4px;box-shadow:0 0 0 2px #8275df,0 0 14px #8064f551}
+.night .badge,.night .keys span{border-radius:6px;background:#2f2857;color:#fed77d;box-shadow:0 3px #6355b2;border-color:#605491;font-family:var(--mono)}
+.night .action{background:#95f2f1;color:#171732;box-shadow:0 4px #3bafc1,inset 0 2px white;border-radius:6px}
+.night .controls{order:-1}
+.night .line{order:-2}
+small{font-size:.84rem}
+@media(max-width:740px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}#compare{grid-template-columns:1fr}.phone{padding:15px}main{max-width:460px}body{padding-top:20px}}
+</style></head>
+<body><main><header>
+<div class="eyebrow">SEORI ARCADE　·　시안 1</div>
+<h1>미니게임 여섯 편</h1>
+<p>게임을 골라 두 화면을 비교하세요. 같은 규칙과 예시 기록을 두 가지 분위기로 그렸어요.</p></header>
+<nav aria-label="게임 선택"></nav>
+<div id="compare"></div>
+<section><h2>홈에서는 어떻게 고를까?</h2>
+<p>오늘의 오리 퍼즐은 위쪽에 그대로 두고, 그 아래에 여섯 게임의 그림과 첫 조작을 보여 줍니다. 게임을 고르면 곧바로 게임판이 열립니다.</p>
+<p class="muted">그림과 조작 위치를 보는 시안입니다. 숫자는 상태를 보여 주기 위한 예시입니다.</p>
+</section></main>
+<script>
+const games=[
+ ['과일 스네이크','방향을 바꿔 딸기를 먹으세요. 벽과 꼬리를 피하세요.','딸기 0개','시작','←　↑　↓　→'],
+ ['구름 가오리','눌러서 구름 사이를 지나세요. 별을 모으면 1점 더!','0점','날아오르기','탭 또는 스페이스'],
+ ['카드놀이','위 칸에 무늬별로 A부터 모아요. 막히면 왼쪽 위에서 한 장 뽑으세요.','0 / 52','힌트','카드를 누른 뒤 놓을 곳 선택'],
+ ['지뢰찾기','숫자는 주변 여덟 칸의 지뢰 수예요. 안전한 칸을 여세요.','깃발 1 / 8','칸 열기','깃발 꽂기'],
+ ['숲속 짝 맞추기','카드를 두 장씩 뒤집어 같은 그림을 모두 찾으세요.','2 / 8쌍','카드 2장 선택','새 판'],
+ ['별빛 벽돌깨기','공을 쏜 뒤 받침을 움직여 벽돌을 모두 깨세요.','기회 3번','공 쏘기','좌우 키 또는 끌기']]
+const loop=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+function picture(i,night=false,mini=false){
+ const ink=night?'#b2f9ff':'#19735d',light=night?'#322e60':'#c7e99a',base=night?'#201f41':'#bde48e',bright=night?'#97f7f1':'#ffefac',edge=night?'#5a568f':'#aed47c'
+ const rect=(x,y,w,h,c,r=6)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${night?1:r}" fill="${c}"/>`
+ const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
+ const mark=(x,y,s,c,size)=>`<text text-anchor="middle" x="${x}" y="${y}" font-weight="900" font-family="system-ui" fill="${c}" font-size="${size}">${s}</text>`
+ let art=rect(0,0,360,300,base,0)
+ if(i===0){
+ art+=loop(120,k=>rect(30*(k%12),30*Math.floor(k/12),30,30,((k%12+Math.floor(k/12))%2?base:light),0))
+ art+=`<path d="M45 195H105V135H165" fill="none" stroke="#15574d" stroke-width="29" stroke-linejoin="round" stroke-linecap="round"/>`
+ art+=loop(7,j=>{const [a,b]=[[45,195],[75,195],[105,195],[105,165],[105,135],[135,135],[165,135]][j];return rect(a-14,b-16,28,28,j%2?ink:night?'#72bdf6':'#339b74',12)})
+ art+=rect(146,114,38,36,ink,14)+dot(171,124,5,'white')+dot(171,141,5,'white')+dot(173,124,2,'#183844')+dot(173,141,2,'#183844')
+ art+=`<path d="M183 131l9 1 5 -3m-5 3 5 4" stroke="#f45259" fill="none" stroke-width="2"/>`
+ art+=loop(3,k=>dot(212+k*15,133,2.7,ink))+`<path d="M271 151Q240 122 270 122Q300 122 271 151" stroke="#a4364b" stroke-width="2" fill="#ff5d61"/><path d="M269 125l-10 -9 10 3 7 -7 -1 9 10 1 -9 5" fill="#368354"/>`+dot(265,131,2,'#fff6d6')+dot(275,137,2,'#fff6d6')
+ } else if(i===1){
+ art=rect(0,0,360,300,night?'#262554':'#8cdded',0)
+ art+=loop(21,k=>dot(k*83%360,k*37%300,k%3+1,'#ffffff77'))
+ const cloud=(x,y)=>loop(5,k=>dot(x+(k-2)*18,y+Math.abs(k-2)*12,34,night?'#7770bd':'#fff7dd'))
+ art+=cloud(267,23)+cloud(267,227)+cloud(267,277)+cloud(40,270)+mark(266,159,'★','#ffb52b',43)
+ art+=`<path d="M25 187Q78 146 54 91Q100 139 133 128Q166 145 124 166L72 205L83 168Z" fill="${night?'#68cfff':'#3882c9'}" stroke="#265386" stroke-width="3"/><path d="M85 164Q122 174 145 147Q122 154 85 164" fill="#e1faff"/>`+dot(128,140,4,'#142348')
+ }else if(i===2){
+ art=rect(0,0,360,300,night?'#28254d':'#27826a',0)
+ const card=(x,y,n,s)=>rect(x,y,44,65,'#fffdf3',5)+(n?mark(x+15,y+20,n,'♥♦'.includes(s)?'#ca3542':'#1a2549',18)+mark(x+24,y+51,s,'♥♦'.includes(s)?'#ca3542':'#1a2549',28):rect(x+3,y+3,38,59,night?'#9c6cdc':'#336eab',3)+mark(x+22,y+40,'✦','#c5ecff',25))
+ art+=card(8,13)+loop(4,k=>rect(157+49*k,13,44,65,'#ffffff2b')+mark(179+49*k,55,'♠♥♣♦'[k],'#ffffff96',28))
+ art+=loop(7,k=>loop(k,j=>card(8+50*k,95+j*17))+card(8+50*k,95+k*17,'58AJ4K3'[k],'♦♣♥♥♣♠♥'[k]))
+ }else if(i===3){
+ art=rect(0,0,360,300,night?'#2c2251':'#f4dda9',0)+loop(49,k=>{
+ let a=34+k%7*42,b=5+Math.floor(k/7)*42
+ let num={8:1,9:1,10:1,15:1,16:0,17:2,22:1,23:1,24:2}[k]
+ return num===undefined?rect(a,b+3,39,37,night?'#424382':'#579778')+rect(a,b,39,35,night?'#716dc5':'#8ec890')+(k===11?mark(a+20,b+27,'⚑',night?'#fff583':'#c73541',28):''):num?mark(a+19,b+27,num,num===1?(night?'#8bc9ff':'#15578e'):ink,23):''})
+ }else if(i===4){
+ art=rect(0,0,360,300,night?'#24244e':'#ffe1c3',0)+loop(16,k=>{
+ const x=36+k%4*73,y=8+Math.floor(k/4)*72,s={1:'✿',6:'★',9:'✿',11:'★'}[k]
+ return rect(x,y+4,66,63,night?'#7153a5':'#ba7262',12)+rect(x,y,66,62,s?'#fff9e2':night?'#9274cd':'#f18471',12)+mark(x+33,y+43,s||'?',s?s==='★'?'#f4951c':'#ef5775':'#fff7e2',34)})
+ }else{
+ art=rect(0,0,360,300,night?'#1b1a38':'#29475b',0)+loop(40,k=>dot(k*83%359,k*37%299,k%2+1,'#ffffff70'))
+ art+=loop(32,j=>{let x=14+42*(j%8),y=26+24*Math.floor(j/8);return rect(x,y+3,38,18,'#081636')+rect(x,y,38,18,['#ff747b','#ffb653','#89d695','#5db4e5'][j%4],5)+rect(x+4,y+2,30,3,'#ffffff66')})
+ art+=rect(136,259,88,14,bright)+dot(180,246,9,'#fff')+loop(7,k=>dot(190+k*7,230-k*10,2.8,'#ffffffa6'))
+ }
+ return `<svg class="${mini?'thumb':'field'}" aria-hidden="true" viewBox="0 0 360 300">${art}</svg>`
+}
+function compare(i){
+ const [title,hint,token,action,keys]=games[i]
+ document.querySelectorAll('nav button').forEach((b,n)=>b.setAttribute('aria-pressed',i===n))
+ document.querySelector('#compare').innerHTML=[false,true].map(n=>`<article><h2>${n?'B　네온 오락실':'A　숲속 놀이터'}</h2>
+ <div class="phone ${n?'night':''}"><div class="line"><strong>${title}</strong><span class="badge">${token}</span></div>
+ <p>${hint}</p>${picture(i,n)}
+ <div class="controls"><div class="keys"><span>${keys}</span></div><div class="${i===4?'attempts':'action'}" >${action}</div></div></div></article>`).join('')
+}
+document.querySelector('nav').innerHTML=games.map(([title],i)=>`<button>${picture(i,false,true)}${title}</button>`).join('')
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>compare(i))
+compare(0)
+</script></body></html>
