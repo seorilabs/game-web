@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seori Arcade · 오늘의 도전</title>
+<meta name="description" content="매일 새로 열리는 세 연못에서 아기 오리와 엄마 오리를 만나게 해 주세요.">
+<meta name="theme-color" content="#f6faf6">
+<meta property="og:title" content="Seori Arcade · 오늘의 도전">
+<meta property="og:description" content="매일 새로 열리는 세 연못에서 아기 오리와 엄마 오리를 만나게 해 주세요.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://game.seorilabs.com/assets/pond.png">
+<meta property="og:image:alt" content="엄마 오리와 아기 오리 · Duckling Crossing">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="./"><img src="assets/mark.svg" width="34" height="34" alt="">Seori Arcade</a>
+<button id="language" type="button" lang="en" data-en="한국어">English</button>
+</header>
+<main class="home">
+<section>
+  <div class="eyebrow"><span data-en="Daily challenge">오늘의 도전</span><time></time></div>
+  <h1 data-en="Duckling Crossing">엄마한테 가자</h1>
+  <p class="lead" data-en="Turn the bridges to help each duckling reach its mom. Can you cross all three ponds in fewer turns?">다리를 돌려 아기 오리를 엄마에게 데려다주세요. 세 연못을 몇 번 만에 건널 수 있을까요?</p>
+  <a class="primary" href="play/duckling-crossing/"><span data-en="Play today’s puzzle">오늘의 퍼즐 풀기</span><span aria-hidden="true">→</span></a>
+  <p class="muted" data-en="Three new ponds every day at 00:00 UTC">매일 한국 시간 오전 9시에 새 연못 3개가 열려요.</p>
+</section>
+<div id="scene" role="img" aria-label="Duckling Crossing"></div>
+</main>
+<footer>© Seorilabs</footer>
+<script type="module" src="assets/home.mjs"></script>
+</body>
+</html>

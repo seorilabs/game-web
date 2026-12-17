@@ -1,0 +1,80 @@
+name: Seori Arcade
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: seorilabs-x64
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.16.0
+          check-latest: false
+      - run: node --test tests/*.test.mjs
+
+  verify:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: seorilabs-x64
+    timeout-minutes: 10
+    permissions:
+      contents: write # Required to read draft Release assets. No candidate scripts run here.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: seorilabs/.github
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.16.0
+          check-latest: false
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Verify full regression and approval for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release/verify-development-evidence.mjs \
+            --repo "$GITHUB_REPOSITORY" --tag development-evidence \
+            --sha "$GITHUB_SHA" --target web --phase before-deploy
+
+  package:
+    needs: verify
+    runs-on: seorilabs-x64
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir _build
+          cp -R index.html 404.html assets src play _build/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _build
+
+  publish:
+    needs: package
+    runs-on: seorilabs-x64
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
