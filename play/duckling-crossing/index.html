@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엄마한테 가자 · Seori Arcade</title>
+<meta name="description" content="다리를 돌려 엄마 오리까지 길을 이으세요. 매일 세 연못을 건너고 친구와 기록을 나눠 보세요.">
+<meta name="theme-color" content="#f6faf6">
+<meta property="og:title" content="엄마한테 가자 · Seori Arcade">
+<meta property="og:description" content="다리를 돌려 엄마 오리까지 길을 이으세요. 매일 세 연못을 건너고 친구와 기록을 나눠 보세요.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://game.seorilabs.com/assets/pond.png">
+<meta property="og:image:alt" content="엄마 오리와 아기 오리 · Duckling Crossing">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="../../"><img src="../../assets/mark.svg" width="34" height="34" alt="">Seori Arcade</a>
+<button id="language" type="button" lang="en" data-en="한국어">English</button>
+</header>
+<main class="game">
+  <div class="eyebrow"><span data-en="Duckling Crossing">엄마한테 가자</span><time></time></div>
+  <p id="notice" role="status" hidden data-en="That date isn’t available. Here are today’s ponds.">열 수 없는 날짜라 오늘의 연못을 가져왔어요.</p>
+  <a id="today" href="./" hidden data-en="Open today’s puzzle →">오늘의 퍼즐로 이동 →</a>
+  <section id="play">
+    <div class="row">
+      <h1 id="level" tabindex="-1"></h1>
+      <div id="counter" role="status"></div>
+    </div>
+    <p class="goal" data-en="Tap a bridge with a ↻ to make a path to Mom.">↻ 표시가 있는 다리를 돌려 엄마까지 길을 이으세요.</p>
+    <div id="board" role="group" aria-describedby="hint"></div>
+    <div class="row status">
+      <p id="hint" aria-live="polite"></p>
+      <button id="next" class="primary" hidden data-en="Next pond →">다음 연못 →</button>
+    </div>
+  </section>
+  <section id="results" hidden>
+    <div id="family" aria-hidden="true"></div>
+    <h1 id="congrats" tabindex="-1" data-en="Three families reunited!">세 가족을 만났어요!</h1>
+    <p id="sum"></p>
+    <div class="scores">
+      <div><span data-en="First finish">처음 기록</span><strong id="first"></strong></div>
+      <div><span data-en="Best finish">최고 기록</span><strong id="best"></strong></div>
+    </div>
+    <button id="share" class="primary" data-en="Share result">결과 공유</button>
+    <div id="manual" hidden>
+      <label for="text" data-en="Copy your result or select the text below.">결과를 복사하거나 아래 문구를 직접 선택하세요.</label>
+      <textarea readonly id="text" rows="5"></textarea>
+      <button id="copy" data-en="Copy text">문구 복사</button>
+      <p id="copied" role="status"></p>
+    </div>
+    <div class="row">
+      <a id="image" hidden data-en="Save image">이미지 저장</a>
+      <button id="restart" data-en="Play again">다시 도전</button>
+    </div>
+    <p class="muted" data-en="Three new ponds every day at 00:00 UTC">매일 한국 시간 오전 9시에 새 연못 3개가 열려요.</p>
+  </section>
+  <p id="temporary" role="alert" hidden data-en="Couldn’t save your progress. You can keep playing in this tab.">진행을 저장하지 못했어요. 지금 탭에서 계속할 수 있어요.</p>
+</main>
+<script type="module" src="../../src/game.mjs"></script>
+</body>
+</html>
