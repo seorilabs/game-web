@@ -134,7 +134,7 @@ def run(browser, name):
     p.locator("#copy").click()
     assert p.locator("#text").evaluate("t=>t.selectionEnd-t.selectionStart===t.value.length")
     p.evaluate("""() => {
-        Object.defineProperty(navigator,'share',{value:undefined})
+        Object.defineProperty(navigator,'share',{configurable:true,value:undefined})
         Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copiedResult=text}})
     }""")
     p.locator("#share").click()
@@ -143,6 +143,13 @@ def run(browser, name):
     p.locator("#language").click()
     assert p.locator("#manual").is_visible()
     assert 'Duckling Crossing' in p.locator("#text").input_value()
+    p.evaluate("""() => Object.defineProperty(navigator,'share',{
+        value:async data=>{window.calls.push(data)}
+    }) && true""")
+    p.locator("#share").click()
+    translated = p.evaluate("calls[1]")
+    assert "Duckling Crossing" in translated["text"] and "엄마한테 가자" not in translated["text"]
+    assert translated.get("url") == payload.get("url")
     p.evaluate("document.documentElement.style.fontSize='24px'")
     layout(p)
     p.locator(".brand").click()
