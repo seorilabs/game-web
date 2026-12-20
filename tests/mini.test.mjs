@@ -257,6 +257,10 @@ test('acorn peek AC-1 waits for the first input with one squirrel in the middle'
 
 test('acorn peek AC-2 feeding counts once and starts the clock',async()=>{
   const g=await peek(),s=g.create()
+  g.move(s,'pick',0)
+  assert.equal(s.phase,'ready','an empty bush does not start the round')
+  secs(g,s,1)
+  assert.equal(s.time,60)
   g.move(s,'pick',4)
   assert.equal(s.phase,'running')
   assert.equal(s.score,1)

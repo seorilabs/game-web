@@ -39,7 +39,7 @@ const art={
   ouch:`<g transform="translate(0 6)">${hedgehog}</g>
     <text x="50" y="22" font-size="17" font-weight="900" fill="#b3261e" text-anchor="middle" font-family="system-ui">−3s</text>`
 }
-export const face=kind=>`<svg viewBox="0 0 100 100" aria-hidden="true">${hole}<g transform="translate(0 -7)">${art[kind]??''}</g>${bush}</svg>`
+export const face=kind=>`<svg viewBox="0 0 100 100" aria-hidden="true">${hole}<g transform="translate(0 -13)">${art[kind]??''}</g>${bush}</svg>`
 const label=(i,h,t)=>(i+1)+' · '+(h?t(...names[h.kind]):t('빈 덤불','empty bush'))
 
 function begin(s){
@@ -64,8 +64,10 @@ export default {
     if(s.phase!=='ready'&&s.phase!=='running') return
     if(a==='start'){ begin(s); return }
     if(a!=='pick'||!Number.isInteger(i)||i<0||i>8) return
-    begin(s)
     const h=s.holes[i]
+    // Before the round only the waiting squirrel starts the clock.
+    if(s.phase==='ready'&&h?.kind!=='squirrel') return
+    begin(s)
     if(h?.kind==='squirrel'){
       s.score++
       s.holes[i]={kind:'fed',life:.35}
@@ -104,8 +106,9 @@ export default {
   message(s,t){
     if(s.phase==='ready') return t('가운데 다람쥐를 누르면 60초가 시작돼요. 고슴도치는 누르지 마세요.',
       'Tap the middle squirrel to start 60 seconds. Don’t touch the hedgehogs.')
-    return t('다람쥐만 누르세요. 고슴도치를 누르면 3초가 줄어요. 숫자 키 1~9도 돼요.',
-      'Tap only squirrels. A hedgehog costs 3 seconds. Keys 1–9 work too.')
+    const keys=globalThis.matchMedia?.('(pointer:fine)').matches
+    return t('다람쥐만 누르세요. 고슴도치를 누르면 3초가 줄어요.'+(keys?' 숫자 키 1~9도 돼요.':''),
+      'Only squirrels! A hedgehog costs 3 seconds.'+(keys?' Keys 1–9 work too.':''))
   },
   paint(s,t){
     const holes=range(9,i=>{

@@ -230,8 +230,11 @@ def acorn(browser,name):
     layout(p)
     expect(tab('.hole.squirrel')).to_have_count(1)
     expect(tab('#help')).to_contain_text('가운데')
+    tab('[data-pick="0"]').tap()
+    p.keyboard.press('Digit9')
     p.clock.run_for(3000)
     assert clock()=='1:00', 'nothing moves before the first input'
+    expect(tab('[data-act="start"]:visible')).to_have_count(1)
     expect(tab('.hole.squirrel')).to_have_count(1)
     capture(p,name+'-acorn-ready')
     tab('[data-pick="4"]').tap()
@@ -248,7 +251,7 @@ def acorn(browser,name):
     assert clock()==running, 'paused time stays'
     tab('#language').click()
     expect(tab('#score')).to_contain_text('1 squirrel')
-    expect(tab('#help')).to_contain_text('1')
+    expect(tab('#help')).to_contain_text('hedgehog')
     tab('[data-act="resume"]:visible').first.click()
     for _ in range(40):
         if tab('.hole.squirrel').count(): break
