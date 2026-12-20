@@ -203,6 +203,11 @@ function advance(now){
     if(game.patch) game.patch(board,state,t)
     else if(id!=='mines') board.innerHTML=game.paint(state,t)
     if(score!==state.score) el('score').textContent=game.display(state,t)
+    // Games with live help change their hint between phases, such as a song ending.
+    if(game.live){
+      const hint=help()
+      if(el('help').textContent!==hint) el('help').textContent=hint
+    }
   }
   frame=0
   schedule(now)
