@@ -31,7 +31,7 @@ main.insertAdjacentHTML('beforeend',`<div class="stage">
 <button id="inspect" data-en="View board">판 보기</button>
 <a href="../../#games" data-en="More games">다른 게임</a></dialog>`)
 const board=el('mini-board'),controls=el('controls'),dialog=document.querySelector('dialog')
-let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null
+let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null,spot
 let sound=true,audio
 try { sound=localStorage.getItem('seori:mini:sound')!=='off' } catch {}
 function tone(freq=432){
@@ -143,10 +143,13 @@ function render(redraw=true){
 }
 function pause(yes){
   if(!game.action||state.phase!=='running'||done()) return
+  // Press games return keyboard focus to the bush that was in use.
+  if(yes&&game.press) spot=document.activeElement?.closest?.('#mini-board [data-pick]')?.dataset.pick
   paused=yes
   held=null
   renderControls()
-  ;(yes?el('pause').firstChild:board).focus({preventScroll:true})
+  const back=!yes&&spot!==undefined&&board.querySelector(`[data-pick="${spot}"]`)
+  ;(yes?el('pause').firstChild:back||board).focus({preventScroll:true})
   schedule()
 }
 
@@ -172,7 +175,8 @@ function input(action,arg){
   const before=state.phase
   game.move(state,action,arg)
   render()
-  if(before!==state.phase&&!done()) board.focus({preventScroll:true})
+  if(before!==state.phase&&!done()&&!(game.press&&board.contains(document.activeElement)))
+    board.focus({preventScroll:true})
   schedule()
 }
 
@@ -233,7 +237,7 @@ function paddle(e){
 }
 let swipe
 board.addEventListener('pointerdown',e=>{
-  if(!game.action||!e.isPrimary||e.button!==0||paused||done()) return
+  if(!game.action||!(e.isPrimary||game.press)||e.button!==0||paused||done()) return
   if(game.press){
     const cell=e.target.closest('[data-pick]')
     if(cell){ e.preventDefault(); input('pick',Number(cell.dataset.pick)) }
@@ -255,6 +259,8 @@ board.addEventListener('pointermove',e=>{
 })
 
 window.addEventListener('keydown',e=>{
+  // A held Enter on a focused bush must not keep pressing it.
+  if(game.press&&e.repeat&&e.key==='Enter'&&e.target.dataset?.pick!==undefined){ e.preventDefault(); return }
   if(e.ctrlKey||e.metaKey||e.altKey||done()) return
   const dir=arrows[e.key]
   if(id==='mines'&&e.target.dataset.pick!==undefined){

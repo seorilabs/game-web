@@ -287,6 +287,16 @@ def acorn(browser,name):
     tab('#mini-board').focus()
     p.keyboard.press('Space')
     expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    # Keyboard focus stays on the bush when starting and after a pause.
+    tab('.bottom [data-act="new"]').click()
+    tab('[data-pick="4"]').focus()
+    p.keyboard.press('Enter')
+    expect(tab('#score')).to_contain_text('1')
+    assert p.evaluate('document.activeElement.dataset.pick')=='4'
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    p.keyboard.press('p')
+    assert p.evaluate('document.activeElement.dataset.pick')=='4'
     assert not errors,errors
     p.close()
     print(name,'PASS acorn peek first tap, keys, pause, hedgehog, result, new round and record',flush=True)
