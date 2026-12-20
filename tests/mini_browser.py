@@ -395,6 +395,24 @@ def chirp(browser,name):
     tab('#pause').wait_for()
     p.keyboard.press('p')
     assert p.evaluate('document.activeElement.dataset.pick')=='0'
+    # Switching tabs fires blur and visibilitychange; focus still returns to the bird.
+    p.evaluate("dispatchEvent(new Event('blur'))")
+    p.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+    tab('#pause').wait_for()
+    p.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
+    p.keyboard.press('p')
+    assert p.evaluate('document.activeElement.dataset.pick')=='0'
+    # Holding Enter on a wrong bird must not press the result buttons.
+    wait_turn()
+    bird(3).focus()
+    p.keyboard.down('Enter')
+    p.clock.run_for(800)
+    tab('dialog').wait_for()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#result')).to_contain_text('1음')
     # A blocked store still lets the round run.
     p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
     p.reload()
