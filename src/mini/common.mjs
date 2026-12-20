@@ -175,7 +175,7 @@ function input(action,arg){
   const before=state.phase
   game.move(state,action,arg)
   render()
-  if(before!==state.phase&&!done()&&!(game.press&&board.contains(document.activeElement)))
+  if(before!==state.phase&&!done()&&!(game.press&&action==='pick'))
     board.focus({preventScroll:true})
   schedule()
 }

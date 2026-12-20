@@ -35,9 +35,9 @@ const acorn=`<g transform="translate(50 30)"><ellipse cx="0" cy="5" rx="8" ry="1
 const art={
   squirrel,hedgehog,
   fed:`<g transform="translate(0 10)">${squirrel}</g>${acorn}
-    <text x="80" y="22" font-size="17" font-weight="900" fill="#1d6b4f" text-anchor="middle" font-family="system-ui">+1</text>`,
+    <text x="80" y="32" font-size="17" font-weight="900" fill="#1d6b4f" stroke="#fff" stroke-width="3" paint-order="stroke" text-anchor="middle" font-family="system-ui">+1</text>`,
   ouch:`<g transform="translate(0 6)">${hedgehog}</g>
-    <text x="50" y="22" font-size="17" font-weight="900" fill="#b3261e" text-anchor="middle" font-family="system-ui">−3s</text>`
+    <text x="50" y="32" font-size="17" font-weight="900" fill="#b3261e" stroke="#fff" stroke-width="3" paint-order="stroke" text-anchor="middle" font-family="system-ui">−3s</text>`
 }
 export const face=kind=>`<svg viewBox="0 0 100 100" aria-hidden="true">${hole}<g transform="translate(0 -13)">${art[kind]??''}</g>${bush}</svg>`
 const label=(i,h,t)=>(i+1)+' · '+(h?t(...names[h.kind]):t('빈 덤불','empty bush'))
