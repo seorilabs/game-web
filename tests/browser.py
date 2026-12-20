@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 BASE = os.getenv("GAME_ORIGIN", "http://127.0.0.1:17649")
 DAY = "2026-12-17"
@@ -166,7 +166,8 @@ def run(browser, name):
     assert p.locator("time").inner_text()==DAY
     solve(p,0)
     p.locator("#today").click()
-    assert p.locator("time").inner_text()=="2026-12-18"
+    # #today is a link, so wait for the new page to draw its date.
+    expect(p.locator("time")).to_have_text("2026-12-18")
     p.goto(LINK)
     assert p.locator("#next").is_visible()
     for invalid in ["2028-01-01","2026-02-30","bad"]:
