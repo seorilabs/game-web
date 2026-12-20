@@ -99,7 +99,7 @@ function renderControls(){
     const arrows=list.map(dir=>btn(dir,signs[dir],'dir')).join('')
     controls.innerHTML=`<div class="arrows">${arrows}</div>`+
       (paused ? btn('resume',t('계속','Resume'),'primary') : state.phase==='running'
-        ? btn('pause',t('일시정지','Pause')) : btn('start',actionLabel[id](),'primary'))
+        ? btn('pause',t('일시정지','Pause')) : btn('start',(actionLabel[id]??game.label)(t),'primary'))
     const names={left:t('왼쪽','Left'),right:t('오른쪽','Right'),up:t('위','Up'),down:t('아래','Down')}
     for(const b of controls.querySelectorAll('.dir')) b.setAttribute('aria-label',names[b.dataset.act])
   }
@@ -126,7 +126,8 @@ function render(redraw=true){
   const focus=document.activeElement
   const data=focus?.dataset
   const selector=data?.pick!==undefined?`[data-pick="${data.pick}"]`:data?.act?`[data-act="${data.act}"]`:null
-  if(redraw) board.innerHTML=game.paint(state,t)
+  if(redraw&&game.patch) game.patch(board,state,t)
+  else if(redraw) board.innerHTML=game.paint(state,t)
   if(done()) end()
   renderControls()
   const hint=help()
@@ -195,7 +196,8 @@ function advance(now){
   if(score!==state.score && game.action) tone(790)
   if(phase!==state.phase||id==='pairs'&&changed) render()
   else if(changed){
-    if(id!=='mines') board.innerHTML=game.paint(state,t)
+    if(game.patch) game.patch(board,state,t)
+    else if(id!=='mines') board.innerHTML=game.paint(state,t)
     if(score!==state.score) el('score').textContent=game.display(state,t)
   }
   frame=0
@@ -217,6 +219,8 @@ document.addEventListener('click',e=>{
   if(!button) return
   tone()
   if(button.dataset.act) input(button.dataset.act)
+  // Games with press already handled pointer picks on pointerdown.
+  if(game.press&&e.detail>0) return
   if(button.dataset.pick!==undefined) input('pick',id==='solitaire'?button.dataset.pick:Number(button.dataset.pick))
 })
 board.addEventListener('contextmenu',e=>{
@@ -230,6 +234,11 @@ function paddle(e){
 let swipe
 board.addEventListener('pointerdown',e=>{
   if(!game.action||!e.isPrimary||e.button!==0||paused||done()) return
+  if(game.press){
+    const cell=e.target.closest('[data-pick]')
+    if(cell){ e.preventDefault(); input('pick',Number(cell.dataset.pick)) }
+    return
+  }
   board.setPointerCapture(e.pointerId)
   if(id==='sky-ray'){ input('flap'); tone(550) }
   if(id==='snake') swipe=[e.clientX,e.clientY]
@@ -260,6 +269,8 @@ window.addEventListener('keydown',e=>{
   if(!game.action) return
   if(e.code==='KeyP'||e.code==='Escape'){ e.preventDefault(); if(!e.repeat) pause(!paused); return }
   if(paused) return
+  const slot=game.key?.(e)
+  if(slot!==undefined){ e.preventDefault(); if(!e.repeat) input('pick',slot); return }
   if(dir&&id!=='sky-ray'){
     e.preventDefault()
     if(e.repeat) return

@@ -1,4 +1,4 @@
-"""Six games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Seven games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import os
@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek')
 
 
 def capture(page, name):
@@ -38,7 +38,9 @@ def fixtures():
     bombs=[8,12,22,6,34,37,45,48]
     sequences={'solitaire':shuffled(list(range(52)),cards),
                'mines':shuffled(safe,bombs+[k for k in safe if k not in bombs]),
-               'pairs':[.99999]*15}
+               'pairs':[.99999]*15,
+               # Eight squirrels, then a hedgehog once the warm-up is over.
+               'acorn-peek':[.5,.9]*8+[.5,.05]+[.5,.9]*200}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -67,7 +69,7 @@ def run(browser,name):
         capture(p,name+'-'+game)
 
     p.goto(BASE+'/')
-    assert tab('.mini-card').count()==6
+    assert tab('.mini-card').count()==len(GAMES)
     assert p.title()==tab('meta[property="og:title"]').get_attribute('content')
     assert '미니게임' in p.title()
     tab('#language').click()
@@ -209,7 +211,82 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all six games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all seven games, UI, results, new rounds, records and blocked storage',flush=True)
+
+
+def acorn(browser,name):
+    # A paused page clock replaces the sixty-second wait with exact steps.
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.add_init_script(fixtures())
+    p.clock.install(time=1_000_000)
+    p.clock.pause_at(1_000_500)
+    tab=p.locator
+    clock=lambda: tab('.grove .clock b').inner_text()
+    p.goto(BASE+'/play/acorn-peek/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('.hole.squirrel')).to_have_count(1)
+    expect(tab('#help')).to_contain_text('가운데')
+    p.clock.run_for(3000)
+    assert clock()=='1:00', 'nothing moves before the first input'
+    expect(tab('.hole.squirrel')).to_have_count(1)
+    capture(p,name+'-acorn-ready')
+    tab('[data-pick="4"]').tap()
+    expect(tab('#score')).to_contain_text('1마리')
+    tab('[data-pick="4"]').tap()
+    expect(tab('#score')).to_contain_text('1마리')
+    # The fake animation clock may start up to half a second behind performance.now().
+    p.clock.run_for(1600)
+    running=clock()
+    assert running in ('0:59','0:58'), running
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    p.clock.run_for(5000)
+    assert clock()==running, 'paused time stays'
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('1 squirrel')
+    expect(tab('#help')).to_contain_text('1')
+    tab('[data-act="resume"]:visible').first.click()
+    for _ in range(40):
+        if tab('.hole.squirrel').count(): break
+        p.clock.run_for(100)
+    slot=int(tab('.hole.squirrel').first.get_attribute('data-pick'))
+    p.keyboard.press('Digit'+str(slot+1))
+    expect(tab('#score')).to_contain_text('2 squirrels')
+    for _ in range(120):
+        if tab('.hole.hedgehog').count(): break
+        p.clock.run_for(100)
+    before=clock()
+    tab('.hole.hedgehog').first.tap()
+    after=clock()
+    to=lambda v:int(v.split(':')[0])*60+int(v.split(':')[1])
+    assert to(before)-to(after)==3,(before,after)
+    expect(tab('.hole.ouch')).to_have_count(1)
+    capture(p,name+'-acorn-running')
+    p.clock.run_for(61000)
+    tab('dialog').wait_for()
+    expect(tab('#outcome')).to_contain_text('Game over')
+    expect(tab('#result')).to_contain_text('2 squirrels')
+    capture(p,name+'-acorn-result')
+    tab('#inspect').click()
+    assert not tab('#controls').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0 squirrels')
+    expect(tab('#best')).to_contain_text('2 squirrels')
+    assert clock()=='1:00'
+    p.reload()
+    expect(tab('#best')).to_contain_text('2 squirrels')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('2마리')
+    tab('#mini-board').focus()
+    p.keyboard.press('Space')
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    assert not errors,errors
+    p.close()
+    print(name,'PASS acorn peek first tap, keys, pause, hedgehog, result, new round and record',flush=True)
 
 
 if __name__=='__main__':
@@ -218,5 +295,6 @@ if __name__=='__main__':
             browser=engine.launch()
             try:
                 run(browser,engine.name)
+                acorn(browser,engine.name)
             finally:
                 browser.close()
