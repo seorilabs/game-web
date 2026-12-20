@@ -11,7 +11,7 @@ const crests=[
   '<path d="M40 24L46 8 52 22 58 10 60 26Z" fill="#25609e"/>',
   '<path d="M48 22Q60 4 70 14Q60 14 56 24Z" fill="#62399a"/>'
 ]
-const notes='<g class="notes" fill="#1d4f43" font-family="system-ui" font-weight="900"><text x="12" y="30" font-size="20">♪</text><text x="76" y="24" font-size="16">♫</text></g>'
+const notes='<g class="notes" fill="#1d4f43" font-family="system-ui" font-weight="900"><text x="72" y="22" font-size="18">♪</text><text x="84" y="40" font-size="15">♫</text></g>'
 export const bird=(i,mood='')=>`<svg viewBox="0 0 100 100" aria-hidden="true">
   <path d="M4 86Q50 78 96 88" stroke="#8a5a34" stroke-width="7" stroke-linecap="round" fill="none"/>
   <path d="M70 84q8 3 10 -3" stroke="#5b9b52" stroke-width="5" stroke-linecap="round" fill="none"/>
