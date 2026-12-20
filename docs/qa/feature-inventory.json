@@ -12,6 +12,7 @@
     { "id": "solitaire", "core": true, "paths": ["play/solitaire/**", "src/mini/solitaire*"] },
     { "id": "mines", "core": true, "paths": ["play/mines/**", "src/mini/mines*"] },
     { "id": "pairs", "core": true, "paths": ["play/pairs/**", "src/mini/pairs*"] },
-    { "id": "bricks", "core": true, "paths": ["play/bricks/**", "src/mini/bricks*"] }
+    { "id": "bricks", "core": true, "paths": ["play/bricks/**", "src/mini/bricks*"] },
+    { "id": "acorn-peek", "core": true, "paths": ["play/acorn-peek/**", "src/mini/acorn-peek*", "assets/acorn-peek.svg"] }
   ]
 }

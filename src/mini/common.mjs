@@ -31,7 +31,7 @@ main.insertAdjacentHTML('beforeend',`<div class="stage">
 <button id="inspect" data-en="View board">판 보기</button>
 <a href="../../#games" data-en="More games">다른 게임</a></dialog>`)
 const board=el('mini-board'),controls=el('controls'),dialog=document.querySelector('dialog')
-let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null
+let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null,spot
 let sound=true,audio
 try { sound=localStorage.getItem('seori:mini:sound')!=='off' } catch {}
 function tone(freq=432){
@@ -99,7 +99,7 @@ function renderControls(){
     const arrows=list.map(dir=>btn(dir,signs[dir],'dir')).join('')
     controls.innerHTML=`<div class="arrows">${arrows}</div>`+
       (paused ? btn('resume',t('계속','Resume'),'primary') : state.phase==='running'
-        ? btn('pause',t('일시정지','Pause')) : btn('start',actionLabel[id](),'primary'))
+        ? btn('pause',t('일시정지','Pause')) : btn('start',(actionLabel[id]??game.label)(t),'primary'))
     const names={left:t('왼쪽','Left'),right:t('오른쪽','Right'),up:t('위','Up'),down:t('아래','Down')}
     for(const b of controls.querySelectorAll('.dir')) b.setAttribute('aria-label',names[b.dataset.act])
   }
@@ -126,7 +126,8 @@ function render(redraw=true){
   const focus=document.activeElement
   const data=focus?.dataset
   const selector=data?.pick!==undefined?`[data-pick="${data.pick}"]`:data?.act?`[data-act="${data.act}"]`:null
-  if(redraw) board.innerHTML=game.paint(state,t)
+  if(redraw&&game.patch) game.patch(board,state,t)
+  else if(redraw) board.innerHTML=game.paint(state,t)
   if(done()) end()
   renderControls()
   const hint=help()
@@ -142,10 +143,13 @@ function render(redraw=true){
 }
 function pause(yes){
   if(!game.action||state.phase!=='running'||done()) return
+  // Press games return keyboard focus to the bush that was in use.
+  if(yes&&game.press) spot=document.activeElement?.closest?.('#mini-board [data-pick]')?.dataset.pick
   paused=yes
   held=null
   renderControls()
-  ;(yes?el('pause').firstChild:board).focus({preventScroll:true})
+  const back=!yes&&spot!==undefined&&board.querySelector(`[data-pick="${spot}"]`)
+  ;(yes?el('pause').firstChild:back||board).focus({preventScroll:true})
   schedule()
 }
 
@@ -171,7 +175,8 @@ function input(action,arg){
   const before=state.phase
   game.move(state,action,arg)
   render()
-  if(before!==state.phase&&!done()) board.focus({preventScroll:true})
+  if(before!==state.phase&&!done()&&!(game.press&&action==='pick'))
+    board.focus({preventScroll:true})
   schedule()
 }
 
@@ -195,7 +200,8 @@ function advance(now){
   if(score!==state.score && game.action) tone(790)
   if(phase!==state.phase||id==='pairs'&&changed) render()
   else if(changed){
-    if(id!=='mines') board.innerHTML=game.paint(state,t)
+    if(game.patch) game.patch(board,state,t)
+    else if(id!=='mines') board.innerHTML=game.paint(state,t)
     if(score!==state.score) el('score').textContent=game.display(state,t)
   }
   frame=0
@@ -217,6 +223,8 @@ document.addEventListener('click',e=>{
   if(!button) return
   tone()
   if(button.dataset.act) input(button.dataset.act)
+  // Games with press already handled pointer picks on pointerdown.
+  if(game.press&&e.detail>0) return
   if(button.dataset.pick!==undefined) input('pick',id==='solitaire'?button.dataset.pick:Number(button.dataset.pick))
 })
 board.addEventListener('contextmenu',e=>{
@@ -229,7 +237,12 @@ function paddle(e){
 }
 let swipe
 board.addEventListener('pointerdown',e=>{
-  if(!game.action||!e.isPrimary||e.button!==0||paused||done()) return
+  if(!game.action||!(e.isPrimary||game.press)||e.button!==0||paused||done()) return
+  if(game.press){
+    const cell=e.target.closest('[data-pick]')
+    if(cell){ e.preventDefault(); input('pick',Number(cell.dataset.pick)) }
+    return
+  }
   board.setPointerCapture(e.pointerId)
   if(id==='sky-ray'){ input('flap'); tone(550) }
   if(id==='snake') swipe=[e.clientX,e.clientY]
@@ -246,6 +259,8 @@ board.addEventListener('pointermove',e=>{
 })
 
 window.addEventListener('keydown',e=>{
+  // A held Enter on a focused bush must not keep pressing it.
+  if(game.press&&e.repeat&&e.key==='Enter'&&e.target.dataset?.pick!==undefined){ e.preventDefault(); return }
   if(e.ctrlKey||e.metaKey||e.altKey||done()) return
   const dir=arrows[e.key]
   if(id==='mines'&&e.target.dataset.pick!==undefined){
@@ -260,6 +275,8 @@ window.addEventListener('keydown',e=>{
   if(!game.action) return
   if(e.code==='KeyP'||e.code==='Escape'){ e.preventDefault(); if(!e.repeat) pause(!paused); return }
   if(paused) return
+  const slot=game.key?.(e)
+  if(slot!==undefined){ e.preventDefault(); if(!e.repeat) input('pick',slot); return }
   if(dir&&id!=='sky-ray'){
     e.preventDefault()
     if(e.repeat) return
