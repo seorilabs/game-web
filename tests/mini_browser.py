@@ -1,12 +1,13 @@
-"""Seven games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Eight games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
+import re
 import os
 from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo')
 
 
 def capture(page, name):
@@ -40,7 +41,9 @@ def fixtures():
                'mines':shuffled(safe,bombs+[k for k in safe if k not in bombs]),
                'pairs':[.99999]*15,
                # Eight squirrels, then a hedgehog once the warm-up is over.
-               'acorn-peek':[.5,.9]*8+[.5,.05]+[.5,.9]*200}
+               'acorn-peek':[.5,.9]*8+[.5,.05]+[.5,.9]*200,
+               # Red, yellow, blue, then purple birds.
+               'chirp-echo':[.1,.6,.35,.9]+[.1]*20}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -211,7 +214,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all seven games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all eight games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -302,6 +305,127 @@ def acorn(browser,name):
     print(name,'PASS acorn peek first tap, keys, pause, hedgehog, result, new round and record',flush=True)
 
 
+def chirp(browser,name):
+    # A paused page clock plays each song in exact steps.
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.add_init_script(fixtures())
+    p.clock.install(time=1_000_000)
+    p.clock.pause_at(1_000_500)
+    tab=p.locator
+    bird=lambda k:tab('[data-pick="'+str(k)+'"]')
+    def wait_turn():
+        for _ in range(200):
+            if tab('.chorus').get_attribute('data-mode')=='echo': return
+            p.clock.run_for(100)
+        raise AssertionError('the song never ended')
+    p.goto(BASE+'/play/chirp-echo/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('.bird')).to_have_count(4)
+    expect(tab('#help')).to_contain_text('같은 순서')
+    p.clock.run_for(3000)
+    expect(tab('.bird.lit')).to_have_count(0)
+    expect(tab('#score')).to_contain_text('0음')
+    capture(p,name+'-chirp-ready')
+    tab('[data-act="start"]:visible').tap()
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    bird(0).tap()
+    seen=set()
+    for _ in range(40):
+        p.clock.run_for(50)
+        seen.update(tab('.bird.lit').evaluate_all('l=>l.map(b=>b.dataset.pick)'))
+    assert seen=={'0'},seen
+    wait_turn()
+    expect(tab('#score')).to_contain_text('0음')
+    expect(tab('#help')).to_contain_text('1 / 1')
+    bird(0).tap()
+    expect(tab('#score')).to_contain_text('1음')
+    expect(bird(0)).to_have_class(re.compile('lit'))
+    capture(p,name+'-chirp-running')
+    p.clock.run_for(400)
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    mode=tab('.chorus').get_attribute('data-mode')
+    p.clock.run_for(5000)
+    assert tab('.chorus').get_attribute('data-mode')==mode,'paused song stays'
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('1 note')
+    tab('[data-act="resume"]:visible').first.click()
+    wait_turn()
+    expect(tab('#help')).to_contain_text('1 / 2')
+    p.keyboard.press('Digit1')
+    p.keyboard.press('Digit3')
+    expect(tab('#score')).to_contain_text('2 notes')
+    wait_turn()
+    bird(3).tap()
+    # The mistake shows first, then the result opens away from the finger.
+    expect(tab('.bird.miss')).to_have_count(1)
+    assert not tab('dialog').is_visible()
+    assert p.url==BASE+'/play/chirp-echo/'
+    p.clock.run_for(800)
+    tab('dialog').wait_for()
+    expect(tab('#outcome')).to_contain_text('Game over')
+    expect(tab('#result')).to_contain_text('2 notes')
+    expect(tab('.bird.miss')).to_have_count(1)
+    expect(tab('.bird.want')).to_have_count(1)
+    capture(p,name+'-chirp-result')
+    tab('#inspect').click()
+    assert not tab('#controls').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0 notes')
+    expect(tab('#best')).to_contain_text('2 notes')
+    expect(tab('.bird.miss')).to_have_count(0)
+    p.reload()
+    expect(tab('#best')).to_contain_text('2 notes')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('2음')
+    # Keyboard: Space starts, focus stays on a bird through a pause.
+    tab('#mini-board').focus()
+    p.keyboard.press('Space')
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    wait_turn()
+    bird(0).focus()
+    p.keyboard.press('Enter')
+    expect(tab('#score')).to_contain_text('1음')
+    assert p.evaluate('document.activeElement.dataset.pick')=='0'
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    p.keyboard.press('p')
+    assert p.evaluate('document.activeElement.dataset.pick')=='0'
+    # Switching tabs fires blur and visibilitychange; focus still returns to the bird.
+    p.evaluate("dispatchEvent(new Event('blur'))")
+    p.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+    tab('#pause').wait_for()
+    p.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
+    p.keyboard.press('p')
+    assert p.evaluate('document.activeElement.dataset.pick')=='0'
+    # Holding Enter on a wrong bird must not press the result buttons.
+    wait_turn()
+    bird(3).focus()
+    p.keyboard.down('Enter')
+    p.clock.run_for(800)
+    tab('dialog').wait_for()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#result')).to_contain_text('1음')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    tab('[data-act="start"]:visible').click()
+    wait_turn()
+    bird(0).tap()
+    expect(tab('#score')).to_contain_text('1음')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS chirp echo first press, song, keys, pause, mistake, result, new round and record',flush=True)
+
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -309,5 +433,6 @@ if __name__=='__main__':
             try:
                 run(browser,engine.name)
                 acorn(browser,engine.name)
+                chirp(browser,engine.name)
             finally:
                 browser.close()

@@ -144,7 +144,8 @@ function render(redraw=true){
 function pause(yes){
   if(!game.action||state.phase!=='running'||done()) return
   // Press games return keyboard focus to the bush that was in use.
-  if(yes&&game.press) spot=document.activeElement?.closest?.('#mini-board [data-pick]')?.dataset.pick
+  // Live games keep the bush from the first pause when blur and a hidden tab both pause.
+  if(yes&&game.press&&!(paused&&game.live)) spot=document.activeElement?.closest?.('#mini-board [data-pick]')?.dataset.pick
   paused=yes
   held=null
   renderControls()
@@ -203,6 +204,11 @@ function advance(now){
     if(game.patch) game.patch(board,state,t)
     else if(id!=='mines') board.innerHTML=game.paint(state,t)
     if(score!==state.score) el('score').textContent=game.display(state,t)
+    // Games with live help change their hint between phases, such as a song ending.
+    if(game.live){
+      const hint=help()
+      if(el('help').textContent!==hint) el('help').textContent=hint
+    }
   }
   frame=0
   schedule(now)
@@ -261,6 +267,8 @@ board.addEventListener('pointermove',e=>{
 window.addEventListener('keydown',e=>{
   // A held Enter on a focused bush must not keep pressing it.
   if(game.press&&e.repeat&&e.key==='Enter'&&e.target.dataset?.pick!==undefined){ e.preventDefault(); return }
+  // In live games a held Enter that ended the round must not press the result buttons.
+  if(game.live&&e.repeat&&e.key==='Enter'&&dialog.open){ e.preventDefault(); return }
   if(e.ctrlKey||e.metaKey||e.altKey||done()) return
   const dir=arrows[e.key]
   if(id==='mines'&&e.target.dataset.pick!==undefined){

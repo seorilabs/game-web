@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 seven direct entry points and daily challenge',()=>{
+test('AC-1 eight direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -167,7 +167,7 @@ test('AC-4 lower and higher best scores persist separately, blocked and corrupt 
     r.update(10)
     assert.equal(records(id,id==='pairs',store).best,id==='pairs'?9:10)
   }
-  assert.equal(data.size,7)
+  assert.equal(data.size,8)
   const bad={getItem:()=>'{',setItem:()=>assert.fail()}
   assert.ok(records('snake',false,bad).temporary)
   const blocked=records('snake',false,{getItem(){throw Error('denied')}})
@@ -371,4 +371,151 @@ test('acorn peek AC-1 labels, display and units in both languages',async()=>{
   assert.match(html,/aria-label="5 · squirrel"/)
   assert.match(html,/1:00/)
   assert.doesNotMatch(html,/https?:/)
+})
+
+const chirp = async () => (await load('chirp-echo'))
+// Run until the birds stop singing, recording every bird that lights up.
+const listen = (g,s,limit=60) => {
+  const heard=[]
+  let lit=s.lit
+  for(let i=0;i<limit*120&&s.phase==='running'&&s.mode!=='echo';i++){
+    g.tick(s,1/120)
+    if(s.lit!==lit&&s.lit!==null) heard.push(s.lit)
+    lit=s.lit
+  }
+  return heard
+}
+
+test('chirp echo AC-1 waits for the first input with every bird quiet',async()=>{
+  const g=await chirp(),s=g.create()
+  assert.equal(s.phase,'ready')
+  assert.equal(g.lower,undefined)
+  assert.equal(g.action,true)
+  assert.equal(g.press,true)
+  assert.equal(g.tick(s,5),false)
+  assert.equal(s.lit,null)
+  assert.deepEqual(s.song,[])
+  assert.match(g.message(s,ko=>ko),/같은 순서/)
+  assert.match(g.message(s,(_,en)=>en),/same order/i)
+  assert.equal(g.label((ko,en)=>en),'Start')
+})
+
+test('chirp echo AC-2 the song plays in order and input waits until it ends',async()=>{
+  const g=await chirp(),s=g.create()
+  fixed([.6],()=>g.move(s,'pick',3))
+  assert.equal(s.phase,'running','a bird press also starts the round')
+  assert.deepEqual(s.song,[2])
+  assert.equal(s.score,0,'the starting press is not an answer')
+  g.move(s,'pick',2)
+  assert.equal(s.score,0,'presses while the birds sing are ignored')
+  assert.deepEqual(listen(g,s),[2])
+  assert.equal(s.mode,'echo')
+  assert.equal(s.lit,null)
+  assert.equal(g.tick(s,30),false,'waiting for an answer has no time limit')
+  assert.equal(s.mode,'echo')
+  const t=g.create()
+  fixed([.1],()=>g.move(t,'start'))
+  assert.deepEqual(t.song,[0])
+  g.move(t,'start')
+  assert.deepEqual(t.song,[0],'start only works once')
+})
+
+test('chirp echo AC-2 a right answer adds one note, a wrong one ends the round',async()=>{
+  const g=await chirp(),s=g.create()
+  fixed([.1],()=>g.move(s,'start'))
+  listen(g,s)
+  fixed([.9],()=>g.move(s,'pick',0))
+  assert.equal(s.score,1)
+  assert.deepEqual(s.song,[0,3])
+  assert.equal(s.lit,0,'the pressed bird lights up')
+  g.move(s,'pick',3)
+  assert.equal(s.score,1,'no answers during the rest before the next song')
+  assert.deepEqual(listen(g,s),[0,3])
+  g.move(s,'pick',0)
+  assert.equal(s.step,1)
+  assert.equal(s.score,1,'a half song does not count')
+  g.move(s,'pick',1)
+  assert.equal(s.miss,1)
+  assert.equal(s.phase,'running','the mistake shows before the result opens under the finger')
+  g.move(s,'pick',0)
+  assert.equal(s.step,1,'no answers after a mistake')
+  secs(g,s,.4)
+  assert.equal(s.phase,'running')
+  secs(g,s,.3)
+  assert.equal(s.phase,'lost')
+  assert.equal(s.miss,1)
+  assert.equal(s.score,1)
+  g.move(s,'pick',3)
+  g.move(s,'start')
+  assert.equal(s.phase,'lost','input after the end is ignored')
+  assert.equal(g.tick(s,1),false)
+  for(const bad of [4,-1,'1',1.5]){
+    const x=g.create()
+    fixed([.1],()=>g.move(x,'start'))
+    listen(g,x)
+    g.move(x,'pick',bad)
+    assert.equal(x.phase,'running',String(bad))
+  }
+})
+
+test('chirp echo AC-2 repeated birds light up twice and the last note wins',async()=>{
+  const g=await chirp(),s=g.create()
+  fixed([.3],()=>g.move(s,'start'))
+  listen(g,s)
+  fixed([.3],()=>g.move(s,'pick',1))
+  assert.deepEqual(listen(g,s),[1,1],'a repeated bird goes dark between notes')
+  const w=g.create()
+  fixed([.1],()=>g.move(w,'start'))
+  w.song=Array(g.goal).fill(2)
+  w.mode='echo'
+  w.step=0
+  for(let i=0;i<g.goal;i++) g.move(w,'pick',2)
+  assert.equal(w.score,g.goal)
+  assert.equal(w.song.length,g.goal,'no extra note after the last song')
+  secs(g,w,.7)
+  assert.equal(w.phase,'won')
+  assert.equal(w.score,g.goal)
+  assert.equal(g.goal,15)
+})
+
+test('chirp echo AC-2 longer songs play faster',async()=>{
+  const g=await chirp()
+  const time=n=>{
+    const s=g.create()
+    fixed([.1],()=>g.move(s,'start'))
+    s.song=Array(n).fill(0).map((_,i)=>i%4)
+    let k=0
+    while(s.mode!=='echo'){ g.tick(s,1/120); k++ }
+    return k/120/n
+  }
+  assert.ok(time(10)<time(2)*0.85,[time(10),time(2)])
+  assert.ok(time(14)>0.3)
+})
+
+test('chirp echo AC-2 number keys pick the birds',async()=>{
+  const g=await chirp()
+  const key=code=>g.key({code})
+  assert.deepEqual(['Digit1','Digit2','Digit3','Digit4','Numpad1','Numpad4'].map(key),[0,1,2,3,0,3])
+  for(const code of ['Digit5','Digit0','Numpad5','KeyA']) assert.equal(key(code),undefined)
+})
+
+test('chirp echo AC-1 labels, display and units in both languages',async()=>{
+  const g=await chirp(),s=g.create()
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'노래 0음')
+  s.score=1
+  assert.equal(g.display(s,en),'1 note')
+  assert.equal(g.units(3,en),'3 notes')
+  assert.equal(g.units(3,ko),'3음')
+  const html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,4)
+  assert.match(html,/aria-label="1 · 빨간 새"/)
+  assert.match(g.paint(s,en),/aria-label="4 · purple bird"/)
+  assert.doesNotMatch(html,/https?:/)
+  fixed([.1],()=>g.move(s,'start'))
+  s.mode='listen'; s.lit=0
+  assert.match(g.paint(s,en),/aria-label="1 · red bird · singing"/)
+  assert.match(g.message(s,ko=>ko),/잘 보/)
+  s.mode='echo'; s.lit=null; s.song=[0,1]; s.step=1
+  assert.match(g.message(s,(_,en)=>en),/2 \/ 2/)
 })
