@@ -281,6 +281,8 @@ window.addEventListener('keydown',e=>{
   if(game.live&&e.repeat&&e.key==='Enter'&&dialog.open){ e.preventDefault(); return }
   // In games with views a held Enter presses one button, not each button that takes focus next.
   if(game.views&&e.repeat&&e.key==='Enter'&&(dialog.open||e.target.closest?.('#mini-board'))){ e.preventDefault(); return }
+  // In slide games a held Enter slides a tile once and never presses the result buttons.
+  if(game.slide&&e.repeat&&e.key==='Enter'&&(dialog.open||e.target.closest?.('#mini-board'))){ e.preventDefault(); return }
   if(e.ctrlKey||e.metaKey||e.altKey||done()) return
   const dir=arrows[e.key]
   if(id==='mines'&&e.target.dataset.pick!==undefined){

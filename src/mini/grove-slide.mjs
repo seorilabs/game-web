@@ -91,8 +91,9 @@ export default {
   display:(s,t)=>t(s.score+'번 이동',s.score+(s.score===1?' move':' moves')),
   units:(n,t)=>t(n+'번',n+(n===1?' move':' moves')),
   message(s,t){
+    // Every other press adds an invisible mark so the live hint is read again for a repeated tile.
     if(s.stuck!==null) return t(`${s.stuck}번 조각은 빈칸과 같은 줄이 아니라서 못 움직여요.`,
-      `Tile ${s.stuck} is not in line with the gap, so it can't slide.`)
+      `Tile ${s.stuck} is not in line with the gap, so it can't slide.`)+(s.nudge%2?'':'\u200b')
     const keys=globalThis.matchMedia?.('(pointer:fine)').matches
     if(!s.score) return t('빈칸과 같은 줄의 조각을 누르면 빈칸 쪽으로 밀려요. 1부터 8까지 순서대로 맞추세요.',
       'Tap a tile in line with the gap to slide it in. Put 1 to 8 back in order.')+

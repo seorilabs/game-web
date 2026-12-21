@@ -915,6 +915,10 @@ test('grove slide AC-2 tiles off the gap line, the gap and bad input change noth
   assert.match(g.paint(s,ko=>ko),/data-pick="1"[^>]*class="piece[^"]*stuck"/)
   g.move(s,'pick',1)
   assert.equal(s.nudge,2)
+  // A second press on the same tile changes the live hint so screen readers read it again.
+  const again=g.message(s,ko=>ko)
+  g.move(s,'pick',1)
+  assert.notEqual(g.message(s,ko=>ko),again)
   for(const bad of [0,9,-1,'2',1.5,undefined,null]) g.move(s,'pick',bad)
   g.move(s,'start')
   assert.deepEqual(s.tiles,before)
@@ -980,4 +984,5 @@ test('grove slide AC-1 labels, display and units in both languages',async()=>{
 test('grove slide AC-3 common screen only reads keys for games that opt in',()=>{
   const common=files('src/mini/common.mjs')
   assert.match(common,/if\(game\.slide\)/)
+  assert.match(common,/game\.slide&&e\.repeat&&e\.key==='Enter'/)
 })

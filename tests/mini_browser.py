@@ -678,6 +678,8 @@ def grove(browser,name):
     expect(tile(off)).to_have_class(re.compile('stuck'))
     tile(off).tap()
     expect(tile(off)).to_have_class(re.compile('stuck'))
+    # The red frame is drawn above the picture so it shows without motion.
+    assert 'rgb(217, 83, 74)' in tile(off).locator('.art').evaluate("a=>getComputedStyle(a,'::after').boxShadow")
     expect(tab('#score')).to_contain_text('0번 이동')
     assert tiles()==first
     # Touch, then language switch keeps the board.
@@ -708,6 +710,16 @@ def grove(browser,name):
     expect(tab('#score')).to_contain_text(str(moves)+'번 이동')
     board=tiles()
     n=solve(board)[0]
+    # A held Enter on a focused tile slides it once.
+    tile(n).focus()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    moves+=1
+    expect(tab('#score')).to_contain_text(str(moves)+'번 이동')
+    board=tiles()
+    n=solve(board)[0]
     # A held key slides once.
     p.keyboard.down('Digit'+str(n))
     p.keyboard.down('Digit'+str(n))
@@ -719,8 +731,13 @@ def grove(browser,name):
         tile(n).click()
     moves+=len(path)
     assert not tab('dialog').is_visible()
-    tile(path[-1]).tap()
+    # Holding Enter on the last tile opens the result and keeps it open.
+    tile(path[-1]).focus()
+    p.keyboard.down('Enter')
     tab('dialog').wait_for()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
     expect(tab('#outcome')).to_contain_text('성공')
     expect(tab('#result')).to_contain_text(str(moves)+'번 이동')
     assert tiles()==[1,2,3,4,5,6,7,8,0]
