@@ -292,6 +292,12 @@ window.addEventListener('keydown',e=>{
       if(Math.abs(j%7-i%7)<2) board.children[j]?.focus()
     }
   }
+  // Slide games read arrow and number keys without being action games.
+  if(game.slide){
+    const tile=game.key(e,state)
+    if(tile!==undefined){ e.preventDefault(); if(!e.repeat) input('pick',tile) }
+    return
+  }
   if(!game.action) return
   if(e.code==='KeyP'||e.code==='Escape'){ e.preventDefault(); if(!e.repeat) pause(!paused); return }
   if(paused) return

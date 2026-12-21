@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숲 그림 밀기 · Seori Arcade</title>
+<meta name="description" content="빈칸 쪽으로 조각을 밀어 숲 그림을 1부터 8까지 다시 맞추세요. 적게 움직일수록 좋아요.">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/mini.css">
+<style>
+[data-game="grove-slide"] #mini-board { background:#e7d3a8;padding:8px 8px 11px;box-shadow:0 5px #b89a64 }
+.slider { position:relative;aspect-ratio:1;border-radius:12px;background:#cdb583;box-shadow:inset 0 2px 6px #6b532a40 }
+.slider .defs { position:absolute }
+#mini-board .piece { position:absolute;left:calc(var(--x) * 100% / 3);top:calc(var(--y) * 100% / 3);width:calc(100% / 3);height:calc(100% / 3);
+  padding:3px;background:none;transition:left .12s ease-out,top .12s ease-out;-webkit-tap-highlight-color:transparent;touch-action:manipulation }
+.piece .art { position:relative;display:block;width:100%;height:100%;border-radius:12%;overflow:hidden;box-shadow:0 3px #86704a;background:#bfe6f2 }
+.piece svg { display:block;width:100%;height:100% }
+.piece b { position:absolute;left:6%;top:6%;font:900 clamp(.9rem,4.2vw,1.2rem)/1 system-ui;color:#1d4f43;
+  background:#fffef2;border-radius:50%;width:1.7em;height:1.7em;display:grid;place-items:center;box-shadow:0 2px #86704a }
+.piece.home b { background:#d8f0cf;box-shadow:0 2px #268e72 }
+.piece.done .art { animation:fill .3s ease-out }
+@keyframes fill { from { opacity:0;transform:scale(.7) } }
+@media(prefers-reduced-motion:reduce) { #mini-board .piece { transition:none } }
+@media(min-width:600px) and (max-height:540px) {
+  [data-game="grove-slide"] .mini .stage { width:min(100%,max(232px,calc(100svh - 96px))) }
+}
+@media(min-width:600px) and (min-height:541px) and (max-height:780px) {
+  [data-game="grove-slide"] .mini .stage { width:min(100%,max(290px,calc(100svh - 330px))) }
+}
+@media(max-width:490px) and (max-height:700px) {
+  [data-game="grove-slide"] .mini .stage { width:min(100%,max(200px,calc(100svh - 330px)));justify-self:center }
+}
+</style>
+</head><body data-game="grove-slide">
+<header>
+<a class="brand" href="../../#games"><img src="../../assets/mark.svg" width="34" height="34" alt="">Seori Arcade</a>
+<button id="language" type="button" lang="en" data-en="한국어">English</button>
+</header>
+<main class="mini">
+<h1 data-en="Grove Slide">숲 그림 밀기</h1>
+<p id="goal" data-en="Slide the pieces into the gap to put the forest picture back in order, 1 to 8. Fewer moves is better.">빈칸 쪽으로 조각을 밀어 숲 그림을 1부터 8까지 다시 맞추세요. 적게 움직일수록 좋아요.</p>
+</main>
+<script type="module" src="../../src/mini/common.mjs"></script>
+</body></html>
