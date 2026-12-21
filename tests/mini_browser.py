@@ -1,4 +1,4 @@
-"""Eight games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Nine games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler')
 
 
 def capture(page, name):
@@ -214,7 +214,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all eight games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all nine games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -426,6 +426,194 @@ def chirp(browser,name):
     print(name,'PASS chirp echo first press, song, keys, pause, mistake, result, new round and record',flush=True)
 
 
+
+def peddler(browser,name):
+    # Every roll is 0.5 unless the test queues others: all goods on sale, middle prices, no news.
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.add_init_script("(() => { window.__rand=[]; Math.random=()=>window.__rand.length?window.__rand.shift():.5 })()")
+    tab=p.locator
+    rolls=lambda values:p.evaluate('q=>{window.__rand=q}',values)
+    act=lambda a:tab('#mini-board [data-act="'+a+'"]')
+    good=lambda k:tab('.good[data-pick="'+str(k)+'"]')
+    town=lambda k:tab('.town[data-pick="'+str(k)+'"]')
+    view=lambda:tab('.peddler').get_attribute('data-view')
+    def go(k,values=()):
+        act('go').tap()
+        rolls(list(values))
+        town(k).tap()
+    p.goto(BASE+'/play/forest-peddler/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('.good')).to_have_count(8)
+    expect(tab('#score')).to_have_text('1 / 30일')
+    expect(tab('.purse')).to_contain_text('5,500')
+    expect(tab('#help')).to_contain_text('싸게 사서')
+    # Today's news sits above the market and the travel button is on the first screen.
+    assert tab('#help').bounding_box()['y']<tab('#mini-board').bounding_box()['y']
+    box=act('go').bounding_box()
+    assert box['y']+box['height']<=844,box
+    capture(p,name+'-peddler-ready')
+    good(7).tap()
+    assert view()=='trade'
+    expect(tab('.amount output')).to_have_text('74개')
+    act('minus').tap()
+    act('ok').tap()
+    expect(tab('#help')).to_contain_text('솔방울 73개를 샀어요')
+    expect(tab('.purse')).to_contain_text('29')
+    expect(good(7).locator('.own')).to_have_text('73')
+    # A crash on pinecones in Pine Grove, then a rush for them in Mushroom Hollow.
+    news=lambda up:[.9]+[.9]*7+[.5]*8+[.1,.9,.1 if up else .9,.99]
+    good(7).tap()
+    act('ok').tap()
+    go(5,news(False))
+    expect(tab('#score')).to_have_text('2 / 30일')
+    expect(tab('#help')).to_contain_text('솔방울')
+    expect(good(7)).to_contain_text('아주 싸요')
+    good(7).tap()
+    act('ok').tap()
+    expect(good(7).locator('.own')).to_have_text('100')
+    capture(p,name+'-peddler-market')
+    go(1,news(True))
+    expect(good(7)).to_contain_text('아주 비싸요')
+    tab('#language').click()
+    expect(tab('#score')).to_have_text('Day 3 / 30')
+    expect(tab('.purse')).to_contain_text('Purse')
+    tab('#language').click()
+    good(7).tap()
+    act('ok').tap()
+    expect(tab('#help')).to_contain_text('10,700')
+    # The fox gang: no toll from a light purse, so run and get caught.
+    good(6).tap()
+    expect(act('max')).to_be_disabled()
+    act('ok').tap()
+    act('go').tap()
+    rolls([.01])
+    town(3).tap()
+    assert view()=='event'
+    expect(tab('.scene')).to_contain_text('여우')
+    capture(p,name+'-peddler-fox')
+    rolls([.9])
+    act('run').tap()
+    expect(tab('#help')).to_contain_text('떨어뜨렸어요')
+    assert view()=='market'
+    good(6).tap()
+    act('ok').tap()
+    go(0)
+    act('bank').tap()
+    assert view()=='bank'
+    act('ok').tap()
+    expect(tab('#help')).to_contain_text('빚을 모두 갚았어요')
+    expect(tab('.purse .owe')).to_have_count(0)
+    # Repaid principal can be borrowed back. Take a little, enough for the cart offer below.
+    act('borrow').tap()
+    expect(tab('.amount output')).to_have_text('5,500')
+    for _ in range(5):
+        act('minus-big').tap()
+    act('ok').tap()
+    expect(tab('#help')).to_contain_text('도토리 500개를 빌렸어요')
+    act('back').tap()
+    # A quick second tap where a village was must not press the cart offer that replaced it.
+    cart=[.2,.5]
+    go(1,cart)
+    assert view()=='event'
+    box=act('take').bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    act('skip').tap()
+    act('go').tap()
+    under=[k for k in range(6) if k!=1 and (lambda b:b['x']<=x<=b['x']+b['width'] and b['y']<=y<=b['y']+b['height'])(town(k).bounding_box())]
+    assert under,(x,y)
+    rolls(cart)
+    p.touchscreen.tap(x,y)
+    p.touchscreen.tap(x,y)
+    assert view()=='event'
+    expect(tab('.purse')).to_contain_text('/100')
+    p.wait_for_timeout(400)
+    act('skip').tap()
+    # Holding Enter opens the village list but does not pick a village.
+    act('go').focus()
+    day=tab('#score').inner_text()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    assert view()=='travel'
+    expect(tab('#score')).to_have_text(day)
+    act('back').press('Enter')
+    # A game in progress asks before starting over.
+    p.once('dialog',lambda d:d.dismiss())
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_have_text(day)
+    # Keyboard: focus follows each view change.
+    focused=lambda key:p.evaluate('k=>document.activeElement.dataset[k]',key)
+    good(7).focus()
+    p.keyboard.press('Enter')
+    assert view()=='trade' and focused('act')=='ok'
+    p.keyboard.press('Enter')
+    assert view()=='market' and focused('pick')=='7'
+    good(0).focus()
+    p.keyboard.press('Enter')
+    assert focused('act')=='buy'
+    act('back').focus()
+    p.keyboard.press('Enter')
+    assert view()=='market' and focused('pick')=='0'
+    act('go').focus()
+    p.keyboard.press('Enter')
+    assert p.evaluate('document.activeElement.classList.contains("town")')
+    p.keyboard.press('Enter')
+    assert view()=='market'
+    assert p.evaluate('document.activeElement.classList.contains("good")')
+    # Sell up and settle the loan taken back above so the closing books show a win.
+    if not act('bank').count():
+        go(0)
+    for k in range(8):
+        if good(k).locator('.own').inner_text():
+            good(k).tap()
+            act('ok').tap()
+    act('bank').tap()
+    act('ok').tap()
+    expect(tab('.purse .owe')).to_have_count(0)
+    act('back').tap()
+    while act('go').count():
+        act('go').tap()
+        tab('.town:enabled').first.tap()
+    expect(tab('#score')).to_have_text('30 / 30일')
+    expect(tab('#help')).to_contain_text('마지막 장날')
+    cash=int(tab('.purse dd').first.inner_text().replace(',',''))
+    # A held Enter that closes the books must not press Play again.
+    act('finish').focus()
+    p.keyboard.down('Enter')
+    tab('dialog').wait_for()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_have_text('도토리 '+format(cash,',')+'개')
+    capture(p,name+'-peddler-result')
+    tab('#inspect').click()
+    expect(tab('.ledger')).to_contain_text('남은 도토리')
+    assert not p.evaluate('document.getElementById("mini-board").inert'),'the ledger stays readable'
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_have_text('1 / 30일')
+    expect(tab('#best')).to_contain_text(format(cash,','))
+    p.reload()
+    expect(tab('#best')).to_contain_text(format(cash,','))
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    good(7).tap()
+    act('ok').tap()
+    expect(good(7).locator('.own')).to_have_text('74')
+    go(2)
+    p.once('dialog',lambda d:d.accept())
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_have_text('1 / 30일')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS forest peddler trading, travel, news, fox, bank, keyboard, 30 days, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -434,5 +622,6 @@ if __name__=='__main__':
                 run(browser,engine.name)
                 acorn(browser,engine.name)
                 chirp(browser,engine.name)
+                peddler(browser,engine.name)
             finally:
                 browser.close()

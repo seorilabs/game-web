@@ -31,7 +31,7 @@ main.insertAdjacentHTML('beforeend',`<div class="stage">
 <button id="inspect" data-en="View board">판 보기</button>
 <a href="../../#games" data-en="More games">다른 게임</a></dialog>`)
 const board=el('mini-board'),controls=el('controls'),dialog=document.querySelector('dialog')
-let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null,spot
+let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null,spot,swap
 let sound=true,audio
 try { sound=localStorage.getItem('seori:mini:sound')!=='off' } catch {}
 function tone(freq=432){
@@ -86,7 +86,8 @@ function end(){
 function renderControls(){
   controls.hidden=done()
   main.querySelector('.bottom button').classList.toggle('primary',done())
-  board.inert=paused||done()
+  // Games with views keep their finished board readable; it has no controls left.
+  board.inert=paused||done()&&!game.views
   el('pause').hidden=!paused
   if(done()) return
   if(id==='sky-ray'){
@@ -136,9 +137,11 @@ function render(redraw=true){
   el('best').textContent=t('최고 기록 ','Best ')+(stat.best===null?'—':value(stat.best))
   el('warning').hidden=!stat.temporary
   if(!dialog.open&&selector&&!focus.isConnected){
-    const replacement=main.querySelector(selector)
+    // Games that switch views inside the board name the control that takes focus next.
+    const replacement=main.querySelector(game.aim?.(state)||selector)
     const next=!replacement||replacement.disabled ? board : replacement
     next.focus({preventScroll:true})
+    if(game.views&&next!==board) next.scrollIntoView({block:'nearest'})
   }
 }
 function pause(yes){
@@ -156,6 +159,8 @@ function pause(yes){
 
 function input(action,arg){
   if(action==='new'){
+    // Long games ask before a game in progress is thrown away.
+    if(!dialog.open&&!done()&&game.keep?.(state)&&!confirm(t('하던 판을 그만두고 새 판을 시작할까요?','Quit this game and start a new one?'))) return
     if(dialog.open) dialog.close()
     state=game.create()
     paused=recorded=false
@@ -227,11 +232,16 @@ dialog.addEventListener('cancel',event=>{ event.preventDefault(); inspect() })
 document.addEventListener('click',e=>{
   const button=e.target.closest('button')
   if(!button) return
+  // In games with views, a quick second tap on the spot that just changed the screen is a double tap.
+  const tap=game.views&&e.detail>0
+  if(tap&&swap&&performance.now()-swap.t<350&&Math.hypot(e.clientX-swap.x,e.clientY-swap.y)<32) return
+  const view=board.firstElementChild?.dataset.view
   tone()
   if(button.dataset.act) input(button.dataset.act)
   // Games with press already handled pointer picks on pointerdown.
   if(game.press&&e.detail>0) return
   if(button.dataset.pick!==undefined) input('pick',id==='solitaire'?button.dataset.pick:Number(button.dataset.pick))
+  if(tap) swap=board.firstElementChild?.dataset.view!==view||dialog.open?{x:e.clientX,y:e.clientY,t:performance.now()}:null
 })
 board.addEventListener('contextmenu',e=>{
   const cell=e.target.closest('[data-pick]')
@@ -269,6 +279,8 @@ window.addEventListener('keydown',e=>{
   if(game.press&&e.repeat&&e.key==='Enter'&&e.target.dataset?.pick!==undefined){ e.preventDefault(); return }
   // In live games a held Enter that ended the round must not press the result buttons.
   if(game.live&&e.repeat&&e.key==='Enter'&&dialog.open){ e.preventDefault(); return }
+  // In games with views a held Enter presses one button, not each button that takes focus next.
+  if(game.views&&e.repeat&&e.key==='Enter'&&(dialog.open||e.target.closest?.('#mini-board'))){ e.preventDefault(); return }
   if(e.ctrlKey||e.metaKey||e.altKey||done()) return
   const dir=arrows[e.key]
   if(id==='mines'&&e.target.dataset.pick!==undefined){

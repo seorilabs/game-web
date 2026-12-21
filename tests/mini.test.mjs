@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 eight direct entry points and daily challenge',()=>{
+test('AC-1 nine direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -167,7 +167,7 @@ test('AC-4 lower and higher best scores persist separately, blocked and corrupt 
     r.update(10)
     assert.equal(records(id,id==='pairs',store).best,id==='pairs'?9:10)
   }
-  assert.equal(data.size,8)
+  assert.equal(data.size,ids.length)
   const bad={getItem:()=>'{',setItem:()=>assert.fail()}
   assert.ok(records('snake',false,bad).temporary)
   const blocked=records('snake',false,{getItem(){throw Error('denied')}})
@@ -518,4 +518,329 @@ test('chirp echo AC-1 labels, display and units in both languages',async()=>{
   assert.match(g.message(s,ko=>ko),/잘 보/)
   s.mode='echo'; s.lit=null; s.song=[0,1]; s.step=1
   assert.match(g.message(s,(_,en)=>en),/2 \/ 2/)
+})
+
+const peddler = async () => (await import('../src/mini/forest-peddler.mjs'))
+// Market rolls: one per good that is not the village's own, one per price, then the news roll.
+const calm = (n=8) => [...Array(n).fill(.9),...Array(8).fill(.5),.9]
+const trip = (g,s,to,values=[]) => {
+  g.move(s,'go')
+  fixed(values,()=>g.move(s,'pick',to))
+}
+
+test('forest peddler AC-1 starts on day 1 in Oak Hill with the stake, debt and every price shown',async()=>{
+  const {default:g,goods,DAYS}=await peddler()
+  const s=fixed([],()=>g.create())
+  assert.equal(DAYS,30)
+  assert.deepEqual([s.phase,s.day,s.at,s.cash,s.debt,s.bank,s.room],['running',1,0,2000,5500,0,100])
+  assert.deepEqual(s.cargo,Array(8).fill(0))
+  assert.deepEqual(s.prices,goods.map(([,,lo,hi])=>lo+Math.floor(.5*(hi-lo+1))))
+  assert.deepEqual(s.news,[])
+  assert.equal(g.lower,undefined)
+  assert.equal(g.action,undefined)
+  assert.equal(g.display(s,ko=>ko),'1 / 30일')
+  assert.equal(g.display(s,(_,en)=>en),'Day 1 / 30')
+  assert.match(g.message(s,ko=>ko),/싸게 사서/)
+  assert.match(g.message(s,(_,en)=>en),/buy low/)
+  const html=g.paint(s,ko=>ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,8)
+  assert.match(html,/aria-label="송로버섯 · 값 22,000 · 가진 것 0"/)
+  assert.match(html,/data-act="bank"/)
+  assert.match(html,/data-act="go"/)
+  assert.match(html,/29일 남음/)
+  assert.match(g.paint(s,(_,en)=>en),/Ginseng/)
+  assert.doesNotMatch(html,/https?:/)
+  // At least four goods are always on sale.
+  const shut=fixed(Array(20).fill(.1),()=>g.create())
+  assert.equal(shut.prices.filter(p=>p!==null).length,4)
+})
+
+test('forest peddler AC-2 buying fits the purse and cart, selling keeps the average price paid',async()=>{
+  const {default:g}=await peddler()
+  const s=fixed([],()=>g.create())
+  s.prices=[null,null,1000,null,300,100,50,10]
+  g.move(s,'pick',0)
+  assert.equal(s.view,'market')
+  g.move(s,'pick',7)
+  assert.deepEqual([s.view,s.side,s.qty],['trade','buy',100])
+  assert.equal(g.aim(s),'[data-act="ok"]')
+  for(const [a,n] of [['minus-big',90],['minus',89],['plus-big',99],['plus-big',100],['minus-big',90],['max',100]]){
+    g.move(s,a)
+    assert.equal(s.qty,n,a)
+  }
+  g.move(s,'ok')
+  assert.deepEqual([s.view,s.cash,s.cargo[7],s.paid[7]],['market',1000,100,1000])
+  assert.equal(g.aim(s),'[data-pick="7"]')
+  assert.match(g.message(s,ko=>ko),/솔방울 100개를 샀어요/)
+  // A full cart cannot take more.
+  g.move(s,'pick',6)
+  assert.deepEqual([s.side,s.qty],['buy',0])
+  assert.match(g.paint(s,ko=>ko),/data-act="ok" class="primary" disabled/)
+  g.move(s,'ok')
+  assert.equal(s.cargo[6],0)
+  g.move(s,'back')
+  g.move(s,'pick',7)
+  assert.deepEqual([s.side,s.qty],['sell',100])
+  for(let i=0;i<5;i++) g.move(s,'minus-big')
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.cargo[7],s.paid[7]],[1500,50,500])
+  // The purse limits a buy.
+  g.move(s,'pick',5)
+  assert.equal(s.qty,15)
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.cargo[5]],[0,15])
+  s.prices[7]=40
+  g.move(s,'pick',7)
+  assert.match(g.paint(s,ko=>ko),/평균 산 값 10/)
+  assert.match(g.paint(s,ko=>ko),/<small class="high">비싸요<\/small>/)
+  g.move(s,'sell')
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.cargo[7],s.paid[7]],[2000,0,0])
+})
+
+test('forest peddler AC-2 the owl bank repays, lends back up to the first loan, saves and withdraws',async()=>{
+  const {default:g,LOAN}=await peddler()
+  const s=fixed([],()=>g.create())
+  s.cash=3000
+  g.move(s,'bank')
+  assert.deepEqual([s.view,s.side,s.qty],['bank','repay',3000])
+  g.move(s,'minus-big')
+  g.move(s,'ok')
+  assert.deepEqual([s.view,s.cash,s.debt,s.qty],['bank',1000,3500,0])
+  g.move(s,'borrow')
+  assert.equal(s.qty,LOAN-3500)
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.debt],[3000,LOAN])
+  g.move(s,'borrow')
+  assert.equal(s.qty,0)
+  g.move(s,'deposit')
+  g.move(s,'minus')
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.bank],[100,2900])
+  g.move(s,'withdraw')
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.bank],[3000,0])
+  g.move(s,'repay')
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.debt],[0,2500])
+  // An empty purse is told where to borrow again.
+  g.move(s,'back')
+  assert.match(g.message(s,ko=>ko),/부엉이 은행에서 빌리/)
+  s.cash=9000
+  g.move(s,'bank')
+  g.move(s,'ok')
+  assert.equal(s.debt,0)
+  assert.match(g.message(s,(_,en)=>en),/fully paid/)
+  g.move(s,'back')
+  s.at=1
+  g.move(s,'bank')
+  assert.equal(s.view,'market')
+})
+
+test('forest peddler AC-2 each trip takes a day, adds interest and opens the local specialty cheaply',async()=>{
+  const {default:g}=await peddler()
+  const s=fixed([],()=>g.create())
+  s.bank=1000
+  g.move(s,'go')
+  assert.equal(s.view,'travel')
+  assert.equal(g.aim(s),'.town:enabled')
+  g.move(s,'pick',0)
+  assert.equal(s.day,1)
+  fixed([.9,...calm(7)],()=>g.move(s,'pick',3))
+  assert.deepEqual([s.view,s.day,s.at,s.debt,s.bank],['market',2,3,6050,1050])
+  // Hive Meadow always sells honey at three quarters of the price.
+  assert.equal(s.prices[2],Math.round((1200+Math.floor(.5*3001))*.75))
+  assert.equal(g.aim(s),'.good:enabled')
+  assert.match(g.paint(s,ko=>ko),/벌집 들판/)
+  for(let day=3;day<=30;day++) trip(g,s,day%2?1:2,[.9,...calm(7)])
+  assert.equal(s.day,30)
+  g.move(s,'go')
+  assert.equal(s.view,'market')
+  assert.match(g.paint(s,ko=>ko),/data-act="finish"/)
+  assert.match(g.message(s,ko=>ko),/마지막 장날/)
+})
+
+test('forest peddler AC-2 news can push a price far above or below its usual range',async()=>{
+  const {default:g}=await peddler()
+  const up=fixed([],()=>g.create())
+  trip(g,up,1,[.9,...Array(7).fill(.9),...Array(8).fill(.5),.1,0,.1,.5])
+  assert.equal(up.prices[0],Math.round(16500*3))
+  assert.match(g.message(up,ko=>ko),/오소리/)
+  assert.match(g.paint(up,ko=>ko),/아주 비싸요/)
+  const down=fixed([],()=>g.create())
+  trip(g,down,1,[.9,...Array(7).fill(.9),...Array(8).fill(.5),.1,0,.9,.5])
+  assert.equal(down.prices[0],Math.round(16500/3))
+  assert.match(g.message(down,(_,en)=>en),/Boars/)
+  assert.match(g.paint(down,(_,en)=>en),/bargain/)
+})
+
+test('forest peddler AC-2 the fox gang takes a toll or chases a runner',async()=>{
+  const {default:g}=await peddler()
+  const loaded=()=>{ const s=fixed([],()=>g.create()); s.cargo[7]=99; s.paid[7]=990; return s }
+  const pay=loaded()
+  trip(g,pay,2,[.1,...calm(7)])
+  assert.deepEqual([pay.view,pay.event.kind,pay.event.toll],['event','fox',400])
+  assert.equal(g.aim(pay),'.choices button:enabled')
+  assert.match(g.message(pay,ko=>ko),/여우/)
+  g.move(pay,'go')
+  g.move(pay,'pick',1)
+  assert.equal(pay.view,'event')
+  g.move(pay,'pay')
+  assert.deepEqual([pay.view,pay.cash,pay.cargo[7]],['market',1600,99])
+  assert.match(g.message(pay,ko=>ko),/통행료/)
+  const escape=loaded()
+  trip(g,escape,2,[.1,...calm(7)])
+  fixed([.3],()=>g.move(escape,'run'))
+  assert.deepEqual([escape.cash,escape.cargo[7]],[2000,99])
+  const caught=loaded()
+  caught.cargo[5]=1
+  trip(g,caught,2,[.1,...calm(7)])
+  fixed([.9],()=>g.move(caught,'run'))
+  assert.deepEqual([caught.cargo[7],caught.cargo[5],caught.paid[7]],[66,0,660])
+  assert.match(g.message(caught,(_,en)=>en),/dropped 34/)
+  // No toll can be paid from an empty purse.
+  const broke=loaded()
+  broke.cash=50
+  trip(g,broke,2,[.1,...calm(7)])
+  g.move(broke,'pay')
+  assert.equal(broke.view,'event')
+  assert.match(g.paint(broke,ko=>ko),/data-act="pay" class="primary" disabled/)
+})
+
+test('forest peddler AC-2 magpies, dropped goods and a bigger cart',async()=>{
+  const {default:g}=await peddler()
+  const magpie=fixed([],()=>g.create())
+  trip(g,magpie,2,[.05,.5,...calm(7)])
+  assert.equal(magpie.cash,2000-350)
+  assert.match(g.message(magpie,ko=>ko),/까치가 지갑에서 도토리 350개/)
+  const found=fixed([],()=>g.create())
+  trip(g,found,2,[.1,.5,.5,...calm(7)])
+  assert.equal(found.cargo[5],5)
+  assert.match(g.message(found,(_,en)=>en),/chestnuts ×5/)
+  const cart=fixed([],()=>g.create())
+  trip(g,cart,2,[.2,.5,...calm(7)])
+  assert.deepEqual([cart.view,cart.event.kind,cart.event.price],['event','cart',1200])
+  g.move(cart,'take')
+  assert.deepEqual([cart.view,cart.cash,cart.room],['market',800,120])
+  const skip=fixed([],()=>g.create())
+  trip(g,skip,2,[.2,.5,...calm(7)])
+  g.move(skip,'skip')
+  assert.deepEqual([skip.view,skip.cash,skip.room],['market',2000,100])
+})
+
+test('forest peddler AC-2 day 30 closes the books, pays the debt and records only a profit',async()=>{
+  const {default:g}=await peddler()
+  const s=fixed([],()=>g.create())
+  g.move(s,'finish')
+  assert.equal(s.phase,'running')
+  Object.assign(s,{day:30,cash:9000,bank:1500,debt:5500})
+  s.cargo[7]=3
+  g.move(s,'finish')
+  assert.deepEqual([s.phase,s.score,s.view],['won',5000,'ledger'])
+  assert.equal(g.display(s,ko=>ko),'도토리 5,000개')
+  assert.equal(g.display(s,(_,en)=>en),'5,000 acorns')
+  assert.equal(g.units(1,(_,en)=>en),'1 acorn')
+  assert.match(g.paint(s,ko=>ko),/남은 도토리/)
+  assert.match(g.paint(s,ko=>ko),/팔지 못한 짐 3개/)
+  g.move(s,'go')
+  assert.equal(s.view,'ledger')
+  const lost=fixed([],()=>g.create())
+  Object.assign(lost,{day:30,cash:100,debt:80000})
+  g.move(lost,'finish')
+  assert.deepEqual([lost.phase,lost.score],['lost',-79900])
+  assert.equal(g.display(lost,ko=>ko),'빚 79,900 남음')
+  assert.match(g.paint(lost,(_,en)=>en),/Unpaid debt/)
+})
+
+test('forest peddler AC-2 review fixes: repaid principal can be borrowed back after interest',async()=>{
+  const {default:g,LOAN}=await peddler()
+  const s=fixed([],()=>g.create())
+  for(const to of [1,2,1,0]) trip(g,s,to,[.9,...calm(to?7:8)])
+  assert.equal(s.debt,Math.round(Math.round(Math.round(Math.round(LOAN*1.1)*1.1)*1.1)*1.1))
+  g.move(s,'bank')
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.debt],[0,s.debt])
+  // The default repay emptied the purse; the same amount can be borrowed back.
+  g.move(s,'borrow')
+  assert.equal(s.qty,2000)
+  assert.match(g.paint(s,ko=>ko),/갚은 만큼 다시 빌릴 수 있어요/)
+  g.move(s,'back')
+  assert.match(g.message(s,ko=>ko),/빌리/)
+  assert.doesNotMatch(g.message(s,ko=>ko),/일찍 갚을수록/)
+})
+
+test('forest peddler AC-2 review fixes: a bank form starts empty after each deposit',async()=>{
+  const {default:g}=await peddler()
+  const s=fixed([],()=>g.create())
+  g.move(s,'bank')
+  g.move(s,'deposit')
+  g.move(s,'minus-big')
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.bank,s.qty],[1000,1000,0])
+  assert.equal(g.aim(s),'.tabs .on')
+  // A second press on the same spot does nothing until an amount is chosen.
+  g.move(s,'ok')
+  assert.deepEqual([s.cash,s.bank],[1000,1000])
+})
+
+test('forest peddler AC-3 review fixes: focus never falls on a button that just turned off',async()=>{
+  const {default:g}=await peddler()
+  const s=fixed([],()=>g.create())
+  g.move(s,'pick',7)
+  g.move(s,'minus-big')
+  assert.equal(g.aim(s),null)
+  g.move(s,'max')
+  assert.equal(g.aim(s),'[data-act="ok"]')
+  g.move(s,'plus')
+  g.move(s,'minus-big')
+  for(let i=0;i<10;i++) g.move(s,'minus-big')
+  assert.equal(g.aim(s),'.tabs .on')
+  g.move(s,'back')
+  assert.equal(g.aim(s),'[data-pick="7"]')
+  g.move(s,'bank')
+  g.move(s,'back')
+  assert.equal(g.aim(s),'[data-act="bank"]')
+  g.move(s,'go')
+  g.move(s,'back')
+  assert.equal(g.aim(s),'[data-act="go"]')
+  // Step buttons name their visible sign and the current amount.
+  g.move(s,'pick',7)
+  assert.match(g.paint(s,ko=>ko),/aria-label="−10 · 지금 74개"/)
+  assert.equal(g.views,true)
+})
+
+test('forest peddler AC-2 review fixes: the last days warn about unsold goods',async()=>{
+  const {default:g}=await peddler()
+  const s=fixed([],()=>g.create())
+  Object.assign(s,{day:29})
+  g.move(s,'go')
+  assert.match(g.paint(s,ko=>ko),/내일이 마지막 장날/)
+  g.move(s,'back')
+  s.cargo[7]=12
+  trip(g,s,1,[.9,...Array(7).fill(.9),...Array(8).fill(.5),.1,0,.1,.5])
+  assert.equal(s.day,30)
+  assert.match(g.message(s,ko=>ko),/오소리.*마지막 장날/)
+  assert.match(g.paint(s,ko=>ko),/짐 12개 두고 마치기/)
+  assert.match(g.paint(s,(_,en)=>en),/Finish, leaving 12 goods/)
+  // Goods not traded today say so on the row.
+  s.prices[6]=null
+  assert.match(g.paint(s,ko=>ko),/<span class="price"><small>안 팔아요<\/small>/)
+  assert.equal(g.keep(s),true)
+  assert.equal(g.keep(fixed([],()=>g.create())),false)
+})
+
+test('forest peddler AC-2 review fixes: exactly even still counts as paying off the debt',async()=>{
+  const {default:g}=await peddler()
+  const s=fixed([],()=>g.create())
+  Object.assign(s,{day:30,cash:5500,debt:5500})
+  g.move(s,'finish')
+  assert.deepEqual([s.phase,s.score],['won',0])
+  assert.equal(g.display(s,(_,en)=>en),'0 acorns')
+  assert.doesNotMatch(g.paint(s,(_,en)=>en),/-0/)
+  const one=fixed([],()=>g.create())
+  one.prices[0]=1000
+  one.cash=1000
+  g.move(one,'pick',0)
+  g.move(one,'ok')
+  assert.match(g.message(one,(_,en)=>en),/^Truffles: bought 1 for 1,000 acorns\.$/)
 })
