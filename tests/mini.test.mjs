@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 nine direct entry points and daily challenge',()=>{
+test('AC-1 ten direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -843,4 +843,146 @@ test('forest peddler AC-2 review fixes: exactly even still counts as paying off 
   g.move(one,'pick',0)
   g.move(one,'ok')
   assert.match(g.message(one,(_,en)=>en),/^Truffles: bought 1 for 1,000 acorns\.$/)
+})
+
+const grove = async () => (await import('../src/mini/grove-slide.mjs'))
+const solved = [1,2,3,4,5,6,7,8,0]
+const at = (s,tiles) => Object.assign(s,{tiles:[...tiles],score:0,stuck:null,phase:'running'})
+const key = (code,key=code) => ({code,key})
+// A 3×3 layout can be solved when the tiles have an even number of inversions.
+const even = tiles => {
+  const n=tiles.filter(Boolean)
+  let k=0
+  for(let i=0;i<n.length;i++) for(let j=i+1;j<n.length;j++) if(n[i]>n[j]) k++
+  return k%2===0
+}
+
+test('grove slide AC-1 starts mixed, still and solvable',async()=>{
+  const {default:g}=await grove()
+  assert.equal(g.lower,true)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  for(let k=0;k<200;k++){
+    const s=g.create()
+    assert.deepEqual([...s.tiles].sort(),[0,1,2,3,4,5,6,7,8])
+    assert.ok(even(s.tiles),s.tiles.join())
+    assert.ok(s.tiles.filter((n,i)=>n&&n!==i+1).length>=5,s.tiles.join())
+    assert.equal(s.score,0)
+    assert.equal(s.phase,'running')
+  }
+  for(const v of [0,.5,.99999]){
+    const s=fixed(Array(400).fill(v),()=>g.create())
+    assert.ok(even(s.tiles))
+    assert.notDeepEqual(s.tiles,solved)
+  }
+  const s=g.create()
+  assert.match(g.message(s,ko=>ko),/같은 줄/)
+  assert.match(g.message(s,(_,en)=>en),/in line with the gap/i)
+})
+
+test('grove slide AC-2 a tile next to the gap slides in and counts one move',async()=>{
+  const {default:g}=await grove(),s=at(g.create(),[1,2,3,4,5,6,7,0,8])
+  g.move(s,'pick',7)
+  assert.deepEqual(s.tiles,[1,2,3,4,5,6,0,7,8])
+  assert.equal(s.score,1)
+  g.move(s,'pick',4)
+  assert.deepEqual(s.tiles,[1,2,3,0,5,6,4,7,8])
+  assert.equal(s.score,2)
+  assert.equal(s.phase,'running')
+})
+
+test('grove slide AC-2 a tile further along the line pushes every tile between',async()=>{
+  const {default:g}=await grove(),s=at(g.create(),[1,2,3,4,5,6,7,8,0])
+  s.tiles=[0,1,2,3,4,5,6,7,8]
+  g.move(s,'pick',2)
+  assert.deepEqual(s.tiles,[1,2,0,3,4,5,6,7,8])
+  assert.equal(s.score,2)
+  g.move(s,'pick',8)
+  assert.deepEqual(s.tiles,[1,2,5,3,4,8,6,7,0])
+  assert.equal(s.score,4)
+})
+
+test('grove slide AC-2 tiles off the gap line, the gap and bad input change nothing',async()=>{
+  const {default:g}=await grove(),s=at(g.create(),[1,2,3,4,0,5,6,7,8])
+  const before=[...s.tiles]
+  g.move(s,'pick',1)
+  assert.deepEqual(s.tiles,before)
+  assert.equal(s.score,0)
+  assert.equal(s.stuck,1)
+  assert.match(g.message(s,ko=>ko),/1번 조각/)
+  assert.match(g.message(s,(_,en)=>en),/Tile 1/)
+  assert.equal(s.nudge,1)
+  assert.match(g.paint(s,ko=>ko),/data-pick="1"[^>]*class="piece[^"]*stuck"/)
+  g.move(s,'pick',1)
+  assert.equal(s.nudge,2)
+  // A second press on the same tile changes the live hint so screen readers read it again.
+  const again=g.message(s,ko=>ko)
+  g.move(s,'pick',1)
+  assert.notEqual(g.message(s,ko=>ko),again)
+  for(const bad of [0,9,-1,'2',1.5,undefined,null]) g.move(s,'pick',bad)
+  g.move(s,'start')
+  assert.deepEqual(s.tiles,before)
+  assert.equal(s.score,0)
+  g.move(s,'pick',2)
+  assert.equal(s.stuck,null)
+  assert.equal(s.score,1)
+  assert.doesNotMatch(g.paint(s,ko=>ko),/stuck/)
+})
+
+test('grove slide AC-2 the last tile wins once and later input is ignored',async()=>{
+  const {default:g}=await grove(),s=at(g.create(),[1,2,3,4,5,6,7,0,8])
+  g.move(s,'pick',8)
+  assert.deepEqual(s.tiles,solved)
+  assert.equal(s.phase,'won')
+  assert.equal(s.score,1)
+  g.move(s,'pick',6)
+  g.move(s,'pick',8)
+  assert.deepEqual(s.tiles,solved)
+  assert.equal(s.score,1)
+  assert.match(g.paint(s,ko=>ko),/class="piece done"/)
+})
+
+test('grove slide AC-2 arrows move the tile beside the gap, digits name the tile',async()=>{
+  const {default:g}=await grove(),s=at(g.create(),[1,2,3,4,0,5,6,7,8])
+  assert.equal(g.slide,true)
+  assert.equal(g.key(key('ArrowLeft'),s),5)
+  assert.equal(g.key(key('ArrowRight'),s),4)
+  assert.equal(g.key(key('ArrowUp'),s),7)
+  assert.equal(g.key(key('ArrowDown'),s),2)
+  assert.equal(g.key(key('Digit3'),s),3)
+  assert.equal(g.key(key('Numpad8'),s),8)
+  assert.equal(g.key(key('Digit9'),s),undefined)
+  assert.equal(g.key(key('Enter'),s),undefined)
+  assert.equal(g.key(key('Space',' '),s),undefined)
+  at(s,[0,1,2,3,4,5,6,7,8])
+  // At an edge an arrow is still ours so the page does not scroll, but nothing moves.
+  assert.equal(g.key(key('ArrowRight'),s),0)
+  assert.equal(g.key(key('ArrowDown'),s),0)
+  g.move(s,'pick',g.key(key('ArrowDown'),s))
+  assert.equal(s.score,0)
+  assert.equal(s.stuck,null)
+})
+
+test('grove slide AC-1 labels, display and units in both languages',async()=>{
+  const {default:g}=await grove(),s=at(g.create(),[1,2,3,4,0,5,6,7,8])
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'0번 이동')
+  s.score=1
+  assert.equal(g.display(s,en),'1 move')
+  assert.equal(g.units(3,en),'3 moves')
+  assert.equal(g.units(3,ko),'3번')
+  const html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,8)
+  assert.match(html,/aria-label="2 · 1줄 2칸 · 밀 수 있음"/)
+  assert.match(html,/aria-label="1 · 1줄 1칸"/)
+  assert.match(g.paint(s,en),/aria-label="7 · row 3, column 2 · can slide"/)
+  assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
+  assert.match(g.message(s,ko),/제자리 4 \/ 8/)
+  assert.match(g.message(s,en),/4 of 8 tiles in place/)
+})
+
+test('grove slide AC-3 common screen only reads keys for games that opt in',()=>{
+  const common=files('src/mini/common.mjs')
+  assert.match(common,/if\(game\.slide\)/)
+  assert.match(common,/game\.slide&&e\.repeat&&e\.key==='Enter'/)
 })

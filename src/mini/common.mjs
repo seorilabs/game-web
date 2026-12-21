@@ -281,6 +281,8 @@ window.addEventListener('keydown',e=>{
   if(game.live&&e.repeat&&e.key==='Enter'&&dialog.open){ e.preventDefault(); return }
   // In games with views a held Enter presses one button, not each button that takes focus next.
   if(game.views&&e.repeat&&e.key==='Enter'&&(dialog.open||e.target.closest?.('#mini-board'))){ e.preventDefault(); return }
+  // In slide games a held Enter slides a tile once and never presses the result buttons.
+  if(game.slide&&e.repeat&&e.key==='Enter'&&(dialog.open||e.target.closest?.('#mini-board'))){ e.preventDefault(); return }
   if(e.ctrlKey||e.metaKey||e.altKey||done()) return
   const dir=arrows[e.key]
   if(id==='mines'&&e.target.dataset.pick!==undefined){
@@ -291,6 +293,12 @@ window.addEventListener('keydown',e=>{
       const j=i+{up:-7,down:7,left:-1,right:1}[dir]
       if(Math.abs(j%7-i%7)<2) board.children[j]?.focus()
     }
+  }
+  // Slide games read arrow and number keys without being action games.
+  if(game.slide){
+    const tile=game.key(e,state)
+    if(tile!==undefined){ e.preventDefault(); if(!e.repeat) input('pick',tile) }
+    return
   }
   if(!game.action) return
   if(e.code==='KeyP'||e.code==='Escape'){ e.preventDefault(); if(!e.repeat) pause(!paused); return }

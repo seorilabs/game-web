@@ -1,4 +1,4 @@
-"""Nine games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Ten games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide')
 
 
 def capture(page, name):
@@ -43,7 +43,9 @@ def fixtures():
                # Eight squirrels, then a hedgehog once the warm-up is over.
                'acorn-peek':[.5,.9]*8+[.5,.05]+[.5,.9]*200,
                # Red, yellow, blue, then purple birds.
-               'chirp-echo':[.1,.6,.35,.9]+[.1]*20}
+               'chirp-echo':[.1,.6,.35,.9]+[.1]*20,
+               # A fixed walk away from the finished picture.
+               'grove-slide':[.3,.7,.1,.9,.5]*20}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -214,7 +216,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all nine games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all ten games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -614,6 +616,156 @@ def peddler(browser,name):
     p.close()
     print(name,'PASS forest peddler trading, travel, news, fox, bank, keyboard, 30 days, record and blocked storage',flush=True)
 
+def solve(tiles):
+    """Shortest list of tiles to press, found by breadth-first search over the 3×3 layouts."""
+    goal=(1,2,3,4,5,6,7,8,0)
+    start=tuple(tiles)
+    back={start:None}
+    queue=[start]
+    for layout_ in queue:
+        if layout_==goal:
+            path=[]
+            while back[layout_]:
+                layout_,tile=back[layout_]
+                path.append(tile)
+            return path[::-1]
+        b=layout_.index(0)
+        for n in (b-3,b+3,b-1 if b%3 else -1,b+1 if b%3<2 else -1):
+            if 0<=n<9:
+                nxt=list(layout_)
+                nxt[b],nxt[n]=nxt[n],0
+                nxt=tuple(nxt)
+                if nxt not in back:
+                    back[nxt]=(layout_,layout_[n])
+                    queue.append(nxt)
+    raise AssertionError('unsolvable '+str(tiles))
+
+
+def grove(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    tile=lambda n:tab('[data-pick="'+str(n)+'"]')
+    def tiles():
+        spots=tab('.piece[data-pick]').evaluate_all('l=>l.map(b=>[Number(b.dataset.at),Number(b.dataset.pick)])')
+        board=[0]*9
+        for spot,n in spots:
+            board[spot]=n
+        return board
+    def arrow(board,n):
+        b,k=board.index(0),board.index(n)
+        return {b+1:'ArrowLeft',b-1:'ArrowRight',b+3:'ArrowUp',b-3:'ArrowDown'}[k]
+    p.goto(BASE+'/play/grove-slide/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('.piece[data-pick]')).to_have_count(8)
+    expect(tab('#help')).to_contain_text('같은 줄')
+    expect(tab('#score')).to_contain_text('0번 이동')
+    first=tiles()
+    p.wait_for_timeout(600)
+    assert tiles()==first,'nothing moves before the first press'
+    capture(p,name+'-grove-ready')
+    moves=0
+    # A tile off the gap's row and column stays put and says why.
+    b=first.index(0)
+    off=next(n for k,n in enumerate(first) if n and k//3!=b//3 and k%3!=b%3)
+    tile(off).tap()
+    expect(tab('#help')).to_contain_text(str(off)+'번 조각')
+    # The tile itself answers, so small screens with large text see why it stayed.
+    expect(tile(off)).to_have_class(re.compile('stuck'))
+    tile(off).tap()
+    expect(tile(off)).to_have_class(re.compile('stuck'))
+    # The red frame is drawn above the picture so it shows without motion.
+    assert 'rgb(217, 83, 74)' in tile(off).locator('.art').evaluate("a=>getComputedStyle(a,'::after').boxShadow")
+    expect(tab('#score')).to_contain_text('0번 이동')
+    assert tiles()==first
+    # Touch, then language switch keeps the board.
+    board=tiles()
+    n=solve(board)[0]
+    tile(n).tap()
+    moves+=1
+    expect(tab('#score')).to_contain_text('1번 이동')
+    capture(p,name+'-grove-running')
+    expect(tab('.piece.stuck')).to_have_count(0)
+    board=tiles()
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('1 move')
+    assert tiles()==board
+    expect(tab('#help')).to_contain_text('of 8 tiles in place')
+    tab('#language').click()
+    # Keyboard: Enter on a focused tile keeps focus on it, then arrows and digits.
+    n=solve(board)[0]
+    tile(n).focus()
+    p.keyboard.press('Enter')
+    moves+=1
+    expect(tab('#score')).to_contain_text(str(moves)+'번 이동')
+    assert p.evaluate('document.activeElement.dataset.pick')==str(n)
+    board=tiles()
+    n=solve(board)[0]
+    p.keyboard.press(arrow(board,n))
+    moves+=1
+    expect(tab('#score')).to_contain_text(str(moves)+'번 이동')
+    board=tiles()
+    n=solve(board)[0]
+    # A held Enter on a focused tile slides it once.
+    tile(n).focus()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    moves+=1
+    expect(tab('#score')).to_contain_text(str(moves)+'번 이동')
+    board=tiles()
+    n=solve(board)[0]
+    # A held key slides once.
+    p.keyboard.down('Digit'+str(n))
+    p.keyboard.down('Digit'+str(n))
+    p.keyboard.up('Digit'+str(n))
+    moves+=1
+    expect(tab('#score')).to_contain_text(str(moves)+'번 이동')
+    path=solve(tiles())
+    for n in path[:-1]:
+        tile(n).click()
+    moves+=len(path)
+    assert not tab('dialog').is_visible()
+    # Holding Enter on the last tile opens the result and keeps it open.
+    tile(path[-1]).focus()
+    p.keyboard.down('Enter')
+    tab('dialog').wait_for()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text(str(moves)+'번 이동')
+    assert tiles()==[1,2,3,4,5,6,7,8,0]
+    expect(tab('.piece.done')).to_have_count(1)
+    capture(p,name+'-grove-result')
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0번 이동')
+    expect(tab('#best')).to_contain_text(str(moves)+'번')
+    assert tiles()!=[1,2,3,4,5,6,7,8,0]
+    p.reload()
+    expect(tab('#best')).to_contain_text(str(moves)+'번')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text(str(moves)+' moves')
+    tab('#language').click()
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    board=tiles()
+    tile(solve(board)[0]).tap()
+    expect(tab('#score')).to_contain_text('1번 이동')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS grove slide first press, off-line tile, keys, language, win, new round, record and blocked storage',flush=True)
+
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -623,5 +775,6 @@ if __name__=='__main__':
                 acorn(browser,engine.name)
                 chirp(browser,engine.name)
                 peddler(browser,engine.name)
+                grove(browser,engine.name)
             finally:
                 browser.close()

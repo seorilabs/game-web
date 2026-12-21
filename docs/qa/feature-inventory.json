@@ -15,6 +15,7 @@
     { "id": "bricks", "core": true, "paths": ["play/bricks/**", "src/mini/bricks*"] },
     { "id": "acorn-peek", "core": true, "paths": ["play/acorn-peek/**", "src/mini/acorn-peek*", "assets/acorn-peek.svg"] },
     { "id": "chirp-echo", "core": true, "paths": ["play/chirp-echo/**", "src/mini/chirp-echo*", "assets/chirp-echo.svg"] },
-    { "id": "forest-peddler", "core": true, "paths": ["play/forest-peddler/**", "src/mini/forest-peddler*", "assets/forest-peddler.svg"] }
+    { "id": "forest-peddler", "core": true, "paths": ["play/forest-peddler/**", "src/mini/forest-peddler*", "assets/forest-peddler.svg"] },
+    { "id": "grove-slide", "core": true, "paths": ["play/grove-slide/**", "src/mini/grove-slide*", "assets/grove-slide.svg"] }
   ]
 }
