@@ -61,7 +61,7 @@ export default {
     let tiles=mix()
     // A walk that wanders back near the picture is replaced by a fixed mixed layout.
     if(tiles.filter((n,i)=>n&&n!==i+1).length<5) tiles=[8,6,7,2,5,4,3,0,1]
-    return {phase:'running',tiles,score:0,stuck:null}
+    return {phase:'running',tiles,score:0,stuck:null,nudge:0}
   },
   key(e,s){
     const b=blank(s)
@@ -76,7 +76,7 @@ export default {
     if(s.phase!=='running'||a!=='pick'||!Number.isInteger(n)||n<1||n>8) return
     const at=s.tiles.indexOf(n)
     let b=blank(s)
-    if(!line(at,b)){ s.stuck=n; return }
+    if(!line(at,b)){ s.stuck=n; s.nudge++; return }
     // Every tile between the gap and the pressed tile shifts one square toward the gap.
     const step=Math.floor(at/3)===Math.floor(b/3)?Math.sign(at-b):3*Math.sign(at-b)
     while(b!==at){
@@ -102,7 +102,7 @@ export default {
   paint(s,t){
     const pieces=range(8,i=>{
       const n=i+1,at=s.tiles.indexOf(n)
-      return `<button type="button" data-pick="${n}" data-at="${at}" class="piece${at===n-1?' home':''}" style="${spot(at)}"
+      return `<button type="button" data-pick="${n}" data-at="${at}" class="piece${at===n-1?' home':''}${s.stuck===n?' stuck':''}" data-nudge="${s.stuck===n?s.nudge:''}" style="${spot(at)}"
         aria-label="${label(s,n,t)}"><span class="art">${view(n)}<b aria-hidden="true">${n}</b></span></button>`
     })
     const done=s.phase==='won'?`<div class="piece done" style="${spot(8)}" aria-hidden="true"><span class="art">${view(0)}</span></div>`:''
@@ -118,6 +118,13 @@ export default {
         button.dataset.at=at
         button.style.cssText=spot(at)
         button.classList.toggle('home',at===n-1)
+      }
+      // A tile that cannot slide shakes where the finger is, even when the hint is off screen.
+      const nudge=s.stuck===n?String(s.nudge):''
+      if(button.dataset.nudge!==nudge){
+        button.dataset.nudge=nudge
+        button.classList.remove('stuck')
+        if(nudge){ void button.offsetWidth; button.classList.add('stuck') }
       }
       const text=label(s,n,t)
       if(button.getAttribute('aria-label')!==text) button.setAttribute('aria-label',text)

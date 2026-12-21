@@ -911,6 +911,10 @@ test('grove slide AC-2 tiles off the gap line, the gap and bad input change noth
   assert.equal(s.stuck,1)
   assert.match(g.message(s,ko=>ko),/1번 조각/)
   assert.match(g.message(s,(_,en)=>en),/Tile 1/)
+  assert.equal(s.nudge,1)
+  assert.match(g.paint(s,ko=>ko),/data-pick="1"[^>]*class="piece[^"]*stuck"/)
+  g.move(s,'pick',1)
+  assert.equal(s.nudge,2)
   for(const bad of [0,9,-1,'2',1.5,undefined,null]) g.move(s,'pick',bad)
   g.move(s,'start')
   assert.deepEqual(s.tiles,before)
@@ -918,6 +922,7 @@ test('grove slide AC-2 tiles off the gap line, the gap and bad input change noth
   g.move(s,'pick',2)
   assert.equal(s.stuck,null)
   assert.equal(s.score,1)
+  assert.doesNotMatch(g.paint(s,ko=>ko),/stuck/)
 })
 
 test('grove slide AC-2 the last tile wins once and later input is ignored',async()=>{

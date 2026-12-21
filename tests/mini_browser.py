@@ -674,6 +674,10 @@ def grove(browser,name):
     off=next(n for k,n in enumerate(first) if n and k//3!=b//3 and k%3!=b%3)
     tile(off).tap()
     expect(tab('#help')).to_contain_text(str(off)+'번 조각')
+    # The tile itself answers, so small screens with large text see why it stayed.
+    expect(tile(off)).to_have_class(re.compile('stuck'))
+    tile(off).tap()
+    expect(tile(off)).to_have_class(re.compile('stuck'))
     expect(tab('#score')).to_contain_text('0번 이동')
     assert tiles()==first
     # Touch, then language switch keeps the board.
@@ -683,6 +687,7 @@ def grove(browser,name):
     moves+=1
     expect(tab('#score')).to_contain_text('1번 이동')
     capture(p,name+'-grove-running')
+    expect(tab('.piece.stuck')).to_have_count(0)
     board=tiles()
     tab('#language').click()
     expect(tab('#score')).to_contain_text('1 move')
