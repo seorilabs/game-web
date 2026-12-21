@@ -1,1 +1,1 @@
-{"schemaVersion":1,"level":"L3","baseline":"add307c76c8f5538ee7872217e245562ece1d175","changedFeatures":["home","forest-peddler","mini-games"],"environments":["dev"],"redesign":true,"foundationRerun":false,"floorOverrides":[],"release":null}
+{"schemaVersion":1,"level":"L3","baseline":"add307c76c8f5538ee7872217e245562ece1d175","changedFeatures":["home","forest-peddler","mini-games"],"environments":["dev"],"redesign":true,"foundationRerun":false,"floorOverrides":[],"release":{"markets":["web"],"until":"public"}}
