@@ -36,4 +36,4 @@ python3 tests/mini_browser.py
 
 ## 공개
 
-[승인된 설계와 테스트 계획](docs/design/README.md)을 따른다. PR과 main 반영은 정적 검사만 한다. 최종 커밋의 검수 근거를 비공개 draft Release `development-evidence`에 등록한 다음 main의 Seori Arcade 워크플로를 수동 실행한다. 중앙 웹 검증을 통과하면 첫 화면과 404, assets, src, play만 GitHub Pages에 게시한다. 공개 주소의 HTTPS, 날짜 링크, 완주 기록과 공유, 존재하지 않는 경로를 확인한다.
+[승인된 설계와 테스트 계획](docs/design/README.md)을 따른다. PR은 정적 검사만 한다. 매일 미니게임 예약 작업이 연 `auto/mini-*` PR이 main에 병합되면 정적 검사를 통과한 병합 커밋을 개발 검수 근거 없이 바로 게시한다. 이는 중앙 계약 `scheduledWebDeployException`에 등록된 예외다. 그 밖의 main 반영은 정적 검사만 한다. 이때는 최종 커밋의 검수 근거를 비공개 draft Release `development-evidence`에 등록한 다음 main의 Seori Arcade 워크플로를 수동 실행하고, 중앙 웹 검증을 통과해야 게시한다. 게시 대상은 첫 화면과 404, assets, src, play뿐이다. 공개 주소의 HTTPS, 날짜 링크, 완주 기록과 공유, 존재하지 않는 경로를 확인한다.

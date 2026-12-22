@@ -22,6 +22,33 @@ jobs:
           check-latest: false
       - run: node --test tests/*.test.mjs
 
+  # Only the merge of a daily mini-game pull request (auto/mini-*) deploys on push,
+  # without development evidence. Central exception: seorilabs/.github
+  # contracts/development-workflow.yaml, scheduledWebDeployException.
+  route:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: seorilabs-x64
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      scheduled: ${{ steps.merge.outputs.scheduled }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.16.0
+          check-latest: false
+      - id: merge
+        name: Check whether this push merged a daily mini-game pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/scheduled-merge.mjs
+
   verify:
     needs: test
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
@@ -49,7 +76,11 @@ jobs:
             --sha "$GITHUB_SHA" --target web --phase before-deploy
 
   package:
-    needs: verify
+    needs: [route, verify]
+    if: >-
+      !cancelled() &&
+      (needs.verify.result == 'success' ||
+       (needs.route.result == 'success' && needs.route.outputs.scheduled == 'true'))
     runs-on: seorilabs-x64
     timeout-minutes: 8
     steps:
@@ -65,6 +96,8 @@ jobs:
 
   publish:
     needs: package
+    # Without this, the skipped route or verify job upstream would skip publish too.
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
     runs-on: seorilabs-x64
     timeout-minutes: 10
     permissions:
