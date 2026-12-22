@@ -1126,6 +1126,11 @@ test('meadow bloom AC-2 running out of moves ends the round and ignores later in
   assert.deepEqual(s.cells,cells)
   assert.equal(s.score,3)
   assert.equal(g.display(s,ko=>ko),'이동 3 / 3 · 꽃밭 40 / 100칸')
+  // A finished board stays readable but its flower buttons are off.
+  assert.equal((g.paint(s,ko=>ko).match(/<button[^>]* disabled/g)||[]).length,5)
+  // Only a quick second tap right after the result opens is held back, through an opt-in hook.
+  assert.equal(g.views,undefined)
+  assert.ok(g.settle>=400&&g.settle<=800)
   assert.equal(g.display(s,(_,en)=>en),'Moves 3 / 3 · patch 40 of 100')
 })
 
@@ -1166,4 +1171,10 @@ test('meadow bloom AC-1 labels, display and units in both languages',async()=>{
   assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
   assert.doesNotMatch(files('play/meadow-bloom/index.html'),/https?:/)
   assert.match(files('play/meadow-bloom/index.html'),/data-game="meadow-bloom"/)
+})
+
+test('meadow bloom AC-3 common screen holds back result taps only for games that opt in',()=>{
+  const common=files('src/mini/common.mjs')
+  assert.match(common,/if\(!game\.settle\|\|e\.detail<1\) return/)
+  assert.match(common,/stopImmediatePropagation/)
 })

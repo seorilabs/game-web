@@ -51,6 +51,8 @@ export default {
   lower:true,
   // Reuses the common number-key hook that turn games opt into; this game reads only keys 1–5.
   slide:true,
+  // A quick second tap on the last flower must not press the result dialog that opens under the finger.
+  settle:600,
   create(){
     let cells=Array.from({length:ALL},()=>Math.min(5,Math.floor(Math.random()*5)+1))
     let moves=new Set(cells).size===5?greedy(cells):0
@@ -120,7 +122,7 @@ export default {
     const swatches=range(5,k=>{
       const c=k+1,now=c===here
       const label=c+' · '+name(c,t)+(now?t(' · 지금 꽃밭 색',' · patch color'):'')
-      return `<button type="button" data-pick="${c}" class="swatch${now?' now':''}${s.same===c?' stuck':''}" aria-label="${label}" style="--fill:${flowers[c].fill};--dark:${flowers[c].dark}">
+      return `<button type="button" data-pick="${c}" class="swatch${now?' now':''}${s.same===c?' stuck':''}"${s.phase==='running'?'':' disabled'} aria-label="${label}" style="--fill:${flowers[c].fill};--dark:${flowers[c].dark}">
         <svg viewBox="-12 -12 24 24" aria-hidden="true">${flower(c,0,0,1)}</svg><b aria-hidden="true">${c}</b></button>`
     })
     return `<div class="meadow" data-phase="${s.phase}" data-cells="${s.cells.join('')}" role="img" aria-label="${t(`꽃밭 ${own.size} / 100칸 · ${name(here,t)}`,`Patch ${own.size} of 100 · ${name(here,t)}`)}">

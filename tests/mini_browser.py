@@ -896,12 +896,28 @@ def meadow(browser,name):
     expect(tab('#best')).to_contain_text(str(moves)+' moves')
     tab('#language').click()
     # Running out of moves ends the round without touching the best score.
+    # On a small screen the result dialog opens right under the flower buttons.
+    p.set_viewport_size({'width':320,'height':568})
     a,b=[c for c in range(1,6) if c!=cells()[0]][:2]
-    for k in range(60):
-        if tab('dialog').is_visible():
-            break
+    left=int(re.search(r'/ (\d+)',tab('#score').inner_text()).group(1))
+    for k in range(left-1):
         color(a if k%2==0 else b).click()
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the last move must not press the result dialog that opens under the finger.
+    last=color(a if (left-1)%2==0 else b)
+    p.evaluate('scrollTo(0,1e5)')
+    p.wait_for_timeout(100)
+    box=last.bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/meadow-bloom/'
     expect(tab('#outcome')).to_contain_text('끝')
+    expect(tab('#mini-board .swatch:disabled')).to_have_count(5)
+    p.set_viewport_size({'width':390,'height':844})
     expect(tab('#best')).to_contain_text(str(moves)+'번')
     tab('dialog .primary').click()
     expect(tab('#score')).to_contain_text('이동 0 /')
