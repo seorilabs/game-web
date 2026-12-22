@@ -31,7 +31,7 @@ main.insertAdjacentHTML('beforeend',`<div class="stage">
 <button id="inspect" data-en="View board">판 보기</button>
 <a href="../../#games" data-en="More games">다른 게임</a></dialog>`)
 const board=el('mini-board'),controls=el('controls'),dialog=document.querySelector('dialog')
-let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null,spot,swap
+let state=game.create(),paused=false,recorded=false,frame=0,last=0,held=null,spot,swap,opened=0
 let sound=true,audio
 try { sound=localStorage.getItem('seori:mini:sound')!=='off' } catch {}
 function tone(freq=432){
@@ -80,7 +80,7 @@ function end(){
     id==='mines'?t('지뢰를 밟았어요','You hit a mine'):t('이번 판 끝!','Game over')
   el('result').textContent=game.display(state,t)
   el('summary').textContent=stat.best===null?'':t('최고 기록 ','Best ')+value(stat.best)
-  if(first) dialog.showModal()
+  if(first){ dialog.showModal(); opened=performance.now() }
 }
 
 function renderControls(){
@@ -229,6 +229,18 @@ function inspect(){
 }
 el('inspect').onclick=inspect
 dialog.addEventListener('cancel',event=>{ event.preventDefault(); inspect() })
+// Games with settle hold back a quick second tap on the same spot once the result opens under the finger,
+// so a double tap on the last move does not press Play again, View board or More games.
+let pressed
+document.addEventListener('click',e=>{
+  if(!game.settle||e.detail<1) return
+  if(!dialog.open){ pressed=board.contains(e.target)?{x:e.clientX,y:e.clientY,t:performance.now()}:null; return }
+  if(pressed&&pressed.t<=opened&&performance.now()-pressed.t<game.settle&&
+    Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)<32&&dialog.contains(e.target)){
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  }
+},true)
 document.addEventListener('click',e=>{
   const button=e.target.closest('button')
   if(!button) return

@@ -1,4 +1,4 @@
-"""Ten games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Eleven games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -7,7 +7,11 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom')
+
+
+MEADOW=('1521134355351215231132521322243352451143324332253345'
+        '543322525233452515215324151414424454225522135111')
 
 
 def capture(page, name):
@@ -45,7 +49,9 @@ def fixtures():
                # Red, yellow, blue, then purple birds.
                'chirp-echo':[.1,.6,.35,.9]+[.1]*20,
                # A fixed walk away from the finished picture.
-               'grove-slide':[.3,.7,.1,.9,.5]*20}
+               'grove-slide':[.3,.7,.1,.9,.5]*20,
+               # One fixed meadow, row by row, that a greedy run clears in 15 moves.
+               'meadow-bloom':[(int(c)-.5)/5 for c in MEADOW]}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -216,7 +222,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all ten games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all eleven games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -766,6 +772,166 @@ def grove(browser,name):
     print(name,'PASS grove slide first press, off-line tile, keys, language, win, new round, record and blocked storage',flush=True)
 
 
+def flood(cells,color):
+    seen={0}
+    queue=[0]
+    for i in queue:
+        for n in (i-10,i+10,i-1 if i%10 else -1,i+1 if i%10<9 else -1):
+            if 0<=n<100 and n not in seen and cells[n]==cells[0]:
+                seen.add(n)
+                queue.append(n)
+    if color is None:
+        return seen
+    out=list(cells)
+    for i in seen:
+        out[i]=color
+    return out
+
+
+def greedy(cells):
+    """The colors a greedy run picks: the biggest patch next, lowest color on ties."""
+    picks=[]
+    while len(flood(cells,None))<100:
+        best=max((c for c in range(1,6) if c!=cells[0]),key=lambda c:(len(flood(flood(cells,c),None)),-c))
+        cells=flood(cells,best)
+        picks.append(best)
+    return picks
+
+
+def meadow(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    color=lambda c:tab('#mini-board [data-pick="'+str(c)+'"]')
+    cells=lambda:[int(c) for c in tab('.meadow').get_attribute('data-cells')]
+    p.goto(BASE+'/play/meadow-bloom/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('.swatch[data-pick]')).to_have_count(5)
+    first=cells()
+    assert first==[int(c) for c in MEADOW]
+    plan=greedy(first)
+    limit=len(plan)+2
+    expect(tab('#score')).to_contain_text('이동 0 / '+str(limit))
+    expect(tab('#help')).to_contain_text('왼쪽 위')
+    p.wait_for_timeout(600)
+    assert cells()==first,'nothing changes before the first press'
+    capture(p,name+'-meadow-ready')
+    # The patch color is not a move and says why, on the button itself too.
+    color(first[0]).tap()
+    expect(tab('#help')).to_contain_text('이미')
+    expect(color(first[0])).to_have_class(re.compile('stuck'))
+    expect(tab('#score')).to_contain_text('이동 0 /')
+    assert cells()==first
+    moves=0
+    def play(how):
+        nonlocal moves
+        c=greedy(cells())[0]
+        how(c)
+        moves+=1
+        expect(tab('#score')).to_contain_text('이동 '+str(moves)+' /')
+        return c
+    play(lambda c:color(c).tap())
+    expect(tab('#help')).to_contain_text('남은 이동')
+    expect(tab('.swatch.stuck')).to_have_count(0)
+    capture(p,name+'-meadow-running')
+    board=cells()
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('Moves 1 / '+str(limit))
+    expect(tab('#help')).to_contain_text('moves left')
+    assert cells()==board
+    tab('#language').click()
+    # Enter on a focused color keeps focus on it.
+    def enter(c):
+        color(c).focus()
+        p.keyboard.press('Enter')
+    c=play(enter)
+    assert p.evaluate('document.activeElement.dataset.pick')==str(c)
+    # A held number key and a held Enter each pick once.
+    def digit(c):
+        p.keyboard.down('Digit'+str(c))
+        p.keyboard.down('Digit'+str(c))
+        p.keyboard.up('Digit'+str(c))
+    play(digit)
+    def held(c):
+        color(c).focus()
+        for _ in range(3):
+            p.keyboard.down('Enter')
+        p.keyboard.up('Enter')
+    play(held)
+    p.keyboard.press('Numpad'+str(greedy(cells())[0]))
+    moves+=1
+    expect(tab('#score')).to_contain_text('이동 '+str(moves)+' /')
+    rest=greedy(cells())
+    for c in rest[:-1]:
+        color(c).click()
+    moves+=len(rest)
+    assert not tab('dialog').is_visible()
+    # Holding Enter on the last color opens the result and keeps it open.
+    color(rest[-1]).focus()
+    p.keyboard.down('Enter')
+    tab('dialog').wait_for()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('이동 '+str(moves)+' / '+str(limit))
+    assert moves==len(plan)
+    assert len(set(cells()))==1
+    capture(p,name+'-meadow-result')
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('이동 0 /')
+    expect(tab('#best')).to_contain_text(str(moves)+'번')
+    assert len(set(cells()))==5
+    p.reload()
+    expect(tab('#best')).to_contain_text(str(moves)+'번')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text(str(moves)+' moves')
+    tab('#language').click()
+    # Running out of moves ends the round without touching the best score.
+    # On a small screen the result dialog opens right under the flower buttons.
+    p.set_viewport_size({'width':320,'height':568})
+    a,b=[c for c in range(1,6) if c!=cells()[0]][:2]
+    left=int(re.search(r'/ (\d+)',tab('#score').inner_text()).group(1))
+    for k in range(left-1):
+        color(a if k%2==0 else b).click()
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the last move must not press the result dialog that opens under the finger.
+    last=color(a if (left-1)%2==0 else b)
+    p.evaluate('scrollTo(0,1e5)')
+    p.wait_for_timeout(100)
+    box=last.bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/meadow-bloom/'
+    expect(tab('#outcome')).to_contain_text('끝')
+    expect(tab('#mini-board .swatch:disabled')).to_have_count(5)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text(str(moves)+'번')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('이동 0 /')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    color(greedy(cells())[0]).tap()
+    expect(tab('#score')).to_contain_text('이동 1 /')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS meadow bloom first press, same color, keys, language, win, loss, new round, record and blocked storage',flush=True)
+
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -776,5 +942,6 @@ if __name__=='__main__':
                 chirp(browser,engine.name)
                 peddler(browser,engine.name)
                 grove(browser,engine.name)
+                meadow(browser,engine.name)
             finally:
                 browser.close()
