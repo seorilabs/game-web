@@ -1125,8 +1125,8 @@ test('meadow bloom AC-2 running out of moves ends the round and ignores later in
   g.move(s,'pick',3)
   assert.deepEqual(s.cells,cells)
   assert.equal(s.score,3)
-  assert.equal(g.display(s,ko=>ko),'이동 3 / 3 · 꽃밭 40칸')
-  assert.equal(g.display(s,(_,en)=>en),'Moves 3 / 3 · patch 40')
+  assert.equal(g.display(s,ko=>ko),'이동 3 / 3 · 꽃밭 40 / 100칸')
+  assert.equal(g.display(s,(_,en)=>en),'Moves 3 / 3 · patch 40 of 100')
 })
 
 test('meadow bloom AC-2 greedy play always fits the limit',async()=>{

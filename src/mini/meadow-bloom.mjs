@@ -81,7 +81,7 @@ export default {
     const moves=t(`이동 ${s.score} / ${s.limit}`,`Moves ${s.score} / ${s.limit}`)
     if(s.phase!=='lost') return moves
     const size=patch(s.cells).size
-    return moves+t(` · 꽃밭 ${size}칸`,` · patch ${size}`)
+    return moves+t(` · 꽃밭 ${size} / 100칸`,` · patch ${size} of 100`)
   },
   units:(n,t)=>t(n+'번',n+(n===1?' move':' moves')),
   message(s,t){
