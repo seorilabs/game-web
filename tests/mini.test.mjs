@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 ten direct entry points and daily challenge',()=>{
+test('AC-1 eleven direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -985,4 +985,185 @@ test('grove slide AC-3 common screen only reads keys for games that opt in',()=>
   const common=files('src/mini/common.mjs')
   assert.match(common,/if\(game\.slide\)/)
   assert.match(common,/game\.slide&&e\.repeat&&e\.key==='Enter'/)
+})
+
+const meadow = async () => (await import('../src/mini/meadow-bloom.mjs')).default
+const grid = text => [...text.replace(/\s/g,'')].map(Number)
+const patch = cells => {
+  // The patch is every cell joined to the top-left corner through its own color.
+  const seen=new Set([0])
+  for(const i of seen) for(const n of [i-10,i+10,i%10?i-1:-1,i%10<9?i+1:-1])
+    if(n>=0&&n<100&&!seen.has(n)&&cells[n]===cells[0]) seen.add(n)
+  return seen
+}
+const sow = (s,cells,limit=20) => Object.assign(s,{cells:[...cells],score:0,limit,phase:'running',same:null,gain:null})
+// Always take the color that grows the patch most, lowest color on ties.
+const greedyPlay = cells => {
+  cells=[...cells]
+  const picks=[]
+  while(patch(cells).size<100){
+    let best=-1,pick=0
+    for(let c=1;c<=5;c++){
+      if(c===cells[0]) continue
+      const x=[...cells]
+      for(const i of patch(x)) x[i]=c
+      if(patch(x).size>best){ best=patch(x).size; pick=c }
+    }
+    for(const i of patch(cells)) cells[i]=pick
+    picks.push(pick)
+  }
+  return picks
+}
+const stripes = grid(`
+  1122334455 1122334455 1122334455 1122334455 1122334455
+  1122334455 1122334455 1122334455 1122334455 1122334455`)
+
+test('meadow bloom AC-1 starts still with five colors and a fair move limit',async()=>{
+  const g=await meadow()
+  assert.equal(g.lower,true)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  assert.equal(g.slide,true)
+  for(let k=0;k<150;k++){
+    const s=g.create()
+    assert.equal(s.cells.length,100)
+    assert.ok(s.cells.every(c=>Number.isInteger(c)&&c>=1&&c<=5))
+    assert.equal(new Set(s.cells).size,5)
+    assert.equal(s.score,0)
+    assert.equal(s.phase,'running')
+    const picks=greedyPlay(s.cells)
+    assert.ok(picks.length>=8,s.cells.join(''))
+    // The limit leaves two spare moves over a simple greedy run, so every board can be won.
+    assert.equal(s.limit,picks.length+2)
+  }
+  for(const v of [0,.5,.99999]){
+    const s=fixed(Array(200).fill(v),()=>g.create())
+    assert.equal(new Set(s.cells).size,5)
+    assert.ok(patch(s.cells).size<100)
+    assert.equal(s.limit,greedyPlay(s.cells).length+2)
+  }
+  const s=g.create()
+  assert.match(g.message(s,ko=>ko),/왼쪽 위/)
+  assert.match(g.message(s,ko=>ko),new RegExp(s.limit+'번 안에'))
+  assert.match(g.message(s,(_,en)=>en),/top-left/)
+})
+
+test('meadow bloom AC-2 a color floods the patch, joins touching flowers and counts one move',async()=>{
+  const g=await meadow(),s=sow(await g.create(),stripes)
+  g.move(s,'pick',2)
+  assert.equal(s.score,1)
+  assert.equal(s.gain,20)
+  assert.equal(patch(s.cells).size,40)
+  assert.ok([...patch(s.cells)].every(i=>s.cells[i]===2))
+  assert.equal(s.cells[2],2)
+  assert.equal(s.cells[4],3,'cells beyond the touching color stay')
+  g.move(s,'pick',3)
+  assert.equal(s.score,2)
+  assert.equal(patch(s.cells).size,60)
+  assert.match(g.message(s,ko=>ko),/꽃밭 60 \/ 100칸 \(\+20\) · 남은 이동 18/)
+  assert.match(g.message(s,(_,en)=>en),/Patch 60 of 100 \(\+20\) · 18 moves left/)
+  // A color that touches nothing still costs a move and grows nothing.
+  g.move(s,'pick',1)
+  assert.equal(s.score,3)
+  assert.equal(s.gain,0)
+  assert.equal(patch(s.cells).size,60)
+  assert.equal(s.phase,'running')
+})
+
+test('meadow bloom AC-2 the current color and bad input change nothing',async()=>{
+  const g=await meadow(),s=sow(await g.create(),stripes)
+  const before=[...s.cells]
+  g.move(s,'pick',1)
+  assert.deepEqual(s.cells,before)
+  assert.equal(s.score,0)
+  assert.equal(s.same,1)
+  assert.match(g.message(s,ko=>ko),/이미 빨강이에요/)
+  assert.match(g.message(s,(_,en)=>en),/already red/)
+  assert.match(g.paint(s,ko=>ko),/data-pick="1"[^>]*class="swatch[^"]*stuck/)
+  // A second press on the same color changes the live hint so screen readers read it again.
+  const again=g.message(s,ko=>ko)
+  g.move(s,'pick',1)
+  assert.notEqual(g.message(s,ko=>ko),again)
+  for(const bad of [0,6,-1,'2',1.5,undefined,null,NaN]) g.move(s,'pick',bad)
+  g.move(s,'start')
+  g.move(s,'left')
+  assert.deepEqual(s.cells,before)
+  assert.equal(s.score,0)
+  g.move(s,'pick',2)
+  assert.equal(s.same,null)
+  assert.equal(s.score,1)
+  assert.doesNotMatch(g.paint(s,ko=>ko),/stuck/)
+  sow(s,stripes)
+  s.cells[0]=4
+  g.move(s,'pick',4)
+  assert.match(g.message(s,ko=>ko),/이미 보라예요/)
+})
+
+test('meadow bloom AC-2 filling the board wins once, even on the last allowed move',async()=>{
+  const g=await meadow(),s=sow(await g.create(),stripes,4)
+  for(const c of [2,3,4]) g.move(s,'pick',c)
+  assert.equal(s.phase,'running')
+  g.move(s,'pick',5)
+  assert.equal(s.phase,'won')
+  assert.equal(s.score,4)
+  assert.ok(s.cells.every(c=>c===5))
+  g.move(s,'pick',1)
+  assert.equal(s.score,4)
+  assert.ok(s.cells.every(c=>c===5))
+  assert.equal(g.display(s,ko=>ko),'이동 4 / 4')
+})
+
+test('meadow bloom AC-2 running out of moves ends the round and ignores later input',async()=>{
+  const g=await meadow(),s=sow(await g.create(),stripes,3)
+  g.move(s,'pick',2)
+  g.move(s,'pick',1)
+  assert.equal(s.phase,'running')
+  g.move(s,'pick',2)
+  assert.equal(s.phase,'lost')
+  assert.equal(s.score,3)
+  const cells=[...s.cells]
+  g.move(s,'pick',3)
+  assert.deepEqual(s.cells,cells)
+  assert.equal(s.score,3)
+  assert.equal(g.display(s,ko=>ko),'이동 3 / 3 · 꽃밭 40칸')
+  assert.equal(g.display(s,(_,en)=>en),'Moves 3 / 3 · patch 40')
+})
+
+test('meadow bloom AC-2 greedy play always fits the limit',async()=>{
+  const g=await meadow()
+  for(let k=0;k<100;k++){
+    const s=g.create()
+    for(const c of greedyPlay(s.cells)) g.move(s,'pick',c)
+    assert.equal(s.phase,'won')
+    assert.equal(s.score,s.limit-2)
+  }
+})
+
+test('meadow bloom AC-2 number keys 1 to 5 pick the colors',async()=>{
+  const g=await meadow(),s=sow(await g.create(),stripes)
+  assert.equal(g.key(key('Digit1'),s),1)
+  assert.equal(g.key(key('Digit5'),s),5)
+  assert.equal(g.key(key('Numpad3'),s),3)
+  for(const code of ['Digit0','Digit6','Numpad6','ArrowLeft','Enter','KeyP']) assert.equal(g.key(key(code),s),undefined)
+  assert.equal(g.key(key('Space',' '),s),undefined)
+})
+
+test('meadow bloom AC-1 labels, display and units in both languages',async()=>{
+  const g=await meadow(),s=sow(await g.create(),stripes,18)
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'이동 0 / 18')
+  assert.equal(g.display(s,en),'Moves 0 / 18')
+  assert.equal(g.units(3,ko),'3번')
+  assert.equal(g.units(1,en),'1 move')
+  assert.equal(g.units(3,en),'3 moves')
+  const html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,5)
+  assert.match(html,/aria-label="1 · 빨강 · 지금 꽃밭 색"/)
+  assert.match(html,/aria-label="2 · 노랑"/)
+  assert.match(g.paint(s,en),/aria-label="3 · blue"/)
+  assert.match(html,/role="img" aria-label="꽃밭 20 \/ 100칸 · 빨강"/)
+  assert.match(html,/data-cells="1122334455/)
+  assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
+  assert.doesNotMatch(files('play/meadow-bloom/index.html'),/https?:/)
+  assert.match(files('play/meadow-bloom/index.html'),/data-game="meadow-bloom"/)
 })
