@@ -1037,6 +1037,17 @@ def planks(browser,name):
     assert not tab('#controls').is_visible()
     tab('.bottom [data-act="new"]').click()
     expect(tab('#best')).to_contain_text('60점')
+    # Review fix: the start button and hint stay on the first screen of a desktop and a short phone.
+    for size in ({'width':1280,'height':800},{'width':375,'height':667}):
+        p.set_viewport_size(size)
+        bottom=p.evaluate("document.querySelector('#help').getBoundingClientRect().bottom")
+        assert bottom<=size['height'],(size,bottom)
+    p.set_viewport_size({'width':390,'height':844})
+    # Review fix: the down arrow still drops after a mouse press on another button.
+    tab('#sound').click()
+    p.keyboard.press('ArrowDown')
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    tab('#sound').click()
     p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
     p.reload()
     tab('#warning').wait_for()

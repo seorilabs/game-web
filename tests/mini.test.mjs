@@ -1303,6 +1303,8 @@ test('treetop planks AC-3 space and down arrow drop, but not from other buttons'
   assert.equal(key('Enter'),undefined)
   assert.equal(key('Space',{closest:()=>({}),dataset:{}}),undefined)
   assert.equal(key('Space',{closest:()=>({}),dataset:{pick:'0'}}),0)
+  // Review fix: the down arrow drops even after a mouse press left focus on another button.
+  assert.equal(key('ArrowDown',{closest:()=>({}),dataset:{}}),0)
 })
 
 test('treetop planks AC-1 labels, display and units in both languages',async()=>{

@@ -93,7 +93,8 @@ export default {
   create:()=>({phase:'ready',planks:[{x:(WIDE-START)/2,w:START}],cur:{x:-START/2,w:START,dir:1},
     score:0,combo:0,gain:0,note:null,chip:null,since:1}),
   key(e){
-    if(e.code!=='Space'&&e.code!=='ArrowDown') return
+    if(e.code==='ArrowDown') return 0
+    if(e.code!=='Space') return
     // Space on another button presses that button instead.
     if(e.target?.closest?.('button,a')&&e.target.dataset?.pick===undefined) return
     return 0
