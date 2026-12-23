@@ -229,6 +229,10 @@ function inspect(){
 }
 el('inspect').onclick=inspect
 dialog.addEventListener('cancel',event=>{ event.preventDefault(); inspect() })
+// Games with hold end in the middle of quick tapping, so the result dialog ignores every press for a moment.
+dialog.addEventListener('click',e=>{
+  if(game.hold&&dialog.open&&performance.now()-opened<game.hold){ e.preventDefault(); e.stopImmediatePropagation() }
+},true)
 // Games with settle hold back a quick second tap on the same spot once the result opens under the finger,
 // so a double tap on the last move does not press Play again, View board or More games.
 let pressed

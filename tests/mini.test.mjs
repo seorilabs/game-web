@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 eleven direct entry points and daily challenge',()=>{
+test('AC-1 twelve direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1177,4 +1177,160 @@ test('meadow bloom AC-3 common screen holds back result taps only for games that
   const common=files('src/mini/common.mjs')
   assert.match(common,/if\(!game\.settle\|\|e\.detail<1\) return/)
   assert.match(common,/stopImmediatePropagation/)
+})
+
+const planks = async () => (await import('../src/mini/treetop-planks.mjs')).default
+const drop = (g,s,dx) => { s.cur.x=s.planks.at(-1).x+dx; g.move(s,'pick',0) }
+
+test('treetop planks AC-1 waits for the first input on a still base plank',async()=>{
+  const g=await planks(),s=g.create()
+  assert.equal(s.phase,'ready')
+  assert.equal(s.planks.length,1)
+  assert.equal(s.score,0)
+  const x=s.cur.x
+  assert.equal(g.tick(s,.5),false)
+  assert.equal(s.cur.x,x)
+  g.move(s,'pick',0)
+  assert.equal(s.phase,'running')
+  assert.equal(s.planks.length,1,'the first press only starts the plank')
+  const t=g.create()
+  g.move(t,'start')
+  assert.equal(t.phase,'running')
+})
+
+test('treetop planks AC-2 the plank slides, bounces at both edges and speeds up with height',async()=>{
+  const g=await planks(),s=g.create()
+  g.move(s,'start')
+  const x=s.cur.x
+  step(g,s,60)
+  assert.ok(s.cur.x>x)
+  assert.equal(s.cur.dir,1)
+  s.cur.x=300-s.cur.w/2-1
+  step(g,s,12)
+  assert.equal(s.cur.dir,-1)
+  assert.ok(s.cur.x+s.cur.w/2<=300)
+  s.cur.x=-s.cur.w/2+1
+  step(g,s,12)
+  assert.equal(s.cur.dir,1)
+  assert.ok(s.cur.x+s.cur.w/2>=0)
+  assert.ok(g.speed(s)<g.speed({planks:Array(21)}))
+  assert.equal(g.speed({planks:Array(200)}),g.speed({planks:Array(31)}))
+})
+
+test('treetop planks AC-2 a close drop snaps for two points, an offset drop trims the overhang',async()=>{
+  const g=await planks(),s=g.create()
+  g.move(s,'start')
+  const base=s.planks[0]
+  drop(g,s,4)
+  assert.deepEqual(s.planks[1],{x:base.x,w:base.w})
+  assert.equal(s.score,2)
+  assert.equal(s.combo,1)
+  assert.equal(s.note,'perfect')
+  drop(g,s,-40)
+  assert.deepEqual(s.planks[2],{x:base.x,w:base.w-40})
+  assert.deepEqual({x:s.chip.x,w:s.chip.w},{x:base.x-40,w:40})
+  assert.equal(s.score,3)
+  assert.equal(s.combo,0)
+  assert.equal(s.note,'cut')
+  assert.equal(s.cur.w,base.w-40,'the next plank keeps the trimmed width')
+  assert.equal(s.phase,'running')
+})
+
+test('treetop planks AC-2 three perfect drops in a row widen the plank, never past the start width',async()=>{
+  const g=await planks(),s=g.create()
+  g.move(s,'start')
+  drop(g,s,30)
+  const w=s.cur.w
+  drop(g,s,0); drop(g,s,1)
+  assert.equal(s.cur.w,w)
+  drop(g,s,-2)
+  assert.equal(s.note,'grow')
+  assert.equal(s.planks.at(-1).w,w+12)
+  assert.equal(s.cur.w,w+12)
+  const full=g.create()
+  g.move(full,'start')
+  for(let i=0;i<3;i++) drop(g,full,0)
+  assert.equal(full.planks.at(-1).w,160)
+})
+
+test('treetop planks AC-2 a full miss ends the round once and later input is ignored',async()=>{
+  const g=await planks(),s=g.create()
+  g.move(s,'start')
+  drop(g,s,0)
+  drop(g,s,170)
+  assert.equal(s.phase,'lost')
+  assert.equal(s.score,2)
+  assert.equal(s.planks.length,2)
+  assert.equal(s.note,'miss')
+  g.move(s,'pick',0)
+  g.move(s,'start')
+  assert.equal(s.score,2)
+  assert.equal(g.tick(s,.1),false)
+  const edge=g.create()
+  g.move(edge,'start')
+  drop(g,edge,-160)
+  assert.equal(edge.phase,'lost','touching only the corner is a miss')
+})
+
+test('treetop planks AC-2 the thirtieth floor finishes the treehouse',async()=>{
+  const g=await planks(),s=g.create()
+  g.move(s,'start')
+  for(let i=0;i<29;i++) drop(g,s,i%2?0:5)
+  assert.equal(s.phase,'running')
+  drop(g,s,0)
+  assert.equal(s.planks.length,31)
+  assert.equal(s.phase,'won')
+  const score=s.score
+  g.move(s,'pick',0)
+  assert.equal(s.score,score)
+  assert.equal(s.planks.length,31)
+})
+
+test('treetop planks AC-2 bad input changes nothing',async()=>{
+  const g=await planks(),s=g.create()
+  g.move(s,'start')
+  for(const [a,i] of [['pick',1],['pick','0'],['left',0],['flap',0]]) g.move(s,a,i)
+  assert.equal(s.planks.length,1)
+  assert.equal(s.score,0)
+})
+
+test('treetop planks AC-3 space and down arrow drop, but not from other buttons',async()=>{
+  const g=await planks()
+  const key=(code,target={closest:()=>null,dataset:{}})=>g.key({code,target})
+  assert.equal(key('Space'),0)
+  assert.equal(key('ArrowDown'),0)
+  assert.equal(key('KeyA'),undefined)
+  assert.equal(key('Enter'),undefined)
+  assert.equal(key('Space',{closest:()=>({}),dataset:{}}),undefined)
+  assert.equal(key('Space',{closest:()=>({}),dataset:{pick:'0'}}),0)
+})
+
+test('treetop planks AC-1 labels, display and units in both languages',async()=>{
+  const g=await planks(),s=g.create()
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'0층 · 0점')
+  assert.equal(g.display(s,en),'Floor 0 · 0 pts')
+  assert.equal(g.units(3,ko),'3점')
+  assert.equal(g.units(1,en),'1 point')
+  assert.equal(g.units(3,en),'3 points')
+  assert.match(g.message(s,ko),/누르/)
+  assert.match(g.message(s,en),/30/)
+  const html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,1)
+  assert.match(html,/aria-label="판자 내려놓기 · 0층 \/ 30층"/)
+  assert.match(g.paint(s,en),/aria-label="Drop the plank · floor 0 of 30"/)
+  assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
+  g.move(s,'start'); drop(g,s,0)
+  assert.match(g.message(s,ko),/딱/)
+  drop(g,s,30)
+  assert.match(g.message(s,en),/trim/i)
+  assert.doesNotMatch(files('play/treetop-planks/index.html'),/https?:/)
+  assert.match(files('play/treetop-planks/index.html'),/data-game="treetop-planks"/)
+})
+
+test('treetop planks AC-3 common screen holds the result dialog only for games that opt in',async()=>{
+  const common=files('src/mini/common.mjs')
+  assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
+  assert.equal((await planks()).hold>=500,true)
+  for(const id of ids.filter(id=>id!=='treetop-planks')) assert.equal((await load(id)).hold,undefined)
 })
