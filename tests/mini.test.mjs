@@ -1356,3 +1356,24 @@ test('treetop planks AC-3 review fix: a held Space or Enter never presses the re
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&e\.repeat&&\[' ','Enter'\]\.includes\(e\.key\)&&dialog\.open/)
 })
+
+test('treetop planks AC-1 review fix: a finished board shows no sparkles or falling pieces',async()=>{
+  const g=await planks(),s=g.create()
+  const motion=globalThis.matchMedia
+  globalThis.matchMedia=()=>({matches:false})
+  try {
+    g.move(s,'start')
+    drop(g,s,30)
+    s.since=0
+    assert.match(g.paint(s,k=>k),/opacity="[^"]*" transform="translate\(0/,'a running board draws the falling piece')
+    drop(g,s,-200)
+    assert.equal(s.phase,'lost')
+    assert.doesNotMatch(g.paint(s,k=>k),/transform="translate\(0 /)
+    const w=g.create()
+    g.move(w,'start')
+    for(let i=0;i<30;i++) drop(g,w,0)
+    assert.equal(w.phase,'won')
+    w.since=0
+    assert.doesNotMatch(g.paint(w,k=>k),/scale\(\.45\)/)
+  } finally { globalThis.matchMedia=motion }
+})

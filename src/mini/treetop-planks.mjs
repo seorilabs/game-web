@@ -54,7 +54,8 @@ const roof=(x,y,w)=>`<path d="M${x-10} ${y}L${x+w/2} ${y-46}L${x+w+10} ${y}Z" fi
   <rect x="${x+w/2-9}" y="${y-24}" width="18" height="16" rx="3" fill="#ffd955" stroke="#a37a10" stroke-width="2"/>`
 
 function scene(s,t){
-  const n=floors(s),cam=Math.max(0,(n-8)*H),still=reduce()
+  // A finished board stops redrawing, so it leaves out the short sparkle and falling piece.
+  const n=floors(s),cam=Math.max(0,(n-8)*H),still=reduce()||s.phase==='won'||s.phase==='lost'
   const y=level=>GROUND-level*H+cam
   let art=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8eef6"/><stop offset="1" stop-color="#f1f8de"/></linearGradient></defs>
     <rect width="${WIDE}" height="340" fill="url(#sky)"/>
