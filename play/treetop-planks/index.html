@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나무집 판자 쌓기 · Seori Arcade</title>
+<meta name="description" content="움직이는 판자를 아래 판자 위에 맞춰 내려놓으세요. 30층까지 쌓으면 나무집 완성!">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/mini.css">
+<style>
+[data-game="treetop-planks"] #mini-board { background:#cfe3a4;padding:8px 8px 10px;box-shadow:0 5px #8fb36f }
+#mini-board .yard { width:100%;padding:0;border-radius:12px;overflow:hidden;background:#e4f2e9;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;cursor:pointer }
+.mini #mini-board .yard:active { transform:none;filter:none }
+.yard svg { display:block;width:100%;height:auto;aspect-ratio:300/340 }
+@media(min-width:600px) and (max-height:540px) {
+  [data-game="treetop-planks"] .mini .stage { width:min(100%,max(200px,calc((100svh - 84px)*.84))) }
+}
+/* Keep the start button and hint on the first screen of desktops, tablets and short phones. */
+@media(min-width:600px) and (min-height:541px) {
+  [data-game="treetop-planks"] .mini .stage { width:min(100%,max(260px,calc((100svh - 392px)*.88)));justify-self:center }
+}
+@media(max-width:490px) and (max-height:700px) {
+  [data-game="treetop-planks"] .mini .stage { width:min(100%,max(150px,calc((100svh - 410px)*.88)));justify-self:center }
+}
+</style>
+</head><body data-game="treetop-planks">
+<header>
+<a class="brand" href="../../#games"><img src="../../assets/mark.svg" width="34" height="34" alt="">Seori Arcade</a>
+<button id="language" type="button" lang="en" data-en="한국어">English</button>
+</header>
+<main class="mini">
+<h1 data-en="Treetop Planks">나무집 판자 쌓기</h1>
+<p id="goal" data-en="Drop each sliding plank onto the one below. Overhangs fall off. Stack 30 floors to finish the treehouse!">움직이는 판자를 아래 판자 위에 맞춰 내려놓으세요. 삐져나온 부분은 떨어져요. 30층까지 쌓으면 나무집 완성!</p>
+</main>
+<script type="module" src="../../src/mini/common.mjs"></script>
+</body></html>

@@ -229,6 +229,10 @@ function inspect(){
 }
 el('inspect').onclick=inspect
 dialog.addEventListener('cancel',event=>{ event.preventDefault(); inspect() })
+// Games with hold end in the middle of quick tapping, so the result dialog ignores every press for a moment.
+dialog.addEventListener('click',e=>{
+  if(game.hold&&dialog.open&&performance.now()-opened<game.hold){ e.preventDefault(); e.stopImmediatePropagation() }
+},true)
 // Games with settle hold back a quick second tap on the same spot once the result opens under the finger,
 // so a double tap on the last move does not press Play again, View board or More games.
 let pressed
@@ -291,6 +295,8 @@ window.addEventListener('keydown',e=>{
   if(game.press&&e.repeat&&e.key==='Enter'&&e.target.dataset?.pick!==undefined){ e.preventDefault(); return }
   // In live games a held Enter that ended the round must not press the result buttons.
   if(game.live&&e.repeat&&e.key==='Enter'&&dialog.open){ e.preventDefault(); return }
+  // Games with hold also keep a held Space or Enter from pressing the result buttons once the hold is over.
+  if(game.hold&&e.repeat&&[' ','Enter'].includes(e.key)&&dialog.open){ e.preventDefault(); return }
   // In games with views a held Enter presses one button, not each button that takes focus next.
   if(game.views&&e.repeat&&e.key==='Enter'&&(dialog.open||e.target.closest?.('#mini-board'))){ e.preventDefault(); return }
   // In slide games a held Enter slides a tile once and never presses the result buttons.

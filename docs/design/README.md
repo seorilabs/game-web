@@ -13,6 +13,7 @@
 | 2026-12-21 | [숲속 행상](2026-12-21-mini-forest-peddler/design.md) · [테스트 계획](2026-12-21-mini-forest-peddler/test-plan.json) | 저장소 소유자 세션 요청, 사람 설계 승인 없음 | 세션 요청(2026-12-21)으로 병합, 같은 날 사용자 웹 공개 승인 | [PR #8](https://github.com/seorilabs/game-web/pull/8) |
 | 2026-12-22 | [숲 그림 밀기](2026-12-22-mini-grove-slide/design.md) · [테스트 계획](2026-12-22-mini-grove-slide/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #9](https://github.com/seorilabs/game-web/pull/9) |
 | 2026-12-23 | [꽃밭 번지기](2026-12-23-mini-meadow-bloom/design.md) · [테스트 계획](2026-12-23-mini-meadow-bloom/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #11](https://github.com/seorilabs/game-web/pull/11) |
+| 2026-12-24 | [나무집 판자 쌓기](2026-12-24-mini-treetop-planks/design.md) · [테스트 계획](2026-12-24-mini-treetop-planks/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #12](https://github.com/seorilabs/game-web/pull/12) |
 
 ## 예약 작업 미니게임의 공개 승인
 

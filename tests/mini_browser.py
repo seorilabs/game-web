@@ -1,4 +1,4 @@
-"""Eleven games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Twelve games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks')
 
 
 MEADOW=('1521134355351215231132521322243352451143324332253345'
@@ -222,7 +222,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all eleven games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all twelve games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -932,6 +932,150 @@ def meadow(browser,name):
     print(name,'PASS meadow bloom first press, same color, keys, language, win, loss, new round, record and blocked storage',flush=True)
 
 
+def planks(browser,name):
+    # A paused page clock moves the plank in exact frames, so each drop lands where the test aims.
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.clock.install(time=1_000_000)
+    p.clock.pause_at(1_000_500)
+    tab=p.locator
+    yard=tab('#mini-board .yard')
+    read=lambda k:float(yard.get_attribute('data-'+k))
+
+    def align(offset):
+        # Run the clock until the moving plank sits `offset` from the plank below.
+        for _ in range(400):
+            gap=read('top')+offset-read('x')
+            if abs(gap)<=2.5: return
+            ahead=gap*read('dir')>0
+            ms=abs(gap)/read('speed')*1000 if ahead else 60
+            p.clock.run_for(max(4,int(ms*.8)) if ms>12 else 4)
+        raise AssertionError('plank never lined up')
+
+    p.goto(BASE+'/play/treetop-planks/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(yard).to_have_count(1)
+    expect(tab('#score')).to_contain_text('0층 · 0점')
+    expect(tab('#help')).to_contain_text('누르')
+    still=read('x')
+    p.clock.run_for(3000)
+    assert read('x')==still,'nothing moves before the first input'
+    expect(tab('[data-act="start"]:visible')).to_have_count(1)
+    capture(p,name+'-planks-ready')
+    yard.tap()
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    expect(tab('#score')).to_contain_text('0층')
+    p.clock.run_for(500)
+    assert read('x')!=still,'the first press starts the plank'
+    align(0)
+    p.keyboard.press('Space')
+    expect(tab('#score')).to_contain_text('1층 · 2점')
+    expect(tab('#help')).to_contain_text('딱')
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    paused=read('x')
+    p.clock.run_for(3000)
+    assert read('x')==paused,'a paused plank stays'
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('Floor 1 · 2 pts')
+    tab('[data-act="resume"]:visible').first.click()
+    align(30)
+    yard.tap()
+    expect(tab('#score')).to_contain_text('Floor 2 · 3 pts')
+    expect(tab('#help')).to_contain_text('trim')
+    capture(p,name+'-planks-running')
+    # A full miss ends the round; a quick second tap where the dialog opened does not press it.
+    align(-(read('w')+20))
+    box=yard.bounding_box()
+    yard.tap()
+    tab('dialog').wait_for()
+    expect(tab('#outcome')).to_contain_text('Game over')
+    expect(tab('#result')).to_contain_text('3 pts')
+    capture(p,name+'-planks-result')
+    primary=tab('dialog .primary').bounding_box()
+    p.touchscreen.tap(primary['x']+primary['width']/2,primary['y']+primary['height']/2)
+    p.keyboard.press('Enter')
+    assert tab('dialog').is_visible(),'the dialog ignores presses right after it opens'
+    p.clock.run_for(900)
+    tab('dialog .primary').tap()
+    assert not tab('dialog').is_visible()
+    expect(tab('#score')).to_contain_text('Floor 0 · 0 pts')
+    expect(tab('#best')).to_contain_text('3 points')
+    p.reload()
+    expect(tab('#best')).to_contain_text('3 points')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('3점')
+    # Keyboard only: Enter on the focused plank starts and drops, focus stays, a held Space drops once.
+    yard.focus()
+    p.keyboard.press('Enter')
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    assert p.evaluate('document.activeElement.dataset.pick')=='0'
+    align(0)
+    p.keyboard.down('Space')
+    for _ in range(5):
+        p.keyboard.down('Space')
+    p.keyboard.up('Space')
+    expect(tab('#score')).to_contain_text('1층 · 2점')
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    p.keyboard.press('p')
+    assert p.evaluate('document.activeElement.dataset.pick')=='0'
+    # Climb to the treehouse: thirty floors win and keep the higher best.
+    for _ in range(29):
+        align(0)
+        p.keyboard.press('ArrowDown')
+    tab('dialog').wait_for()
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('30층 · 60점')
+    expect(tab('#summary')).to_contain_text('60점')
+    p.clock.run_for(900)
+    tab('#inspect').click()
+    assert not tab('#controls').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#best')).to_contain_text('60점')
+    # Review fix: a Space held through a miss never presses Play again, even after the hold.
+    yard.tap()
+    align(30)
+    yard.tap()
+    align(-(read('w')+20))
+    p.keyboard.down('Space')
+    tab('dialog').wait_for()
+    for _ in range(4):
+        p.keyboard.down('Space')
+    p.clock.run_for(900)
+    for _ in range(4):
+        p.keyboard.down('Space')
+    p.keyboard.up('Space')
+    assert tab('dialog').is_visible(),'a held Space does not press the result dialog'
+    tab('#inspect').click()
+    tab('.bottom [data-act="new"]').click()
+    # Review fix: the start button and hint stay on the first screen of a desktop and a short phone.
+    for size in ({'width':1280,'height':800},{'width':375,'height':667}):
+        p.set_viewport_size(size)
+        bottom=p.evaluate("document.querySelector('#help').getBoundingClientRect().bottom")
+        assert bottom<=size['height'],(size,bottom)
+    p.set_viewport_size({'width':390,'height':844})
+    # Review fix: the down arrow still drops after a mouse press on another button.
+    tab('#sound').click()
+    p.keyboard.press('ArrowDown')
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    tab('#sound').click()
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    yard.tap()
+    align(0)
+    yard.tap()
+    expect(tab('#score')).to_contain_text('1층 · 2점')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS treetop planks first press, perfect and trimmed drops, pause, language, miss, held dialog, keys, win, record and blocked storage',flush=True)
+
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -943,5 +1087,6 @@ if __name__=='__main__':
                 peddler(browser,engine.name)
                 grove(browser,engine.name)
                 meadow(browser,engine.name)
+                planks(browser,engine.name)
             finally:
                 browser.close()
