@@ -1037,6 +1037,22 @@ def planks(browser,name):
     assert not tab('#controls').is_visible()
     tab('.bottom [data-act="new"]').click()
     expect(tab('#best')).to_contain_text('60점')
+    # Review fix: a Space held through a miss never presses Play again, even after the hold.
+    yard.tap()
+    align(30)
+    yard.tap()
+    align(-(read('w')+20))
+    p.keyboard.down('Space')
+    tab('dialog').wait_for()
+    for _ in range(4):
+        p.keyboard.down('Space')
+    p.clock.run_for(900)
+    for _ in range(4):
+        p.keyboard.down('Space')
+    p.keyboard.up('Space')
+    assert tab('dialog').is_visible(),'a held Space does not press the result dialog'
+    tab('#inspect').click()
+    tab('.bottom [data-act="new"]').click()
     # Review fix: the start button and hint stay on the first screen of a desktop and a short phone.
     for size in ({'width':1280,'height':800},{'width':375,'height':667}):
         p.set_viewport_size(size)

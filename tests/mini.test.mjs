@@ -1180,7 +1180,7 @@ test('meadow bloom AC-3 common screen holds back result taps only for games that
 })
 
 const planks = async () => (await import('../src/mini/treetop-planks.mjs')).default
-const drop = (g,s,dx) => { s.cur.x=s.planks.at(-1).x+dx; g.move(s,'pick',0) }
+const drop = (g,s,dx) => { s.cur.x=s.planks.at(-1).x+dx; s.since=1; g.move(s,'pick',0) }
 
 test('treetop planks AC-1 waits for the first input on a still base plank',async()=>{
   const g=await planks(),s=g.create()
@@ -1335,4 +1335,24 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
   for(const id of ids.filter(id=>id!=='treetop-planks')) assert.equal((await load(id)).hold,undefined)
+})
+
+test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
+  const g=await planks(),s=g.create()
+  g.move(s,'start')
+  drop(g,s,0)
+  g.move(s,'pick',0)
+  assert.equal(s.planks.length,2,'two fingers at once drop one plank')
+  step(g,s,6)
+  g.move(s,'pick',0)
+  assert.equal(s.planks.length,2)
+  step(g,s,10)
+  s.cur.x=s.planks.at(-1).x
+  g.move(s,'pick',0)
+  assert.equal(s.planks.length,3)
+})
+
+test('treetop planks AC-3 review fix: a held Space or Enter never presses the result dialog',()=>{
+  const common=files('src/mini/common.mjs')
+  assert.match(common,/game\.hold&&e\.repeat&&\[' ','Enter'\]\.includes\(e\.key\)&&dialog\.open/)
 })

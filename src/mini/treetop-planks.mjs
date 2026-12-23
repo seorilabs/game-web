@@ -105,6 +105,8 @@ export default {
     if(a!=='pick'||i!==0) return
     // The first press only sets the plank moving.
     if(s.phase==='ready'){ s.phase='running'; return }
+    // Two fingers landing together, or a press in the same instant as the last drop, place one plank.
+    if(s.since<.1) return
     drop(s)
   },
   tick(s,dt){
