@@ -113,10 +113,10 @@ export default {
         const x=236+i*15,cy=y+h/2
         return i<row.exact?`<circle cx="${x}" cy="${cy}" r="6" fill="#1d4f43"/>`
           :i<row.exact+row.near?`<circle cx="${x}" cy="${cy}" r="5" fill="#fffef2" stroke="#b44925" stroke-width="2.6"/>`
-          :`<circle cx="${x}" cy="${cy}" r="2.2" fill="#a9bf94"/>`
+          :`<circle cx="${x}" cy="${cy}" r="2.4" fill="#748c62"/>`
       }):''
       return `<rect x="4" y="${y+2}" width="292" height="${h-4}" rx="12" fill="${now?'#fff7d6':row?'#eef6dc':'#e6f0d2'}"${now?' stroke="#e0a43a" stroke-width="2"':''}/>`+
-        `<text x="20" y="${y+h/2+5}" text-anchor="middle" font-size="13" font-weight="800" fill="#557a5c">${k+1}</text>${slots}${pegs}`
+        `<text x="20" y="${y+h/2+5}" text-anchor="middle" font-size="13" font-weight="800" fill="#476b4e">${k+1}</text>${slots}${pegs}`
     })
     const list=s.rows.map((r,k)=>`<li>${t(`${k+1}번째: ${names(r.guess,t)} · ${result(r,t)}`,`Try ${k+1}: ${names(r.guess,t)} · ${result(r,t)}`)}</li>`).join('')
     const keys=range(6,k=>{
