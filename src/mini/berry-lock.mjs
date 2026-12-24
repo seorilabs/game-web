@@ -86,8 +86,8 @@ export default {
       return t(`●${r.exact} ○${r.near} · ${result(r,t)} · 남은 시도 ${n}`,`●${r.exact} ○${r.near} · ${result(r,t)} · ${n} ${n===1?'try':'tries'} left`)
     }
     const keys=globalThis.matchMedia?.('(pointer:fine)').matches
-    return t('다람쥐가 서로 다른 열매 4개로 자물쇠를 잠갔어요. 4개를 골라 확인하면 ●는 자리까지 맞은 열매, ○는 자리만 틀린 열매 수예요. 8번 안에 여세요.',
-      'A squirrel locked its pantry with four different fruits. Pick four and check: ● counts fruits in the right place, ○ fruits in the wrong place. Open it within 8 tries.')+
+    return t('다람쥐가 서로 다른 열매 4개로 자물쇠를 잠갔어요. 4개를 골라 확인하면 ●는 자리까지 맞은 열매, ○는 자리만 틀린 열매 수, 작은 점은 없는 열매예요. 8번 안에 여세요.',
+      'A squirrel locked its pantry with four different fruits. Pick four and check: ● counts fruits in the right place, ○ fruits in the wrong place, a small dot a fruit not in the lock. Open it within 8 tries.')+
       (keys?t(' (숫자 키 1~6, ⌫ 지우기, Enter 확인)',' (keys 1–6, ⌫ erase, Enter check)'):'')
   },
   paint(s,t){
