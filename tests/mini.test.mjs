@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 twelve direct entry points and daily challenge',()=>{
+test('AC-1 thirteen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1376,4 +1376,155 @@ test('treetop planks AC-1 review fix: a finished board shows no sparkles or fall
     w.since=0
     assert.doesNotMatch(g.paint(w,k=>k),/scale\(\.45\)/)
   } finally { globalThis.matchMedia=motion }
+})
+
+const berries = async () => (await import('../src/mini/berry-lock.mjs')).default
+const lock = (s,secret) => Object.assign(s,{secret:[...secret],rows:[],cur:[],score:0,phase:'running',note:null})
+const guess = (g,s,row) => { for(const c of row) g.move(s,'pick',c); g.move(s,'check') }
+const press = (code,target=null) => ({code,key:code,target:{closest:()=>target}})
+
+test('berry lock AC-1 starts still with a hidden lock of four different fruits',async()=>{
+  const g=await berries()
+  assert.equal(g.lower,true)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  assert.equal(g.slide,true)
+  for(let k=0;k<200;k++){
+    const s=g.create()
+    assert.equal(s.secret.length,4)
+    assert.equal(new Set(s.secret).size,4)
+    assert.ok(s.secret.every(c=>Number.isInteger(c)&&c>=1&&c<=6))
+    assert.deepEqual([s.phase,s.score,s.limit,s.rows.length,s.cur.length],['running',0,8,0,0])
+  }
+  // The shuffle takes Math.random in order, so the browser tests can fix the lock.
+  for(const v of [0,.5,.99999]) assert.equal(new Set(fixed(Array(10).fill(v),()=>g.create()).secret).size,4)
+  assert.deepEqual(fixed([.99,.99,.99,.99,.99],()=>g.create()).secret,[1,2,3,4])
+  const s=g.create()
+  assert.doesNotMatch(g.paint(s,k=>k),/data-secret/,'the lock stays hidden while the round runs')
+})
+
+test('berry lock AC-2 a guess counts fruits in place and fruits elsewhere',async()=>{
+  const g=await berries(),s=lock(g.create(),[1,2,3,4])
+  guess(g,s,[1,3,5,6])
+  assert.deepEqual(s.rows[0],{guess:[1,3,5,6],exact:1,near:1})
+  assert.equal(s.score,1)
+  assert.deepEqual(s.cur,[])
+  guess(g,s,[4,3,2,1])
+  assert.deepEqual([s.rows[1].exact,s.rows[1].near],[0,4])
+  guess(g,s,[5,6,1,2])
+  assert.deepEqual([s.rows[2].exact,s.rows[2].near],[0,2])
+  guess(g,s,[1,2,6,5])
+  assert.deepEqual([s.rows[3].exact,s.rows[3].near],[2,0])
+  assert.equal(s.phase,'running')
+  assert.equal(s.score,4)
+})
+
+test('berry lock AC-2 picking fills slots in order, erase removes the last, a fruit is used once per guess',async()=>{
+  const g=await berries(),s=lock(g.create(),[1,2,3,4])
+  g.move(s,'erase')
+  assert.equal(s.note,'empty')
+  g.move(s,'pick',2); g.move(s,'pick',5)
+  assert.deepEqual(s.cur,[2,5])
+  assert.equal(s.note,null)
+  g.move(s,'pick',5)
+  assert.deepEqual(s.cur,[2,5])
+  assert.equal(s.note,'used')
+  g.move(s,'check')
+  assert.equal(s.note,'short')
+  assert.equal(s.score,0)
+  assert.equal(s.rows.length,0)
+  g.move(s,'erase')
+  assert.deepEqual(s.cur,[2])
+  g.move(s,'pick',5); g.move(s,'pick',1); g.move(s,'pick',6)
+  g.move(s,'pick',3)
+  assert.deepEqual(s.cur,[2,5,1,6])
+  assert.equal(s.note,'full')
+  // The key hook sends erase and check through pick, like the number keys.
+  g.move(s,'pick','erase')
+  assert.deepEqual(s.cur,[2,5,1])
+  g.move(s,'pick',3)
+  g.move(s,'pick','check')
+  assert.equal(s.score,1)
+  for(const [a,c] of [['pick',0],['pick',7],['pick',2.5],['pick','2'],['pick',null],['start'],['left'],['flap'],['pad',3]]){
+    const before=JSON.stringify(s)
+    g.move(s,a,c)
+    assert.deepEqual({...JSON.parse(JSON.stringify(s)),note:null},{...JSON.parse(before),note:null},a+' '+c)
+  }
+})
+
+test('berry lock AC-2 four in place opens the lock once, even on the last try',async()=>{
+  const g=await berries(),s=lock(g.create(),[6,1,4,2])
+  for(let i=0;i<7;i++) guess(g,s,[1,2,3,5])
+  assert.equal(s.phase,'running')
+  guess(g,s,[6,1,4,2])
+  assert.equal(s.phase,'won')
+  assert.equal(s.score,8)
+  const rows=s.rows.length
+  guess(g,s,[1,2,3,4])
+  g.move(s,'erase')
+  assert.equal(s.rows.length,rows)
+  assert.deepEqual(s.cur,[])
+  const quick=lock(g.create(),[3,5,2,6])
+  guess(g,quick,[3,5,2,6])
+  assert.deepEqual([quick.phase,quick.score],['won',1])
+  assert.match(g.paint(quick,k=>k),/data-secret="3526"/)
+})
+
+test('berry lock AC-2 eight misses end the round, reveal the lock and ignore later input',async()=>{
+  const g=await berries(),s=lock(g.create(),[1,2,3,4])
+  for(let i=0;i<8;i++) guess(g,s,[2,1,4,3])
+  assert.equal(s.phase,'lost')
+  assert.equal(s.score,8)
+  guess(g,s,[1,2,3,4])
+  assert.equal(s.phase,'lost')
+  assert.equal(s.rows.length,8)
+  assert.match(g.paint(s,k=>k),/data-secret="1234"/)
+  assert.match(g.display(s,k=>k),/정답 딸기 · 귤 · 레몬 · 청사과/)
+  assert.match(g.display(s,(_,e)=>e),/Answer strawberry · tangerine · lemon · green apple/)
+})
+
+test('berry lock AC-3 number keys pick fruits, Backspace erases, Enter checks only off buttons',async()=>{
+  const g=await berries(),s=lock(g.create(),[1,2,3,4])
+  assert.equal(g.key(press('Digit1'),s),1)
+  assert.equal(g.key(press('Digit6'),s),6)
+  assert.equal(g.key(press('Numpad4'),s),4)
+  assert.equal(g.key(press('Backspace'),s),'erase')
+  assert.equal(g.key(press('Delete'),s),'erase')
+  assert.equal(g.key(press('Enter'),s),'check')
+  assert.equal(g.key(press('NumpadEnter'),s),'check')
+  // Enter on a focused button presses that button instead.
+  assert.equal(g.key(press('Enter',{}),s),undefined)
+  for(const code of ['Digit0','Digit7','Numpad7','ArrowLeft','Space','KeyP']) assert.equal(g.key(press(code),s),undefined)
+})
+
+test('berry lock AC-1 labels, display, units and hints in both languages',async()=>{
+  const g=await berries(),s=lock(g.create(),[1,2,3,4])
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'시도 0 / 8')
+  assert.equal(g.display(s,en),'Try 0 / 8')
+  assert.equal(g.units(3,ko),'3번')
+  assert.equal(g.units(1,en),'1 try')
+  assert.equal(g.units(3,en),'3 tries')
+  assert.match(g.message(s,ko),/4개/)
+  assert.match(g.message(s,en),/8 tries/)
+  let html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,6)
+  assert.match(html,/data-act="erase"/)
+  assert.match(html,/data-act="check"/)
+  assert.match(html,/aria-label="1 · 딸기"/)
+  assert.match(g.paint(s,en),/aria-label="6 · grape"/)
+  g.move(s,'pick',1)
+  assert.match(g.paint(s,ko),/aria-label="1 · 딸기 · 골랐어요"/)
+  assert.match(g.message(s,ko),/1 \/ 4.*딸기/)
+  g.move(s,'pick',1)
+  assert.match(g.message(s,ko),/이미/)
+  for(const c of [3,5,6]) g.move(s,'pick',c)
+  g.move(s,'check')
+  assert.match(g.message(s,ko),/자리까지 맞음 1.*열매만 맞음 1.*남은 시도 7/)
+  assert.match(g.message(s,en),/1 in place.*1 elsewhere.*7 tries left/)
+  html=g.paint(s,ko)
+  assert.match(html,/1번째: 딸기, 레몬, 블루베리, 포도 · 자리까지 맞음 1, 열매만 맞음 1/)
+  assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
+  assert.doesNotMatch(files('play/berry-lock/index.html'),/https?:/)
+  assert.match(files('play/berry-lock/index.html'),/data-game="berry-lock"/)
 })

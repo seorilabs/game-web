@@ -18,6 +18,7 @@
     { "id": "forest-peddler", "core": true, "paths": ["play/forest-peddler/**", "src/mini/forest-peddler*", "assets/forest-peddler.svg"] },
     { "id": "grove-slide", "core": true, "paths": ["play/grove-slide/**", "src/mini/grove-slide*", "assets/grove-slide.svg"] },
     { "id": "meadow-bloom", "core": true, "paths": ["play/meadow-bloom/**", "src/mini/meadow-bloom*", "assets/meadow-bloom.svg"] },
-    { "id": "treetop-planks", "core": true, "paths": ["play/treetop-planks/**", "src/mini/treetop-planks*", "assets/treetop-planks.svg"] }
+    { "id": "treetop-planks", "core": true, "paths": ["play/treetop-planks/**", "src/mini/treetop-planks*", "assets/treetop-planks.svg"] },
+    { "id": "berry-lock", "core": true, "paths": ["play/berry-lock/**", "src/mini/berry-lock*", "assets/berry-lock.svg"] }
   ]
 }
