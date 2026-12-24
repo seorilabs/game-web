@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock')
 
 
 MEADOW=('1521134355351215231132521322243352451143324332253345'
@@ -51,7 +51,9 @@ def fixtures():
                # A fixed walk away from the finished picture.
                'grove-slide':[.3,.7,.1,.9,.5]*20,
                # One fixed meadow, row by row, that a greedy run clears in 15 moves.
-               'meadow-bloom':[(int(c)-.5)/5 for c in MEADOW]}
+               'meadow-bloom':[(int(c)-.5)/5 for c in MEADOW],
+               # The lock reads tangerine, grape, strawberry, green apple.
+               'berry-lock':shuffled([1,2,3,4,5,6],[2,6,1,4,3,5])}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -222,7 +224,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all twelve games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all thirteen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -1076,6 +1078,139 @@ def planks(browser,name):
     print(name,'PASS treetop planks first press, perfect and trimmed drops, pause, language, miss, held dialog, keys, win, record and blocked storage',flush=True)
 
 
+def berry(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    fruit=lambda c:tab('#mini-board [data-pick="'+str(c)+'"]')
+    act=lambda a:tab('#mini-board [data-act="'+a+'"]')
+    rows=lambda:tab('.lock').get_attribute('data-rows')
+    p.goto(BASE+'/play/berry-lock/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(fruit(1)).to_be_visible()
+    expect(tab('#mini-board [data-pick]')).to_have_count(6)
+    expect(tab('#score')).to_contain_text('시도 0 / 8')
+    expect(tab('#help')).to_contain_text('4개')
+    assert tab('.lock').get_attribute('data-secret') is None
+    p.wait_for_timeout(600)
+    assert rows()=='','nothing changes before the first press'
+    capture(p,name+'-berry-ready')
+    # A fruit is used once per guess, a short guess is not checked, erase takes the last fruit back.
+    fruit(1).tap()
+    expect(tab('#help')).to_contain_text('1 / 4')
+    fruit(1).tap()
+    expect(tab('#help')).to_contain_text('이미')
+    expect(fruit(1)).to_have_attribute('aria-label','1 · 딸기 · 골랐어요')
+    act('check').tap()
+    expect(tab('#help')).to_contain_text('먼저')
+    expect(tab('#score')).to_contain_text('시도 0 / 8')
+    act('erase').tap()
+    expect(tab('#help')).to_contain_text('4개')
+    for c in (1,2,3,5):
+        fruit(c).tap()
+    act('check').tap()
+    expect(tab('#score')).to_contain_text('시도 1 / 8')
+    expect(tab('#help')).to_contain_text('자리까지 맞음 0, 열매만 맞음 2')
+    assert rows()=='1235:02'
+    capture(p,name+'-berry-running')
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('Try 1 / 8')
+    expect(tab('#help')).to_contain_text('7 tries left')
+    assert rows()=='1235:02'
+    tab('#language').click()
+    # Number keys pick, a held key picks once, Backspace erases and Enter checks from the board.
+    tab('#mini-board').focus()
+    p.keyboard.down('Digit2')
+    p.keyboard.down('Digit2')
+    p.keyboard.up('Digit2')
+    for k in ('Digit6','Digit5','Backspace','Digit1','Numpad3'):
+        p.keyboard.press(k)
+    expect(tab('#help')).to_contain_text('4 / 4')
+    for _ in range(3):
+        p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('#score')).to_contain_text('시도 2 / 8')
+    assert rows()=='1235:02 2613:30'
+    # Enter on a focused fruit adds it and keeps focus there.
+    for c in (2,6,4,1):
+        fruit(c).focus()
+        p.keyboard.press('Enter')
+    assert p.evaluate('document.activeElement.dataset.pick')=='1'
+    act('check').click()
+    expect(tab('#score')).to_contain_text('시도 3 / 8')
+    assert rows().endswith('2641:22')
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the last check must not press the result dialog that opens under the finger.
+    for c in (2,6,1,4):
+        fruit(c).tap()
+    p.evaluate('scrollTo(0,1e5)')
+    p.wait_for_timeout(100)
+    box=act('check').bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/berry-lock/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('시도 4 / 8')
+    assert tab('.lock').get_attribute('data-secret')=='2614'
+    capture(p,name+'-berry-result')
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('시도 0 / 8')
+    expect(tab('#best')).to_contain_text('4번')
+    assert rows()==''
+    p.reload()
+    expect(tab('#best')).to_contain_text('4번')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('4 tries')
+    tab('#language').click()
+    # Eight misses end the round, show the answer and keep the best score.
+    p.set_viewport_size({'width':320,'height':568})
+    for k in range(8):
+        for c in (6,2,4,1):
+            fruit(c).click()
+        if k<7:
+            act('check').click()
+            expect(tab('#score')).to_contain_text('시도 '+str(k+1)+' / 8')
+    assert not tab('dialog').is_visible()
+    # Holding Enter on the last check opens the result and keeps it open.
+    act('check').focus()
+    p.keyboard.down('Enter')
+    tab('dialog').wait_for()
+    p.keyboard.down('Enter')
+    p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#outcome')).to_contain_text('끝')
+    expect(tab('#result')).to_contain_text('정답 귤 · 포도 · 딸기 · 청사과')
+    assert tab('.lock').get_attribute('data-secret')=='2614'
+    layout(p)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text('4번')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('시도 0 / 8')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    for c in (1,2,3,4):
+        fruit(c).tap()
+    act('check').tap()
+    expect(tab('#score')).to_contain_text('시도 1 / 8')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS berry lock first press, used fruit, erase, keys, language, win, loss, new round, record and blocked storage',flush=True)
+
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -1088,5 +1223,6 @@ if __name__=='__main__':
                 grove(browser,engine.name)
                 meadow(browser,engine.name)
                 planks(browser,engine.name)
+                berry(browser,engine.name)
             finally:
                 browser.close()
