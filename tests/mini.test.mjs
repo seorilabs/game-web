@@ -1710,3 +1710,29 @@ test('pinecone drop AC-1 labels, display, units and hints in both languages',asy
   assert.doesNotMatch(files('play/pinecone-drop/index.html'),/https?:/)
   assert.match(files('play/pinecone-drop/index.html'),/data-game="pinecone-drop"/)
 })
+
+test('pinecone drop AC-2 review fix: the second tap of a double tap that filled a column keeps the squirrel announcement',async()=>{
+  const g=await pines()
+  const later=clocked(g)
+  // Your pinecone was the fifth in column 4 and the squirrel answered on top, filling it.
+  const s=board(g.create(),',,2221,112112,,,')
+  later(120)
+  Object.assign(s,{score:4,mine:{c:3,r:4},last:{c:3,r:5},at:g.now()})
+  const before=JSON.stringify(s)
+  g.move(s,'pick',4)
+  assert.equal(JSON.stringify(s),before,'the second tap is ignored even though the column is now full')
+  assert.equal(s.note,null)
+  assert.match(g.message(s,k=>k),/다람쥐가 4번 줄/)
+  // A later tap on the full column still explains itself.
+  later(1000)
+  g.move(s,'pick',4)
+  assert.equal(s.note,'full')
+})
+
+test('pinecone drop AC-1 review fix: the squirrel ring stands out from the wood',async()=>{
+  const g=await pines()
+  clocked(g)
+  const s=g.create()
+  fixed([0],()=>g.move(s,'pick',4))
+  assert.match(g.paint(s,k=>k),/stroke="#7a1f10"[^>]*stroke-dasharray/)
+})

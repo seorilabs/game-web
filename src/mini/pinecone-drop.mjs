@@ -109,9 +109,10 @@ export default {
   move(s,a,n){
     if(s.phase!=='running'||a!=='pick'||!Number.isInteger(n)||n<1||n>COLS) return
     const c=n-1
-    if(s.cols[c].length>=ROWS){ s.note='full'; s.nudge++; return }
     const now=this.now()
+    // Checked first, so the second tap of a double tap that filled the column stays silent.
     if(s.mine?.c===c&&now-s.at<GAP) return
+    if(s.cols[c].length>=ROWS){ s.note='full'; s.nudge++; return }
     s.at=now
     s.note=null
     s.mine={c,r:drop(s,c,YOU)}
@@ -154,7 +155,7 @@ export default {
       const holes=range(ROWS,r=>{
         const y=226-r*40,p=s.cols[c][r]
         const ring=line.has(c+':'+r)?`<circle cx="20" cy="${y}" r="18.5" fill="none" stroke="#ffd955" stroke-width="4"/><circle cx="20" cy="${y}" r="18.5" fill="none" stroke="#1d4f43" stroke-width="1.5"/>`
-          :s.last&&s.last.c===c&&s.last.r===r&&!done?`<circle cx="20" cy="${y}" r="18.5" fill="none" stroke="#b44925" stroke-width="2.4" stroke-dasharray="5 3"/>`:''
+          :s.last&&s.last.c===c&&s.last.r===r&&!done?`<circle cx="20" cy="${y}" r="18.5" fill="none" stroke="#7a1f10" stroke-width="2.6" stroke-dasharray="5 3"/>`:''
         return `<circle cx="20" cy="${y}" r="16.5" fill="#fffef2" stroke="#9a6a3c" stroke-width="1.5"/>${p?piece(p,20,y):''}${ring}`
       })
       return `<button type="button" data-pick="${c+1}" class="col${s.cols[c].length>=ROWS?' full':''}"${done?' disabled':''} aria-label="${label(s,c,t)}">
