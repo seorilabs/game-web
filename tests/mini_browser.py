@@ -1,4 +1,4 @@
-"""Twelve games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Fourteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','pinecone-drop')
 
 
 MEADOW=('1521134355351215231132521322243352451143324332253345'
@@ -53,7 +53,9 @@ def fixtures():
                # One fixed meadow, row by row, that a greedy run clears in 15 moves.
                'meadow-bloom':[(int(c)-.5)/5 for c in MEADOW],
                # The lock reads tangerine, grape, strawberry, green apple.
-               'berry-lock':shuffled([1,2,3,4,5,6],[2,6,1,4,3,5])}
+               'berry-lock':shuffled([1,2,3,4,5,6],[2,6,1,4,3,5]),
+               # The squirrel always takes the leftmost of its best columns.
+               'pinecone-drop':[0]*400}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -224,7 +226,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all thirteen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all fourteen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -1210,6 +1212,122 @@ def berry(browser,name):
     p.close()
     print(name,'PASS berry lock first press, used fruit, erase, keys, language, win, loss, new round, record and blocked storage',flush=True)
 
+# With the squirrel's ties fixed, these columns win on your 7th pinecone (checked against the logic tests).
+PINE_WIN=(4,1,4,6,3,5,7)
+
+
+def pinecone(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    col=lambda c:tab('#mini-board [data-pick="'+str(c)+'"]')
+    cols=lambda:tab('.four').get_attribute('data-cols')
+    count=lambda:len(cols().replace(',',''))
+    p.goto(BASE+'/play/pinecone-drop/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(7)
+    expect(tab('#score')).to_contain_text('내 수 0')
+    expect(tab('#help')).to_contain_text('4개')
+    p.wait_for_timeout(600)
+    assert cols()==',,,,,,','nothing moves before the first press'
+    capture(p,name+'-pine-ready')
+    # Your pinecone falls to the bottom and the squirrel answers with one acorn.
+    col(PINE_WIN[0]).tap()
+    expect(tab('#score')).to_contain_text('내 수 1')
+    expect(tab('#help')).to_contain_text('다람쥐가')
+    assert count()==2,cols()
+    first=cols()
+    # A quick double tap on the same column drops one pinecone.
+    box=col(PINE_WIN[1]).bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']-20
+    p.touchscreen.tap(x,y)
+    p.touchscreen.tap(x,y)
+    expect(tab('#score')).to_contain_text('내 수 2')
+    p.wait_for_timeout(400)
+    expect(tab('#score')).to_contain_text('내 수 2')
+    assert count()==4,cols()
+    capture(p,name+'-pine-running')
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('Your moves 2')
+    expect(tab('#help')).to_contain_text('acorn in column')
+    assert count()==4
+    tab('#language').click()
+    # Number keys drop once even when held, and Enter on a focused column keeps focus there.
+    tab('#mini-board').focus()
+    key='Digit'+str(PINE_WIN[2])
+    p.keyboard.down(key)
+    p.keyboard.down(key)
+    p.keyboard.up(key)
+    expect(tab('#score')).to_contain_text('내 수 3')
+    p.wait_for_timeout(300)
+    assert count()==6,cols()
+    col(PINE_WIN[3]).focus()
+    p.keyboard.press('Enter')
+    expect(tab('#score')).to_contain_text('내 수 4')
+    assert p.evaluate('document.activeElement.dataset.pick')==str(PINE_WIN[3])
+    for c in PINE_WIN[4:-1]:
+        p.wait_for_timeout(300)
+        col(c).click()
+    expect(tab('#score')).to_contain_text('내 수 6')
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the winning drop must not press the result dialog that opens under the finger.
+    p.wait_for_timeout(300)
+    p.evaluate('scrollTo(0,1e5)')
+    box=col(PINE_WIN[-1]).bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/pinecone-drop/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('내 수 7')
+    assert tab('.four').get_attribute('data-line')
+    capture(p,name+'-pine-result')
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('내 수 0')
+    expect(tab('#best')).to_contain_text('7수')
+    assert cols()==',,,,,,'
+    p.reload()
+    expect(tab('#best')).to_contain_text('7수')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('7 moves')
+    tab('#language').click()
+    # Stacking the leftmost open column lets the squirrel win; the best score stays.
+    p.set_viewport_size({'width':320,'height':568})
+    layout(p)
+    for _ in range(21):
+        if tab('dialog').is_visible():
+            break
+        left=[i+1 for i,c in enumerate(cols().split(',')) if len(c)<6][0]
+        p.wait_for_timeout(260)
+        col(left).click()
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#outcome')).to_contain_text('끝')
+    expect(tab('#result')).to_contain_text('다람쥐')
+    layout(p)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text('7수')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('내 수 0')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    col(4).tap()
+    expect(tab('#score')).to_contain_text('내 수 1')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS pinecone drop first drop, squirrel answer, double tap, language, keys, win, loss, new round, record and blocked storage',flush=True)
+
 
 if __name__=='__main__':
     with sync_playwright() as pw:
@@ -1224,5 +1342,6 @@ if __name__=='__main__':
                 meadow(browser,engine.name)
                 planks(browser,engine.name)
                 berry(browser,engine.name)
+                pinecone(browser,engine.name)
             finally:
                 browser.close()

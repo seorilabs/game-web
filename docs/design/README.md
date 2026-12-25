@@ -15,6 +15,7 @@
 | 2026-12-23 | [꽃밭 번지기](2026-12-23-mini-meadow-bloom/design.md) · [테스트 계획](2026-12-23-mini-meadow-bloom/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #11](https://github.com/seorilabs/game-web/pull/11) |
 | 2026-12-24 | [나무집 판자 쌓기](2026-12-24-mini-treetop-planks/design.md) · [테스트 계획](2026-12-24-mini-treetop-planks/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #12](https://github.com/seorilabs/game-web/pull/12) |
 | 2026-12-25 | [열매 자물쇠](2026-12-25-mini-berry-lock/design.md) · [테스트 계획](2026-12-25-mini-berry-lock/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #13](https://github.com/seorilabs/game-web/pull/13) |
+| 2026-12-26 | [솔방울 네 줄](2026-12-26-mini-pinecone-drop/design.md) · [테스트 계획](2026-12-26-mini-pinecone-drop/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #14](https://github.com/seorilabs/game-web/pull/14) |
 
 ## 예약 작업 미니게임의 공개 승인
 
