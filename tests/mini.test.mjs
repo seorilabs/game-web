@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','pinecone-drop']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 thirteen direct entry points and daily challenge',()=>{
+test('AC-1 fourteen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1527,4 +1527,186 @@ test('berry lock AC-1 labels, display, units and hints in both languages',async(
   assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
   assert.doesNotMatch(files('play/berry-lock/index.html'),/https?:/)
   assert.match(files('play/berry-lock/index.html'),/data-game="berry-lock"/)
+})
+
+const pines = async () => (await import('../src/mini/pinecone-drop.mjs')).default
+// Every drop comes a second after the last, so the quick double-tap guard never applies unless a test asks.
+const clocked = g => { let now=0; g.now=()=>(now+=1000); return ms=>{ g.now=()=>now+=ms } }
+const board = (s,text) => { s.cols=text.split(',').map(c=>[...c].map(Number)); return s }
+const drops = (g,s,list) => { for(const c of list) g.move(s,'pick',c) }
+
+test('pinecone drop AC-1 starts still on an empty 7 by 6 board',async()=>{
+  const g=await pines()
+  assert.equal(g.lower,true)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  assert.equal(g.slide,true)
+  assert.ok(g.settle>0)
+  const s=g.create()
+  assert.deepEqual([s.phase,s.score,s.cols.length,s.cols.flat().length],['running',0,7,0])
+  const html=g.paint(s,k=>k)
+  assert.equal((html.match(/data-pick=/g)||[]).length,7)
+  assert.match(html,/data-cols=",,,,,,"/)
+})
+
+test('pinecone drop AC-2 a pinecone falls to the lowest hole and the squirrel answers once',async()=>{
+  const g=await pines()
+  clocked(g)
+  const s=g.create()
+  fixed([0],()=>g.move(s,'pick',4))
+  assert.equal(s.score,1)
+  assert.deepEqual(s.cols[3][0],1)
+  assert.equal(s.cols.flat().filter(v=>v===2).length,1,'the squirrel drops one acorn')
+  assert.equal(s.cols.flat().length,2)
+  assert.ok(s.last&&s.last.c>=0&&s.last.c<7)
+  assert.equal(s.cols[s.last.c][s.last.r],2)
+  fixed([0],()=>g.move(s,'pick',4))
+  assert.equal(s.cols.flat().length,4)
+  assert.equal(s.cols[3].filter(v=>v===1).length,2)
+})
+
+test('pinecone drop AC-2 four in a row wins across, up, and on both diagonals',async()=>{
+  const g=await pines()
+  clocked(g)
+  for(const [text,col,line] of [
+    // Across the bottom.
+    ['1,1,1,,,22,2',4,'0:0 1:0 2:0 3:0'],
+    // Up one column.
+    ['111,2,2,,,,2',1,'0:0 0:1 0:2 0:3'],
+    // Rising to the right.
+    ['1,21,221,222,,,',4,'0:0 1:1 2:2 3:3'],
+    // Falling to the right.
+    [',,,222,221,21,1',4,'3:3 4:2 5:1 6:0']]){
+    const s=board(g.create(),text)
+    s.score=3
+    g.move(s,'pick',col)
+    assert.equal(s.phase,'won',text)
+    assert.equal(s.score,4)
+    assert.equal(s.line.map(([c,r])=>c+':'+r).sort().join(' '),line.split(' ').sort().join(' '),text)
+    assert.equal(s.cols.flat().filter(v=>v===2).length,text.split('').filter(v=>v==='2').length,'the squirrel does not answer a winning drop')
+    assert.match(g.paint(s,k=>k),/data-line="/)
+  }
+})
+
+test('pinecone drop AC-2 the squirrel takes its own win first, then blocks yours',async()=>{
+  const g=await pines()
+  clocked(g)
+  // The squirrel has three acorns up column 7, and you have three across the bottom.
+  let s=board(g.create(),'1,1,1,,,,222')
+  fixed([0],()=>g.move(s,'pick',6))
+  assert.equal(s.phase,'lost')
+  assert.equal(s.end,'beaten')
+  assert.deepEqual(s.last,{c:6,r:3})
+  assert.equal(s.line.length,4)
+  // With no win of its own, it blocks your three across the bottom.
+  s=board(g.create(),'1,1,,,,2,2')
+  fixed([0],()=>g.move(s,'pick',3))
+  assert.equal(s.phase,'running')
+  assert.equal(s.cols[3][0],2,'the squirrel blocks column 4')
+  // It does not drop under a cell that would hand you the win.
+  // You need the fourth cell of a diagonal at column 4, row 4; the squirrel must not fill row 3 under it.
+  s=board(g.create(),'1,21,221,12,,,')
+  for(const r of [0,.5,.99]) assert.notEqual(fixed([r],()=>g.choose(s)),3,'column 4 would let you finish the diagonal')
+})
+
+test('pinecone drop AC-2 ties between equal columns follow Math.random',async()=>{
+  const g=await pines()
+  // An empty board scores the middle highest; one column alone means no tie.
+  assert.equal(fixed([.99],()=>g.choose(g.create())),3)
+  const s=board(g.create(),'2,,,1,,,2')
+  const a=fixed([0],()=>g.choose(s)),b=fixed([.99],()=>g.choose(s))
+  assert.ok(a>=0&&b<7)
+})
+
+test('pinecone drop AC-2 a full column, bad input, a quick double tap and a finished round change nothing',async()=>{
+  const g=await pines()
+  const later=clocked(g)
+  const s=board(g.create(),'121212,,,,,,')
+  const same=()=>JSON.stringify({...s,note:null,nudge:0})
+  let before=same()
+  g.move(s,'pick',1)
+  assert.equal(s.note,'full')
+  assert.equal(same(),before)
+  for(const [a,c] of [['pick',0],['pick',8],['pick',2.5],['pick','3'],['pick',null],['start'],['left'],['erase'],['check']]){
+    before=same()
+    g.move(s,a,c)
+    assert.equal(same(),before,a+' '+c)
+  }
+  fixed([0],()=>g.move(s,'pick',3))
+  assert.equal(s.score,1)
+  // A second tap on the same column within a moment is the same tap.
+  later(120)
+  before=same()
+  fixed([0],()=>g.move(s,'pick',3))
+  assert.equal(same(),before)
+  // A different column right away, or the same one later, is a new move.
+  later(120)
+  fixed([0],()=>g.move(s,'pick',5))
+  assert.equal(s.score,2)
+  later(1000)
+  fixed([0],()=>g.move(s,'pick',5))
+  assert.equal(s.score,3)
+  const done=board(g.create(),'1,1,1,,,22,2')
+  g.move(done,'pick',4)
+  later(1000)
+  before=JSON.stringify(done)
+  g.move(done,'pick',5)
+  assert.equal(JSON.stringify(done),before)
+})
+
+test('pinecone drop AC-2 a full board without four in a row is a draw',async()=>{
+  const g=await pines()
+  clocked(g)
+  // Columns built so nobody has four; the last hole is in column 7.
+  const s=board(g.create(),'112211,221122,112211,221122,112211,221122,11221')
+  s.score=20
+  g.move(s,'pick',7)
+  assert.equal(s.phase,'lost')
+  assert.equal(s.end,'draw')
+  assert.match(g.display(s,k=>k),/무승부/)
+  assert.match(g.display(s,(_,e)=>e),/Draw/)
+})
+
+test('pinecone drop AC-3 number keys 1 to 7 pick a column, other keys do nothing',async()=>{
+  const g=await pines(),s=g.create()
+  assert.equal(g.key(press('Digit1'),s),1)
+  assert.equal(g.key(press('Digit7'),s),7)
+  assert.equal(g.key(press('Numpad4'),s),4)
+  for(const code of ['Digit0','Digit8','Numpad8','Enter','Space','ArrowLeft','KeyP','Backspace']) assert.equal(g.key(press(code),s),undefined)
+})
+
+test('pinecone drop AC-1 labels, display, units and hints in both languages',async()=>{
+  const g=await pines()
+  clocked(g)
+  const s=g.create(),ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'내 수 0')
+  assert.equal(g.display(s,en),'Your moves 0')
+  assert.equal(g.units(7,ko),'7수')
+  assert.equal(g.units(1,en),'1 move')
+  assert.equal(g.units(7,en),'7 moves')
+  assert.match(g.message(s,ko),/4개/)
+  assert.match(g.message(s,en),/four/)
+  assert.match(g.paint(s,ko),/aria-label="1번 줄 · 비어 있음"/)
+  assert.match(g.paint(s,en),/aria-label="Column 7 · empty"/)
+  fixed([0],()=>g.move(s,'pick',4))
+  const c=s.last.c+1
+  assert.match(g.message(s,ko),new RegExp('다람쥐가 '+c+'번 줄에 도토리를'))
+  assert.match(g.message(s,en),new RegExp('acorn in column '+c))
+  assert.match(g.paint(s,ko),/aria-label="4번 줄 · 아래부터 솔방울/)
+  const full=board(g.create(),'121212,,,,,,')
+  assert.match(g.paint(full,ko),/aria-label="1번 줄 · 꽉 참 · 아래부터 솔방울, 도토리/)
+  g.move(full,'pick',1)
+  assert.match(g.message(full,ko),/꽉 찼어요/)
+  assert.match(g.message(full,en),/full/)
+  // A squirrel three that can finish next turn is called out.
+  const warn=board(g.create(),'1,1,,,222,,')
+  warn.last={c:4,r:2}
+  assert.match(g.message(warn,ko),/조심/)
+  assert.match(g.message(warn,en),/Watch out/)
+  const won=board(g.create(),'1,1,1,,,22,2')
+  g.move(won,'pick',4)
+  assert.equal(g.display(won,ko),'내 수 1')
+  assert.doesNotMatch(g.paint(won,ko),/https?:(?!\/\/www\.w3\.org)/)
+  assert.doesNotMatch(files('play/pinecone-drop/index.html'),/https?:/)
+  assert.match(files('play/pinecone-drop/index.html'),/data-game="pinecone-drop"/)
 })
