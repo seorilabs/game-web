@@ -55,8 +55,8 @@ def fixtures():
                'meadow-bloom':[(int(c)-.5)/5 for c in MEADOW],
                # The lock reads tangerine, grape, strawberry, green apple.
                'berry-lock':shuffled([1,2,3,4,5,6],[2,6,1,4,3,5]),
-               # Fireflies sleep around leaves 6, 8, 12, 16 and 18, five presses at least.
-               'firefly-wake':shuffled(list(range(25)),FIREFLIES+[k for k in range(25) if k not in FIREFLIES])}
+               # Five presses, around leaves 6, 8, 12, 16 and 18.
+               'firefly-wake':[.5]+shuffled(list(range(25)),FIREFLIES+[k for k in range(25) if k not in FIREFLIES])}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return

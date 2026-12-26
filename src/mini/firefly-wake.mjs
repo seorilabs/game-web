@@ -45,10 +45,12 @@ export default {
   settle:600,
   least,
   create(){
-    // Five leaves pressed from a fully awake glade, so it can always be woken again.
+    // Four to six leaves pressed from a fully awake glade, so it can always be woken again
+    // and the least count changes from round to round.
+    const count=4+Math.min(2,Math.floor(Math.random()*3))
     for(let k=0;k<40;k++){
       const lit=Array(CELLS).fill(true)
-      for(const at of shuffle([...Array(CELLS).keys()]).slice(0,5)) flip(lit,at)
+      for(const at of shuffle([...Array(CELLS).keys()]).slice(0,count)) flip(lit,at)
       const par=least(lit)
       if(par>=4&&par<=6) return {phase:'running',lit,par,score:0}
     }

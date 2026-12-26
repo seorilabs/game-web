@@ -1555,9 +1555,14 @@ test('firefly wake AC-1 starts still with a few sleeping fireflies and a fair le
   assert.equal(g.least(dark(0,24)),2)
   // A leaf pressed twice is the same as a leaf never pressed.
   assert.equal(g.least(dark(0,1,2,3,4,0,1)),3)
-  // The shuffle takes Math.random in order, so the browser tests can fix the board.
-  const s=fixed(Array(24).fill(.99999),()=>g.create())
-  assert.deepEqual(s.lit,dark(0,1,2,3,4))
+  // Boards need four, five or six presses so a better best score stays possible (review 3).
+  const pars=new Set(Array.from({length:300},()=>g.create().par))
+  assert.deepEqual([...pars].sort(),[4,5,6])
+  // Math.random picks the press count, then the shuffle takes it in order, so the browser tests can fix the board.
+  const s=fixed([.5,...Array(24).fill(.99999)],()=>g.create())
+  assert.deepEqual([s.lit,s.par],[dark(0,1,2,3,4),5])
+  assert.equal(fixed([0,...Array(24).fill(.99999)],()=>g.create()).par,4)
+  assert.equal(fixed([.99999,...Array(24).fill(.99999)],()=>g.create()).par,6)
 })
 
 test('firefly wake AC-2 a press flips the leaf and the leaves beside it and counts once',async()=>{
