@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 thirteen direct entry points and daily challenge',()=>{
+test('AC-1 fourteen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1527,4 +1527,139 @@ test('berry lock AC-1 labels, display, units and hints in both languages',async(
   assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
   assert.doesNotMatch(files('play/berry-lock/index.html'),/https?:/)
   assert.match(files('play/berry-lock/index.html'),/data-game="berry-lock"/)
+})
+
+const fireflies = async () => (await import('../src/mini/firefly-wake.mjs')).default
+const all = () => Array(25).fill(true)
+const glow = (s,lit) => Object.assign(s,{lit:[...lit],score:0,phase:'running',par:1})
+const cross = at => [at,at-5,at+5,at%5?at-1:-1,at%5<4?at+1:-1].filter(n=>n>=0&&n<25)
+const dark = (...cells) => { const lit=all(); for(const at of cells) for(const n of cross(at)) lit[n]=!lit[n]; return lit }
+
+test('firefly wake AC-1 starts still with a few sleeping fireflies and a fair least count',async()=>{
+  const g=await fireflies()
+  assert.equal(g.lower,true)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  assert.equal(g.slide,true)
+  assert.equal(g.settle,600)
+  for(let k=0;k<200;k++){
+    const s=g.create()
+    assert.equal(s.lit.length,25)
+    assert.ok(s.lit.some(v=>!v),'some fireflies sleep')
+    assert.deepEqual([s.phase,s.score],['running',0])
+    assert.ok(s.par>=4&&s.par<=6,'par '+s.par)
+    assert.equal(g.least(s.lit),s.par)
+  }
+  assert.equal(g.least(all()),0)
+  assert.equal(g.least(dark(12)),1)
+  assert.equal(g.least(dark(0,24)),2)
+  // A leaf pressed twice is the same as a leaf never pressed.
+  assert.equal(g.least(dark(0,1,2,3,4,0,1)),3)
+  // Boards need four, five or six presses so a better best score stays possible (review 3).
+  const pars=new Set(Array.from({length:300},()=>g.create().par))
+  assert.deepEqual([...pars].sort(),[4,5,6])
+  // Math.random picks the press count, then the shuffle takes it in order, so the browser tests can fix the board.
+  const s=fixed([.5,...Array(24).fill(.99999)],()=>g.create())
+  assert.deepEqual([s.lit,s.par],[dark(0,1,2,3,4),5])
+  assert.equal(fixed([0,...Array(24).fill(.99999)],()=>g.create()).par,4)
+  assert.equal(fixed([.99999,...Array(24).fill(.99999)],()=>g.create()).par,6)
+})
+
+test('firefly wake AC-2 a press flips the leaf and the leaves beside it and counts once',async()=>{
+  const g=await fireflies(),s=glow(g.create(),dark(6,18))
+  const before=[...s.lit]
+  g.move(s,'pick',12)
+  assert.equal(s.score,1)
+  for(let n=0;n<25;n++) assert.equal(s.lit[n],cross(12).includes(n)?!before[n]:before[n],'cell '+n)
+  g.move(s,'pick',12)
+  assert.deepEqual(s.lit,before,'the same leaf again flips it back')
+  assert.equal(s.score,2)
+  // Corners flip three leaves, edges four, and never wrap to the other side.
+  const c=glow(g.create(),dark(6))
+  g.move(c,'pick',0)
+  assert.equal(c.lit.filter((v,i)=>v!==dark(6)[i]).length,3)
+  g.move(c,'pick',0)
+  g.move(c,'pick',9)
+  assert.deepEqual(c.lit.map((v,i)=>v!==dark(6)[i]?i:-1).filter(i=>i>=0),[4,8,9,14])
+  assert.equal(c.phase,'running')
+})
+
+test('firefly wake AC-2 waking every firefly wins once and ignores later input',async()=>{
+  const g=await fireflies(),s=glow(g.create(),dark(3,11,23))
+  s.par=3
+  for(const at of [3,11]) g.move(s,'pick',at)
+  assert.equal(s.phase,'running')
+  g.move(s,'pick',23)
+  assert.equal(s.phase,'won')
+  assert.equal(s.score,3)
+  assert.ok(s.lit.every(Boolean))
+  g.move(s,'pick',12)
+  assert.equal(s.score,3)
+  assert.ok(s.lit.every(Boolean))
+  assert.match(g.display(s,k=>k),/최소로/)
+  const slow=glow(g.create(),dark(7))
+  for(const at of [0,0,7]) g.move(slow,'pick',at)
+  assert.deepEqual([slow.phase,slow.score],['won',3])
+  assert.doesNotMatch(g.display(slow,k=>k),/최소로/)
+})
+
+test('firefly wake AC-2 bad input changes nothing',async()=>{
+  const g=await fireflies(),s=glow(g.create(),dark(6,18))
+  for(const [a,c] of [['pick',-1],['pick',25],['pick',2.5],['pick','2'],['pick',null],['start'],['left'],['flap'],['pad',3],['check']]){
+    const before=JSON.stringify(s)
+    g.move(s,a,c)
+    assert.equal(JSON.stringify(s),before,a+' '+c)
+  }
+})
+
+test('firefly wake AC-3 arrow keys walk the leaves, stop at the edges and never press',async()=>{
+  const g=await fireflies(),s=g.create()
+  assert.equal(g.walk(12,'ArrowUp'),7)
+  assert.equal(g.walk(12,'ArrowDown'),17)
+  assert.equal(g.walk(12,'ArrowLeft'),11)
+  assert.equal(g.walk(12,'ArrowRight'),13)
+  assert.equal(g.walk(0,'ArrowUp'),0)
+  assert.equal(g.walk(0,'ArrowLeft'),0)
+  assert.equal(g.walk(4,'ArrowRight'),4)
+  assert.equal(g.walk(20,'ArrowDown'),20)
+  assert.equal(g.walk(5,'ArrowLeft'),5)
+  // From the board itself the first arrow lands on the middle leaf.
+  assert.equal(g.walk(null,'ArrowDown'),12)
+  assert.equal(g.walk(3,'KeyA'),undefined)
+  let focused=null,prevented=false
+  const board={querySelector:q=>({focus:()=>{ focused=q }})}
+  const e={code:'ArrowRight',key:'ArrowRight',preventDefault:()=>{ prevented=true },target:{dataset:{pick:'7'},closest:()=>board}}
+  assert.equal(g.key(e,s),undefined,'arrows only move focus')
+  assert.equal(focused,'[data-pick="8"]')
+  assert.ok(prevented)
+  for(const code of ['Digit1','Enter','Space','KeyP','Backspace'])
+    assert.equal(g.key({code,key:code,preventDefault(){},target:{dataset:{},closest:()=>board}},s),undefined)
+})
+
+test('firefly wake AC-1 labels, display, units and hints in both languages',async()=>{
+  const g=await fireflies(),s=glow(g.create(),dark(12))
+  s.par=1
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'0번 누름 · 최소 1번')
+  assert.equal(g.display(s,en),'0 presses · least 1')
+  assert.equal(g.units(3,ko),'3번')
+  assert.equal(g.units(1,en),'1 press')
+  assert.equal(g.units(3,en),'3 presses')
+  // The first hint gives the first action instead of repeating the goal above the board (review 1).
+  assert.match(g.message(s,ko),/잠든 반딧불 5마리/)
+  assert.match(g.message(s,en),/5 fireflies are asleep/)
+  const goal=files('play/firefly-wake/index.html').match(/id="goal"[^>]*>([^<]*)/)[1]
+  assert.ok(!g.message(s,ko).includes(goal.split('.')[0]),'the hint does not repeat the goal')
+  let html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,25)
+  assert.match(html,/aria-label="1줄 1칸 · 깨어 있음"/)
+  assert.match(html,/aria-label="3줄 3칸 · 잠듦"/)
+  assert.match(g.paint(s,en),/aria-label="Row 3, leaf 3 · asleep"/)
+  assert.match(html,/data-lit="1111111011100011101111111"/)
+  g.move(s,'pick',0)
+  assert.match(g.message(s,ko),/깨어난 반딧불 17 \/ 25/)
+  assert.match(g.message(s,en),/17 of 25 awake/)
+  assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
+  assert.doesNotMatch(files('play/firefly-wake/index.html'),/https?:/)
+  assert.match(files('play/firefly-wake/index.html'),/data-game="firefly-wake"/)
 })

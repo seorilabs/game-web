@@ -7,9 +7,10 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake')
 
 
+FIREFLIES=[6,8,12,16,18]
 MEADOW=('1521134355351215231132521322243352451143324332253345'
         '543322525233452515215324151414424454225522135111')
 
@@ -53,7 +54,9 @@ def fixtures():
                # One fixed meadow, row by row, that a greedy run clears in 15 moves.
                'meadow-bloom':[(int(c)-.5)/5 for c in MEADOW],
                # The lock reads tangerine, grape, strawberry, green apple.
-               'berry-lock':shuffled([1,2,3,4,5,6],[2,6,1,4,3,5])}
+               'berry-lock':shuffled([1,2,3,4,5,6],[2,6,1,4,3,5]),
+               # Five presses, around leaves 6, 8, 12, 16 and 18.
+               'firefly-wake':[.5]+shuffled(list(range(25)),FIREFLIES+[k for k in range(25) if k not in FIREFLIES])}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -224,7 +227,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all thirteen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all fourteen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -1211,6 +1214,150 @@ def berry(browser,name):
     print(name,'PASS berry lock first press, used fruit, erase, keys, language, win, loss, new round, record and blocked storage',flush=True)
 
 
+
+def cross(at):
+    return [n for n in (at,at-5,at+5,at-1 if at%5 else -1,at+1 if at%5<4 else -1) if 0<=n<25]
+
+
+def flip(lit,at):
+    lit=list(lit)
+    for n in cross(at):
+        lit[n]=not lit[n]
+    return lit
+
+
+def wake(lit):
+    """Fewest presses that wake every firefly: try each top row, then chase the dark leaves down."""
+    best=None
+    for mask in range(32):
+        board,presses=list(lit),[]
+        for c in range(5):
+            if mask>>c&1:
+                board=flip(board,c)
+                presses.append(c)
+        for r in range(1,5):
+            for c in range(5):
+                if not board[(r-1)*5+c]:
+                    board=flip(board,r*5+c)
+                    presses.append(r*5+c)
+        if all(board) and (best is None or len(presses)<len(best)):
+            best=presses
+    return best
+
+
+def firefly(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    leaf=lambda n:tab('#mini-board [data-pick="'+str(n)+'"]')
+    lit=lambda:[c=='1' for c in tab('.glade').get_attribute('data-lit')]
+    focused=lambda:p.evaluate('document.activeElement.dataset.pick')
+    p.goto(BASE+'/play/firefly-wake/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(25)
+    expect(tab('#score')).to_contain_text('0번 누름 · 최소 5번')
+    expect(tab('#help')).to_contain_text('잠든 반딧불 17마리')
+    expect(tab('#goal')).to_contain_text('위·아래·양옆')
+    assert '위·아래·양옆' not in tab('#help').inner_text(),'the first hint does not repeat the goal'
+    start=[True]*25
+    for at in FIREFLIES:
+        start=flip(start,at)
+    assert lit()==start
+    p.wait_for_timeout(600)
+    assert lit()==start,'nothing changes before the first press'
+    expect(leaf(12)).to_have_attribute('aria-label','3줄 3칸 · 잠듦')
+    capture(p,name+'-firefly-ready')
+    # A tap flips the leaf and its neighbors, the same tap again flips them back.
+    leaf(6).tap()
+    expect(tab('#score')).to_contain_text('1번 누름')
+    assert lit()==flip(start,6)
+    expect(tab('#help')).to_contain_text('깨어난 반딧불')
+    capture(p,name+'-firefly-running')
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('1 press · least 5')
+    expect(tab('#help')).to_contain_text('of 25 awake')
+    assert lit()==flip(start,6)
+    tab('#language').click()
+    leaf(6).tap()
+    expect(tab('#score')).to_contain_text('2번 누름')
+    assert lit()==start
+    # Arrows walk from the board to the middle leaf, a held Enter presses once and focus stays put.
+    tab('#mini-board').focus()
+    p.keyboard.press('ArrowDown')
+    assert focused()=='12'
+    for _ in range(3):
+        p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('#score')).to_contain_text('3번 누름')
+    assert lit()==flip(start,12)
+    assert focused()=='12'
+    p.keyboard.press('ArrowUp')
+    p.keyboard.press('ArrowLeft')
+    assert focused()=='6'
+    p.keyboard.press('ArrowRight')
+    p.keyboard.press('ArrowLeft')
+    p.keyboard.press('Space')
+    expect(tab('#score')).to_contain_text('4번 누름')
+    assert focused()=='6'
+    for at in (8,16):
+        leaf(at).tap()
+    expect(tab('#score')).to_contain_text('6번 누름')
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the last leaf must not press the result dialog that opens under the finger.
+    leaf(18).scroll_into_view_if_needed()
+    box=leaf(18).bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/firefly-wake/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('7번 누름 · 최소 5번')
+    assert all(lit())
+    capture(p,name+'-firefly-result')
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0번 누름')
+    expect(tab('#best')).to_contain_text('7번')
+    assert not all(lit())
+    p.reload()
+    expect(tab('#best')).to_contain_text('7번')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('7 presses')
+    tab('#language').click()
+    # A new round on a narrow screen, solved in the fewest presses, lowers the best score.
+    p.set_viewport_size({'width':320,'height':568})
+    layout(p)
+    plan=wake(lit())
+    assert 4<=len(plan)<=6
+    expect(tab('#score')).to_contain_text('최소 '+str(len(plan))+'번')
+    for at in plan:
+        leaf(at).click()
+    tab('dialog').wait_for()
+    expect(tab('#result')).to_contain_text('최소로')
+    layout(p)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text(str(len(plan))+'번')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('0번 누름')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    leaf(0).tap()
+    expect(tab('#score')).to_contain_text('1번 누름')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS firefly wake first press, flip back, keys, language, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -1224,5 +1371,6 @@ if __name__=='__main__':
                 meadow(browser,engine.name)
                 planks(browser,engine.name)
                 berry(browser,engine.name)
+                firefly(browser,engine.name)
             finally:
                 browser.close()
