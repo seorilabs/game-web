@@ -1261,7 +1261,9 @@ def firefly(browser,name):
     layout(p)
     expect(tab('#mini-board [data-pick]')).to_have_count(25)
     expect(tab('#score')).to_contain_text('0번 누름 · 최소 5번')
-    expect(tab('#help')).to_contain_text('위·아래·양옆')
+    expect(tab('#help')).to_contain_text('잠든 반딧불 17마리')
+    expect(tab('#goal')).to_contain_text('위·아래·양옆')
+    assert '위·아래·양옆' not in tab('#help').inner_text(),'the first hint does not repeat the goal'
     start=[True]*25
     for at in FIREFLIES:
         start=flip(start,at)

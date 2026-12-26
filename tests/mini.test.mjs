@@ -1640,8 +1640,11 @@ test('firefly wake AC-1 labels, display, units and hints in both languages',asyn
   assert.equal(g.units(3,ko),'3번')
   assert.equal(g.units(1,en),'1 press')
   assert.equal(g.units(3,en),'3 presses')
-  assert.match(g.message(s,ko),/위·아래·양옆/)
-  assert.match(g.message(s,en),/above, below and beside/)
+  // The first hint gives the first action instead of repeating the goal above the board (review 1).
+  assert.match(g.message(s,ko),/잠든 반딧불 5마리/)
+  assert.match(g.message(s,en),/5 fireflies are asleep/)
+  const goal=files('play/firefly-wake/index.html').match(/id="goal"[^>]*>([^<]*)/)[1]
+  assert.ok(!g.message(s,ko).includes(goal.split('.')[0]),'the hint does not repeat the goal')
   let html=g.paint(s,ko)
   assert.equal((html.match(/data-pick=/g)||[]).length,25)
   assert.match(html,/aria-label="1줄 1칸 · 깨어 있음"/)

@@ -87,8 +87,10 @@ export default {
   units:presses,
   message(s,t){
     const keys=globalThis.matchMedia?.('(pointer:fine)').matches
-    if(!s.score) return t('잎을 누르면 그 잎과 위·아래·양옆 잎의 반딧불이 깨어나거나 잠들어요. 25마리를 모두 깨우세요.',
-      'Tap a leaf to flip the fireflies on it and on the leaves above, below and beside it. Wake all 25.')+
+    // The goal above the board explains the rule, so the first hint names the first step.
+    const asleep=25-awake(s)
+    if(!s.score) return t(`잠든 반딧불 ${asleep}마리. 잎 하나를 눌러 무엇이 바뀌는지 보세요.`,
+      `${asleep} fireflies are asleep. Tap any leaf to see what changes.`)+
       (keys?t(' (방향키로 옮기고 Enter나 스페이스)',' (arrow keys to move, Enter or Space to tap)'):'')
     return t(`깨어난 반딧불 ${awake(s)} / 25 · 같은 잎을 다시 누르면 되돌아가요.`,`${awake(s)} of 25 awake · Tap the same leaf again to undo it.`)
   },
