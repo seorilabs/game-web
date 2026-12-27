@@ -1,4 +1,4 @@
-"""Twelve games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Fifteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -56,7 +56,9 @@ def fixtures():
                # The lock reads tangerine, grape, strawberry, green apple.
                'berry-lock':shuffled([1,2,3,4,5,6],[2,6,1,4,3,5]),
                # Five presses, around leaves 6, 8, 12, 16 and 18.
-               'firefly-wake':[.5]+shuffled(list(range(25)),FIREFLIES+[k for k in range(25) if k not in FIREFLIES])}
+               'firefly-wake':[.5]+shuffled(list(range(25)),FIREFLIES+[k for k in range(25) if k not in FIREFLIES]),
+               # One fixed meadow of soil and rocks; the test reads it from the board and digs it.
+               'burrow-line':[.5]+[.3,.7,.1,.9,.5,.2,.8]*120}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
         if(!seq)return
@@ -227,7 +229,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all fourteen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all fifteen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -1358,6 +1360,164 @@ def firefly(browser,name):
     p.close()
     print(name,'PASS firefly wake first press, flip back, keys, language, win, new round, record and blocked storage',flush=True)
 
+
+def sides(at):
+    return [n for n in (at-6,at+6,at-1 if at%6 else -1,at+1 if at%6<5 else -1) if 0<=n<36]
+
+
+def dig(rock,path):
+    """One tunnel from the end of path through every soil tile left, found by trying the tightest tile first."""
+    path=list(path)
+    soil=rock.count(False)
+    def go():
+        if len(path)==soil:
+            return True
+        free=lambda n:sum(1 for m in sides(n) if not rock[m] and m not in path)
+        for n in sorted((n for n in sides(path[-1]) if not rock[n] and n not in path),key=free):
+            path.append(n)
+            if go():
+                return True
+            path.pop()
+        return False
+    assert go()
+    return path
+
+
+def burrow(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    tile=lambda n:tab('#mini-board [data-pick="'+str(n)+'"]')
+    rock=lambda:[c=='1' for c in tab('.burrow').get_attribute('data-rock')]
+    path=lambda:[int(n) for n in tab('.burrow').get_attribute('data-path').split(',')]
+    arrow=lambda a,b:{-6:'ArrowUp',6:'ArrowDown',-1:'ArrowLeft',1:'ArrowRight'}[b-a]
+    p.goto(BASE+'/play/burrow-line/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(36)
+    rocks=rock()
+    assert 3<=rocks.count(True)<=6
+    soil=rocks.count(False)
+    start=path()
+    assert len(start)==1
+    expect(tab('#score')).to_contain_text('0걸음 · 되돌림 0')
+    expect(tab('#help')).to_contain_text('흙 '+str(soil-1)+'칸')
+    line=tab('#score').bounding_box()['height']
+    top=tab('#mini-board').bounding_box()['y']
+    expect(tab('#help')).to_contain_text('두더지 옆 흙')
+    goal=tab('#goal').inner_text()
+    assert goal.split('.')[0] not in tab('#help').inner_text(),'the first hint does not repeat the goal'
+    p.wait_for_timeout(600)
+    assert path()==start,'nothing moves before the first tap'
+    expect(tile(start[0])).to_have_attribute('aria-label',re.compile('두더지'))
+    capture(p,name+'-burrow-ready')
+    plan=dig(rocks,start)
+    # A far tile only explains the rule, a tile beside the mole digs, the tile just dug steps back.
+    far=next(n for n in range(36) if not rocks[n] and n not in sides(start[0]) and n!=start[0])
+    tile(far).tap()
+    expect(tab('#help')).to_contain_text('바로 옆')
+    expect(tab('#score')).to_contain_text('0걸음')
+    tile(plan[1]).tap()
+    expect(tab('#score')).to_contain_text('1걸음')
+    assert path()==plan[:2]
+    expect(tab('#help')).to_contain_text('남은 흙')
+    capture(p,name+'-burrow-running')
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('1 step · 0 back')
+    expect(tab('#help')).to_contain_text('soil tiles left')
+    assert path()==plan[:2]
+    tab('#language').click()
+    tile(plan[0]).tap()
+    expect(tab('#score')).to_contain_text('2걸음 · 되돌림 1')
+    expect(tab('#help')).to_contain_text('되돌아왔어요')
+    assert path()==plan[:1]
+    # Arrow keys dig from the mole; a held arrow digs one tile only.
+    tab('#mini-board').focus()
+    p.keyboard.press(arrow(plan[0],plan[1]))
+    expect(tab('#score')).to_contain_text('3걸음')
+    key=arrow(plan[1],plan[2])
+    for _ in range(3):
+        p.keyboard.down(key)
+    p.keyboard.up(key)
+    expect(tab('#score')).to_contain_text('4걸음')
+    assert path()==plan[:3]
+    # A held Enter on a tile digs once.
+    tile(plan[3]).focus()
+    for _ in range(3):
+        p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('#score')).to_contain_text('5걸음')
+    assert path()==plan[:4]
+    for n in plan[4:-1]:
+        tile(n).tap()
+    assert not tab('dialog').is_visible()
+    # Review fix: the step badge stays on one line in both languages, so the board never moves during a round.
+    for _ in range(2):
+        tab('#language').click()
+        assert abs(tab('#score').bounding_box()['height']-line)<1,tab('#score').inner_text()
+        assert abs(tab('#mini-board').bounding_box()['y']-top)<1
+    # A quick second tap on the last tile must not press the result dialog that opens under the finger.
+    tile(plan[-1]).scroll_into_view_if_needed()
+    box=tile(plan[-1]).bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/burrow-line/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text(str(soil+1)+'걸음 · 되돌림 1')
+    assert path()==plan
+    capture(p,name+'-burrow-result')
+    # The result dialog ignores presses for its short hold, then answers as usual.
+    p.wait_for_timeout(400)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0걸음')
+    expect(tab('#best')).to_contain_text('되돌아가기 1번')
+    p.reload()
+    expect(tab('#best')).to_contain_text('되돌아가기 1번')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('1 step back')
+    tab('#language').click()
+    # A new round on a narrow screen, dug without stepping back, lowers the best score.
+    p.set_viewport_size({'width':320,'height':568})
+    layout(p)
+    rocks=rock()
+    plan=dig(rocks,path())
+    for n in plan[1:-1]:
+        tile(n).click()
+    # Review fix: a quick second Enter on the last tile does not press Play again on the result dialog.
+    tile(plan[-1]).focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(120)
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(200)
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#result')).to_contain_text('되돌림 0 · 한 번에 성공')
+    layout(p)
+    p.wait_for_timeout(600)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text('되돌아가기 0번')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('0걸음')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    plan=dig(rock(),path())
+    tile(plan[1]).tap()
+    expect(tab('#score')).to_contain_text('1걸음')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS burrow line first dig, far tile, step back, keys, language, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -1372,5 +1532,6 @@ if __name__=='__main__':
                 planks(browser,engine.name)
                 berry(browser,engine.name)
                 firefly(browser,engine.name)
+                burrow(browser,engine.name)
             finally:
                 browser.close()
