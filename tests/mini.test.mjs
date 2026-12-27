@@ -1665,7 +1665,7 @@ test('firefly wake AC-1 labels, display, units and hints in both languages',asyn
 })
 
 const burrow = async () => (await import('../src/mini/burrow-line.mjs')).default
-const ground = (s,open,start,par) => Object.assign(s,{rock:Array.from({length:36},(_,i)=>!open.includes(i)),path:[start],score:0,phase:'running',par:par??open.length-1,note:''})
+const ground = (s,open,start,par) => Object.assign(s,{rock:Array.from({length:36},(_,i)=>!open.includes(i)),path:[start],score:0,steps:0,phase:'running',note:''})
 const sides = at => [at-6,at+6,at%6?at-1:-1,at%6<5?at+1:-1].filter(n=>n>=0&&n<36)
 // Test-side search for one tunnel through every soil tile, so each new board is known to be solvable.
 function tunnel(rock,start){
@@ -1700,9 +1700,8 @@ test('burrow line AC-1 starts still with the mole on soil, a few rocks and a tun
     const n=s.rock.filter(Boolean).length
     rocks.add(n)
     assert.ok(n>=3&&n<=6,'rocks '+n)
-    assert.deepEqual([s.phase,s.score,s.path.length],['running',0,1])
+    assert.deepEqual([s.phase,s.score,s.steps,s.path.length],['running',0,0,1])
     assert.equal(s.rock[s.path[0]],false)
-    assert.equal(s.par,36-n-1)
     assert.ok(tunnel(s.rock,s.path[0]),'board '+k+' can be dug in one tunnel')
   }
   assert.deepEqual([...rocks].sort(),[3,4,5,6])
@@ -1711,30 +1710,30 @@ test('burrow line AC-1 starts still with the mole on soil, a few rocks and a tun
 test('burrow line AC-2 digging goes one soil tile beside the mole and counts once',async()=>{
   const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5,11,10],0)
   g.move(s,'pick',1)
-  assert.deepEqual([s.path,s.score],[[0,1],1])
+  assert.deepEqual([s.path,s.steps,s.score],[[0,1],1,0])
   // Far soil, rocks, the tunnel itself and the mole's own tile change nothing but the hint.
   for(const [at,note] of [[3,'far'],[7,'rock'],[1,'']]){
     g.move(s,'pick',at)
-    assert.deepEqual([s.path,s.score,s.note],[[0,1],1,note],'tile '+at)
+    assert.deepEqual([s.path,s.steps,s.note],[[0,1],1,note],'tile '+at)
   }
   g.move(s,'pick',2)
   g.move(s,'pick',0)
-  assert.deepEqual([s.path,s.score,s.note],[[0,1,2],2,'dug'])
+  assert.deepEqual([s.path,s.steps,s.note],[[0,1,2],2,'dug'])
   // Digging never wraps from the end of a row to the start of the next.
   const w=ground(g.create(),[5,6,11],5)
   g.move(w,'pick',6)
-  assert.deepEqual([w.path,w.score,w.note],[[5],0,'far'])
+  assert.deepEqual([w.path,w.steps,w.note],[[5],0,'far'])
 })
 
-test('burrow line AC-2 the tile just dug steps back one tile and counts a step',async()=>{
+test('burrow line AC-2 the tile just dug steps back one tile and counts a step and a step back',async()=>{
   const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5],0)
   g.move(s,'pick',0)
-  assert.deepEqual([s.path,s.score],[[0],0],'the start has nothing to step back to')
+  assert.deepEqual([s.path,s.steps,s.score],[[0],0,0],'the start has nothing to step back to')
   for(const at of [1,2]) g.move(s,'pick',at)
   g.move(s,'pick',1)
-  assert.deepEqual([s.path,s.score,s.note],[[0,1],3,'back'])
+  assert.deepEqual([s.path,s.steps,s.score,s.note],[[0,1],3,1,'back'])
   g.move(s,'pick',2)
-  assert.deepEqual([s.path,s.score,s.note],[[0,1,2],4,''])
+  assert.deepEqual([s.path,s.steps,s.score,s.note],[[0,1,2],4,1,''])
 })
 
 test('burrow line AC-2 the last soil tile wins once and later input is ignored',async()=>{
@@ -1742,14 +1741,14 @@ test('burrow line AC-2 the last soil tile wins once and later input is ignored',
   for(const at of [1,2,3,4]) g.move(s,'pick',at)
   assert.equal(s.phase,'running')
   g.move(s,'pick',5)
-  assert.deepEqual([s.phase,s.score],['won',5])
+  assert.deepEqual([s.phase,s.steps,s.score],['won',5,0])
   g.move(s,'pick',4)
-  assert.deepEqual([s.phase,s.score,s.path.length],['won',5,6])
-  assert.match(g.display(s,k=>k),/되돌아가지 않고/)
+  assert.deepEqual([s.phase,s.steps,s.score,s.path.length],['won',5,0,6])
+  assert.match(g.display(s,k=>k),/한 번에 성공/)
   const slow=ground(g.create(),[0,1,2],0)
   for(const at of [1,0,1,2]) g.move(slow,'pick',at)
-  assert.deepEqual([slow.phase,slow.score],['won',4])
-  assert.doesNotMatch(g.display(slow,k=>k),/되돌아가지 않고/)
+  assert.deepEqual([slow.phase,slow.steps,slow.score],['won',4,1])
+  assert.doesNotMatch(g.display(slow,k=>k),/한 번에/)
 })
 
 test('burrow line AC-2 a dead end says how to get out',async()=>{
@@ -1788,11 +1787,11 @@ test('burrow line AC-3 arrow keys dig from the mole, the edges do nothing, other
 test('burrow line AC-1 labels, display, units and hints in both languages',async()=>{
   const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5,6],1)
   const ko=k=>k,en=(_,e)=>e
-  assert.equal(g.display(s,ko),'0걸음 · 최소 6걸음')
-  assert.equal(g.display(s,en),'0 steps · least 6')
-  assert.equal(g.units(3,ko),'3걸음')
-  assert.equal(g.units(1,en),'1 step')
-  assert.equal(g.units(3,en),'3 steps')
+  assert.equal(g.display(s,ko),'0걸음 · 되돌아가기 0번')
+  assert.equal(g.display(s,en),'0 steps · 0 steps back')
+  assert.equal(g.units(3,ko),'되돌아가기 3번')
+  assert.equal(g.units(1,en),'1 step back')
+  assert.equal(g.units(3,en),'3 steps back')
   assert.match(g.message(s,ko),/흙 6칸/)
   assert.match(g.message(s,en),/6 soil tiles/)
   const goal=files('play/burrow-line/index.html').match(/id="goal"[^>]*>([^<]*)/)[1]
@@ -1819,4 +1818,18 @@ test('burrow line AC-1 labels, display, units and hints in both languages',async
   assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
   assert.doesNotMatch(files('play/burrow-line/index.html'),/https?:/)
   assert.match(files('play/burrow-line/index.html'),/data-game="burrow-line"/)
+})
+
+test('burrow line AC-2 review fix: the record counts steps back, so boards with more rocks compare fairly',async()=>{
+  const g=await burrow()
+  // A small board with one step back must not beat a bigger board dug straight through (review 1).
+  const small=ground(g.create(),[0,1,2],0)
+  for(const at of [1,0,1,2]) g.move(small,'pick',at)
+  const big=ground(g.create(),[0,1,2,3,4,5,11,10,9,8,7,6],0)
+  for(const at of [1,2,3,4,5,11,10,9,8,7,6]) g.move(big,'pick',at)
+  assert.deepEqual([small.phase,small.steps,small.score],['won',4,1])
+  assert.deepEqual([big.phase,big.steps,big.score],['won',11,0])
+  assert.ok(big.score<small.score)
+  assert.equal(g.display(big,k=>k),'11걸음 · 되돌아가기 0번 · 한 번에 성공')
+  assert.equal(g.display(big,(_,e)=>e),'11 steps · 0 steps back · no steps back needed')
 })

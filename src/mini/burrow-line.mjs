@@ -12,6 +12,7 @@ const open=(s,at)=>!s.rock[at]&&!s.path.includes(at)
 const stuck=s=>s.phase==='running'&&left(s)>0&&!sides(head(s)).some(n=>open(s,n))
 const where=(at,t)=>t(`${Math.floor(at/SIZE)+1}줄 ${at%SIZE+1}칸`,`Row ${Math.floor(at/SIZE)+1}, tile ${at%SIZE+1}`)
 const steps=(n,t)=>t(n+'걸음',n+(n===1?' step':' steps'))
+const backs=(n,t)=>t(`되돌아가기 ${n}번`,n+(n===1?' step back':' steps back'))
 
 // One tunnel from start through every soil tile, trying the tightest tile first; null if none turns up in time.
 function tunnel(rock,start,budget=20000){
@@ -84,12 +85,12 @@ export default {
       const rock=Array(CELLS).fill(false)
       for(const n of order.slice(0,count)) rock[n]=true
       const start=order[count]
-      if(fair(rock,start)&&tunnel(rock,start)) return {phase:'running',rock,path:[start],score:0,par:CELLS-count-1,note:''}
+      if(fair(rock,start)&&tunnel(rock,start)) return {phase:'running',rock,path:[start],score:0,steps:0,note:''}
     }
     // A winding row-by-row tunnel if the search ever runs out.
     const rock=Array(CELLS).fill(false)
     for(const n of [30,31,32]) rock[n]=true
-    return {phase:'running',rock,path:[0],score:0,par:CELLS-4,note:''}
+    return {phase:'running',rock,path:[0],score:0,steps:0,note:''}
   },
   key(e,s){
     const d=moves[e.code]
@@ -101,21 +102,22 @@ export default {
   move(s,a,at){
     if(s.phase!=='running'||a!=='pick'||!Number.isInteger(at)||at<0||at>=CELLS) return
     const path=s.path
-    if(path.length>1&&at===path.at(-2)){ path.pop(); s.score++; s.note='back'; return }
+    if(path.length>1&&at===path.at(-2)){ path.pop(); s.steps++; s.score++; s.note='back'; return }
     if(at===head(s)){ s.note=''; return }
     if(s.rock[at]){ s.note='rock'; return }
     if(path.includes(at)){ s.note='dug'; return }
     if(!sides(head(s)).includes(at)){ s.note='far'; return }
     path.push(at)
-    s.score++
+    s.steps++
     s.note=''
     if(!left(s)) s.phase='won'
   },
   display(s,t){
-    const text=t(`${s.score}걸음 · 최소 ${s.par}걸음`,`${steps(s.score,t)} · least ${s.par}`)
-    return s.phase==='won'&&s.score<=s.par?text+t(' · 되돌아가지 않고 성공',' · no steps back'):text
+    // The record counts steps back, not steps, so boards with more or fewer rocks compare fairly (review 1).
+    const text=steps(s.steps,t)+' · '+backs(s.score,t)
+    return s.phase==='won'&&!s.score?text+t(' · 한 번에 성공',' · no steps back needed'):text
   },
-  units:steps,
+  units:backs,
   message(s,t){
     const n=left(s)
     if(stuck(s)) return t(`막혔어요. 남은 흙 ${n}칸. 바로 전에 판 칸을 눌러 한 칸씩 되돌아가세요.`,
