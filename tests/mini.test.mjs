@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 fourteen direct entry points and daily challenge',()=>{
+test('AC-1 fifteen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1662,4 +1662,161 @@ test('firefly wake AC-1 labels, display, units and hints in both languages',asyn
   assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
   assert.doesNotMatch(files('play/firefly-wake/index.html'),/https?:/)
   assert.match(files('play/firefly-wake/index.html'),/data-game="firefly-wake"/)
+})
+
+const burrow = async () => (await import('../src/mini/burrow-line.mjs')).default
+const ground = (s,open,start,par) => Object.assign(s,{rock:Array.from({length:36},(_,i)=>!open.includes(i)),path:[start],score:0,phase:'running',par:par??open.length-1,note:''})
+const sides = at => [at-6,at+6,at%6?at-1:-1,at%6<5?at+1:-1].filter(n=>n>=0&&n<36)
+// Test-side search for one tunnel through every soil tile, so each new board is known to be solvable.
+function tunnel(rock,start){
+  const seen=new Set([start]),path=[start],soil=rock.filter(r=>!r).length
+  let budget=2000000
+  const go=()=>{
+    if(path.length===soil) return true
+    if(--budget<0) return false
+    const room=n=>sides(n).filter(m=>!rock[m]&&!seen.has(m)).length
+    for(const n of sides(path.at(-1)).sort((a,b)=>room(a)-room(b))){
+      if(rock[n]||seen.has(n)) continue
+      seen.add(n); path.push(n)
+      if(go()) return true
+      seen.delete(n); path.pop()
+    }
+    return false
+  }
+  return go()?path:null
+}
+
+test('burrow line AC-1 starts still with the mole on soil, a few rocks and a tunnel that always fits',async()=>{
+  const g=await burrow()
+  assert.equal(g.lower,true)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  assert.equal(g.slide,true)
+  assert.equal(g.settle,600)
+  const rocks=new Set()
+  for(let k=0;k<120;k++){
+    const s=g.create()
+    assert.equal(s.rock.length,36)
+    const n=s.rock.filter(Boolean).length
+    rocks.add(n)
+    assert.ok(n>=3&&n<=6,'rocks '+n)
+    assert.deepEqual([s.phase,s.score,s.path.length],['running',0,1])
+    assert.equal(s.rock[s.path[0]],false)
+    assert.equal(s.par,36-n-1)
+    assert.ok(tunnel(s.rock,s.path[0]),'board '+k+' can be dug in one tunnel')
+  }
+  assert.deepEqual([...rocks].sort(),[3,4,5,6])
+})
+
+test('burrow line AC-2 digging goes one soil tile beside the mole and counts once',async()=>{
+  const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5,11,10],0)
+  g.move(s,'pick',1)
+  assert.deepEqual([s.path,s.score],[[0,1],1])
+  // Far soil, rocks, the tunnel itself and the mole's own tile change nothing but the hint.
+  for(const [at,note] of [[3,'far'],[7,'rock'],[1,'']]){
+    g.move(s,'pick',at)
+    assert.deepEqual([s.path,s.score,s.note],[[0,1],1,note],'tile '+at)
+  }
+  g.move(s,'pick',2)
+  g.move(s,'pick',0)
+  assert.deepEqual([s.path,s.score,s.note],[[0,1,2],2,'dug'])
+  // Digging never wraps from the end of a row to the start of the next.
+  const w=ground(g.create(),[5,6,11],5)
+  g.move(w,'pick',6)
+  assert.deepEqual([w.path,w.score,w.note],[[5],0,'far'])
+})
+
+test('burrow line AC-2 the tile just dug steps back one tile and counts a step',async()=>{
+  const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5],0)
+  g.move(s,'pick',0)
+  assert.deepEqual([s.path,s.score],[[0],0],'the start has nothing to step back to')
+  for(const at of [1,2]) g.move(s,'pick',at)
+  g.move(s,'pick',1)
+  assert.deepEqual([s.path,s.score,s.note],[[0,1],3,'back'])
+  g.move(s,'pick',2)
+  assert.deepEqual([s.path,s.score,s.note],[[0,1,2],4,''])
+})
+
+test('burrow line AC-2 the last soil tile wins once and later input is ignored',async()=>{
+  const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5],0)
+  for(const at of [1,2,3,4]) g.move(s,'pick',at)
+  assert.equal(s.phase,'running')
+  g.move(s,'pick',5)
+  assert.deepEqual([s.phase,s.score],['won',5])
+  g.move(s,'pick',4)
+  assert.deepEqual([s.phase,s.score,s.path.length],['won',5,6])
+  assert.match(g.display(s,k=>k),/되돌아가지 않고/)
+  const slow=ground(g.create(),[0,1,2],0)
+  for(const at of [1,0,1,2]) g.move(slow,'pick',at)
+  assert.deepEqual([slow.phase,slow.score],['won',4])
+  assert.doesNotMatch(g.display(slow,k=>k),/되돌아가지 않고/)
+})
+
+test('burrow line AC-2 a dead end says how to get out',async()=>{
+  const g=await burrow(),s=ground(g.create(),[0,1,2,6,7],1)
+  g.move(s,'pick',0)
+  g.move(s,'pick',6)
+  g.move(s,'pick',7)
+  assert.equal(s.phase,'running')
+  assert.equal(g.stuck(s),true)
+  assert.match(g.message(s,k=>k),/막혔어요/)
+  assert.match(g.message(s,(_,e)=>e),/Dead end/)
+})
+
+test('burrow line AC-2 bad input changes nothing',async()=>{
+  const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5],2)
+  for(const [a,c] of [['pick',-1],['pick',36],['pick',2.5],['pick','3'],['pick',null],['start'],['left'],['flap'],['pad',3],['check']]){
+    const before=JSON.stringify(s)
+    g.move(s,a,c)
+    assert.equal(JSON.stringify(s),before,a+' '+c)
+  }
+})
+
+test('burrow line AC-3 arrow keys dig from the mole, the edges do nothing, other keys are free',async()=>{
+  const g=await burrow(),s=ground(g.create(),[...Array(36).keys()],14)
+  const key=code=>g.key({code,key:code,target:{dataset:{}}},s)
+  assert.deepEqual(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].map(key),[8,20,13,15])
+  s.path=[0]
+  assert.deepEqual(['ArrowUp','ArrowLeft'].map(key),[-1,-1])
+  s.path=[5]
+  assert.equal(key('ArrowRight'),-1)
+  s.path=[6]
+  assert.equal(key('ArrowLeft'),-1,'never wraps to the row above')
+  for(const code of ['Digit1','Enter','Space','KeyP','Backspace','Tab']) assert.equal(key(code),undefined)
+})
+
+test('burrow line AC-1 labels, display, units and hints in both languages',async()=>{
+  const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5,6],1)
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'0걸음 · 최소 6걸음')
+  assert.equal(g.display(s,en),'0 steps · least 6')
+  assert.equal(g.units(3,ko),'3걸음')
+  assert.equal(g.units(1,en),'1 step')
+  assert.equal(g.units(3,en),'3 steps')
+  assert.match(g.message(s,ko),/흙 6칸/)
+  assert.match(g.message(s,en),/6 soil tiles/)
+  const goal=files('play/burrow-line/index.html').match(/id="goal"[^>]*>([^<]*)/)[1]
+  assert.ok(!g.message(s,ko).includes(goal.split('.')[0]),'the hint does not repeat the goal')
+  let html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,36)
+  assert.match(html,/aria-label="1줄 2칸 · 두더지"/)
+  assert.match(html,/aria-label="1줄 1칸 · 흙 · 팔 수 있음"/)
+  assert.match(html,/aria-label="2줄 1칸 · 흙"/)
+  assert.match(html,/aria-label="2줄 2칸 · 돌"/)
+  assert.match(g.paint(s,en),/aria-label="Row 1, tile 2 · mole"/)
+  assert.match(html,/data-path="1"/)
+  g.move(s,'pick',2)
+  html=g.paint(s,ko)
+  assert.match(html,/aria-label="1줄 2칸 · 판 굴 · 되돌아가기"/)
+  assert.match(g.message(s,ko),/남은 흙 5칸/)
+  assert.match(g.message(s,en),/5 soil tiles left/)
+  g.move(s,'pick',5)
+  assert.match(g.message(s,ko),/바로 옆/)
+  g.move(s,'pick',8)
+  assert.match(g.message(s,ko),/돌은/)
+  g.move(s,'pick',1)
+  assert.match(g.message(s,ko),/한 칸 되돌아왔어요/)
+  assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
+  assert.doesNotMatch(files('play/burrow-line/index.html'),/https?:/)
+  assert.match(files('play/burrow-line/index.html'),/data-game="burrow-line"/)
 })

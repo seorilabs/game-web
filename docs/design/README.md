@@ -16,6 +16,7 @@
 | 2026-12-24 | [나무집 판자 쌓기](2026-12-24-mini-treetop-planks/design.md) · [테스트 계획](2026-12-24-mini-treetop-planks/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #12](https://github.com/seorilabs/game-web/pull/12) |
 | 2026-12-25 | [열매 자물쇠](2026-12-25-mini-berry-lock/design.md) · [테스트 계획](2026-12-25-mini-berry-lock/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #13](https://github.com/seorilabs/game-web/pull/13) |
 | 2026-12-27 | [반딧불 깨우기](2026-12-27-mini-firefly-wake/design.md) · [테스트 계획](2026-12-27-mini-firefly-wake/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #15](https://github.com/seorilabs/game-web/pull/15) |
+| 2026-12-28 | [두더지 굴길](2026-12-28-mini-burrow-line/design.md) · [테스트 계획](2026-12-28-mini-burrow-line/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #16](https://github.com/seorilabs/game-web/pull/16) |
 
 ## 예약 작업 미니게임의 공개 승인
 
