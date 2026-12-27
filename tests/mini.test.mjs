@@ -1334,7 +1334,7 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
-  for(const id of ids.filter(id=>id!=='treetop-planks')) assert.equal((await load(id)).hold,undefined)
+  for(const id of ids.filter(id=>!['treetop-planks','burrow-line'].includes(id))) assert.equal((await load(id)).hold,undefined)
 })
 
 test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
@@ -1832,4 +1832,29 @@ test('burrow line AC-2 review fix: the record counts steps back, so boards with 
   assert.ok(big.score<small.score)
   assert.equal(g.display(big,k=>k),'11걸음 · 되돌아가기 0번 · 한 번에 성공')
   assert.equal(g.display(big,(_,e)=>e),'11 steps · 0 steps back · no steps back needed')
+})
+
+test('burrow line AC-3 review fix: a quick second Enter on the last tile does not press the result dialog',async()=>{
+  const g=await burrow()
+  // The common hold hook ignores every press on the result dialog for a moment, keys included (review 2).
+  assert.equal(g.hold,600)
+  assert.match(files('src/mini/common.mjs'),/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
+})
+
+test('burrow line AC-1 review fix: English hints say one soil tile, and the dig ring stands out',async()=>{
+  const g=await burrow(),en=(_,e)=>e
+  const s=ground(g.create(),[0,1,2],0)
+  g.move(s,'pick',1)
+  assert.match(g.message(s,en),/^1 soil tile left ·/)
+  g.move(s,'pick',0)
+  assert.match(g.message(s,en),/Stepped back one tile\. 2 soil tiles left\./)
+  const d=ground(g.create(),[0,1,6,7,8],0)
+  for(const at of [1,7,6]) g.move(d,'pick',at)
+  assert.match(g.message(d,en),/^Dead end with 1 soil tile left\./)
+  const n=ground(g.create(),[0,1,2],0)
+  assert.match(g.message(n,en),/^2 soil tiles to go\./)
+  n.path=[0,1]
+  assert.match(g.message({...n,path:[0,1],steps:1},en),/^1 soil tile left/)
+  // A dark dashed ring on the light tile, not a pale one (review 2: contrast at least 3:1).
+  assert.match(g.paint(ground(g.create(),[0,1,2],0),(k)=>k),/stroke="#4a2f17"[^>]*stroke-dasharray/)
 })

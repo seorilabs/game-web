@@ -12,6 +12,7 @@ const open=(s,at)=>!s.rock[at]&&!s.path.includes(at)
 const stuck=s=>s.phase==='running'&&left(s)>0&&!sides(head(s)).some(n=>open(s,n))
 const where=(at,t)=>t(`${Math.floor(at/SIZE)+1}줄 ${at%SIZE+1}칸`,`Row ${Math.floor(at/SIZE)+1}, tile ${at%SIZE+1}`)
 const steps=(n,t)=>t(n+'걸음',n+(n===1?' step':' steps'))
+const tiles=(n,t)=>t(`${n}칸`,n+(n===1?' soil tile':' soil tiles'))
 const backs=(n,t)=>t(`되돌아가기 ${n}번`,n+(n===1?' step back':' steps back'))
 
 // One tunnel from start through every soil tile, trying the tightest tile first; null if none turns up in time.
@@ -56,7 +57,7 @@ function tile(s,at){
     <path d="M15 17q3-3 7-2" stroke="#e3e6de" stroke-width="2" fill="none" stroke-linecap="round"/>`
   if(i<0) return `<circle cx="10" cy="11" r="1.6" fill="#9a7148"/><circle cx="29" cy="27" r="1.9" fill="#9a7148"/><circle cx="25" cy="9" r="1.2" fill="#b08458"/>
     <path d="M14 31q1-4 3-5M17 31q0-4-1-6" stroke="#5e9a4c" stroke-width="1.6" fill="none" stroke-linecap="round"/>`+
-    (sides(head(s)).includes(at)&&s.phase==='running'?`<circle cx="20" cy="20" r="8" fill="none" stroke="#fff6d8" stroke-width="2.4" stroke-dasharray="3 3"/>`:'')
+    (sides(head(s)).includes(at)&&s.phase==='running'?`<circle cx="20" cy="20" r="8" fill="none" stroke="#4a2f17" stroke-width="2.4" stroke-dasharray="3 3"/>`:'')
   // The tunnel joins this tile to the tiles dug just before and after it.
   const joins=[path[i-1],path[i+1]].filter(n=>n!==undefined).map(n=>n-at)
   const arms=joins.map(d=>({[-SIZE]:'<rect x="12" y="-2" width="16" height="22"/>',[SIZE]:'<rect x="12" y="20" width="16" height="22"/>',
@@ -75,6 +76,8 @@ export default {
   slide:true,
   // A quick second tap on the last tile must not press the result dialog that opens under the finger.
   settle:600,
+  // A quick second Enter on the last tile must not press Play again on the result dialog either (review 2).
+  hold:600,
   stuck,
   tunnel,
   create(){
@@ -121,17 +124,17 @@ export default {
   message(s,t){
     const n=left(s)
     if(stuck(s)) return t(`막혔어요. 남은 흙 ${n}칸. 바로 전에 판 칸을 눌러 한 칸씩 되돌아가세요.`,
-      `Dead end with ${n} soil tiles left. Tap the tile you just dug to step back.`)
+      `Dead end with ${tiles(n,t)} left. Tap the tile you just dug to step back.`)
     if(s.note==='far') return t('두더지 바로 옆(위·아래·양옆) 흙만 팔 수 있어요.','The mole can only dig the soil right beside it: up, down, left or right.')
     if(s.note==='rock') return t('돌은 팔 수 없어요. 돌을 돌아서 가요.','Rocks cannot be dug. Go around them.')
     if(s.note==='dug') return t('이미 판 굴은 다시 지날 수 없어요. 바로 전에 판 칸을 누르면 되돌아가요.','The mole cannot cross its own tunnel. Tap the tile you just dug to step back.')
-    if(s.note==='back') return t(`한 칸 되돌아왔어요. 남은 흙 ${n}칸.`,`Stepped back one tile. ${n} soil tiles left.`)
+    if(s.note==='back') return t(`한 칸 되돌아왔어요. 남은 흙 ${n}칸.`,`Stepped back one tile. ${tiles(n,t)} left.`)
     if(s.path.length===1){
       const keys=globalThis.matchMedia?.('(pointer:fine)').matches
-      return t(`흙 ${n}칸이 남았어요. 두더지 옆 흙을 눌러 파 보세요.`,`${n} soil tiles to go. Tap the soil next to the mole to dig.`)+
+      return t(`흙 ${n}칸이 남았어요. 두더지 옆 흙을 눌러 파 보세요.`,`${tiles(n,t)} to go. Tap the soil next to the mole to dig.`)+
         (keys?t(' (방향키로도 파요)',' (arrow keys dig too)'):'')
     }
-    return t(`남은 흙 ${n}칸 · 바로 전에 판 칸을 누르면 되돌아가요.`,`${n} soil tiles left · Tap the tile you just dug to step back.`)
+    return t(`남은 흙 ${n}칸 · 바로 전에 판 칸을 누르면 되돌아가요.`,`${tiles(n,t)} left · Tap the tile you just dug to step back.`)
   },
   paint(s,t){
     const done=s.phase!=='running',at=head(s),back=s.path.at(-2)

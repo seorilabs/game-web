@@ -1467,6 +1467,8 @@ def burrow(browser,name):
     expect(tab('#result')).to_contain_text(str(soil+1)+'걸음 · 되돌아가기 1번')
     assert path()==plan
     capture(p,name+'-burrow-result')
+    # The result dialog ignores presses for its short hold, then answers as usual.
+    p.wait_for_timeout(400)
     tab('#inspect').click()
     assert not tab('dialog').is_visible()
     tab('.bottom [data-act="new"]').click()
@@ -1482,11 +1484,18 @@ def burrow(browser,name):
     layout(p)
     rocks=rock()
     plan=dig(rocks,path())
-    for n in plan[1:]:
+    for n in plan[1:-1]:
         tile(n).click()
-    tab('dialog').wait_for()
+    # Review fix: a quick second Enter on the last tile does not press Play again on the result dialog.
+    tile(plan[-1]).focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(120)
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(200)
+    expect(tab('dialog')).to_be_visible()
     expect(tab('#result')).to_contain_text('되돌아가기 0번 · 한 번에 성공')
     layout(p)
+    p.wait_for_timeout(600)
     p.set_viewport_size({'width':390,'height':844})
     expect(tab('#best')).to_contain_text('되돌아가기 0번')
     tab('dialog .primary').click()
