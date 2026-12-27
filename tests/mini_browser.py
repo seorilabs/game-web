@@ -1404,8 +1404,10 @@ def burrow(browser,name):
     soil=rocks.count(False)
     start=path()
     assert len(start)==1
-    expect(tab('#score')).to_contain_text('0걸음 · 되돌아가기 0번')
+    expect(tab('#score')).to_contain_text('0걸음 · 되돌림 0')
     expect(tab('#help')).to_contain_text('흙 '+str(soil-1)+'칸')
+    line=tab('#score').bounding_box()['height']
+    top=tab('#mini-board').bounding_box()['y']
     expect(tab('#help')).to_contain_text('두더지 옆 흙')
     goal=tab('#goal').inner_text()
     assert goal.split('.')[0] not in tab('#help').inner_text(),'the first hint does not repeat the goal'
@@ -1425,12 +1427,12 @@ def burrow(browser,name):
     expect(tab('#help')).to_contain_text('남은 흙')
     capture(p,name+'-burrow-running')
     tab('#language').click()
-    expect(tab('#score')).to_contain_text('1 step · 0 steps back')
+    expect(tab('#score')).to_contain_text('1 step · 0 back')
     expect(tab('#help')).to_contain_text('soil tiles left')
     assert path()==plan[:2]
     tab('#language').click()
     tile(plan[0]).tap()
-    expect(tab('#score')).to_contain_text('2걸음 · 되돌아가기 1번')
+    expect(tab('#score')).to_contain_text('2걸음 · 되돌림 1')
     expect(tab('#help')).to_contain_text('되돌아왔어요')
     assert path()==plan[:1]
     # Arrow keys dig from the mole; a held arrow digs one tile only.
@@ -1453,6 +1455,11 @@ def burrow(browser,name):
     for n in plan[4:-1]:
         tile(n).tap()
     assert not tab('dialog').is_visible()
+    # Review fix: the step badge stays on one line in both languages, so the board never moves during a round.
+    for _ in range(2):
+        tab('#language').click()
+        assert abs(tab('#score').bounding_box()['height']-line)<1,tab('#score').inner_text()
+        assert abs(tab('#mini-board').bounding_box()['y']-top)<1
     # A quick second tap on the last tile must not press the result dialog that opens under the finger.
     tile(plan[-1]).scroll_into_view_if_needed()
     box=tile(plan[-1]).bounding_box()
@@ -1464,7 +1471,7 @@ def burrow(browser,name):
     expect(tab('dialog')).to_be_visible()
     assert p.url==BASE+'/play/burrow-line/'
     expect(tab('#outcome')).to_contain_text('성공')
-    expect(tab('#result')).to_contain_text(str(soil+1)+'걸음 · 되돌아가기 1번')
+    expect(tab('#result')).to_contain_text(str(soil+1)+'걸음 · 되돌림 1')
     assert path()==plan
     capture(p,name+'-burrow-result')
     # The result dialog ignores presses for its short hold, then answers as usual.
@@ -1493,7 +1500,7 @@ def burrow(browser,name):
     p.keyboard.press('Enter')
     p.wait_for_timeout(200)
     expect(tab('dialog')).to_be_visible()
-    expect(tab('#result')).to_contain_text('되돌아가기 0번 · 한 번에 성공')
+    expect(tab('#result')).to_contain_text('되돌림 0 · 한 번에 성공')
     layout(p)
     p.wait_for_timeout(600)
     p.set_viewport_size({'width':390,'height':844})

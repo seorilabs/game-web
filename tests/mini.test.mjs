@@ -1787,8 +1787,8 @@ test('burrow line AC-3 arrow keys dig from the mole, the edges do nothing, other
 test('burrow line AC-1 labels, display, units and hints in both languages',async()=>{
   const g=await burrow(),s=ground(g.create(),[0,1,2,3,4,5,6],1)
   const ko=k=>k,en=(_,e)=>e
-  assert.equal(g.display(s,ko),'0걸음 · 되돌아가기 0번')
-  assert.equal(g.display(s,en),'0 steps · 0 steps back')
+  assert.equal(g.display(s,ko),'0걸음 · 되돌림 0')
+  assert.equal(g.display(s,en),'0 steps · 0 back')
   assert.equal(g.units(3,ko),'되돌아가기 3번')
   assert.equal(g.units(1,en),'1 step back')
   assert.equal(g.units(3,en),'3 steps back')
@@ -1830,8 +1830,8 @@ test('burrow line AC-2 review fix: the record counts steps back, so boards with 
   assert.deepEqual([small.phase,small.steps,small.score],['won',4,1])
   assert.deepEqual([big.phase,big.steps,big.score],['won',11,0])
   assert.ok(big.score<small.score)
-  assert.equal(g.display(big,k=>k),'11걸음 · 되돌아가기 0번 · 한 번에 성공')
-  assert.equal(g.display(big,(_,e)=>e),'11 steps · 0 steps back · no steps back needed')
+  assert.equal(g.display(big,k=>k),'11걸음 · 되돌림 0 · 한 번에 성공')
+  assert.equal(g.display(big,(_,e)=>e),'11 steps · 0 back · no steps back')
 })
 
 test('burrow line AC-3 review fix: a quick second Enter on the last tile does not press the result dialog',async()=>{
