@@ -8,11 +8,30 @@ const face = n=>'A23456789TJQK'[rank(n)].replace('T','10')
 export const legal = (card,top)=>top===undefined ? rank(card)===12
   : suit(card)%2!==suit(top)%2 && rank(card)+1===rank(top)
 
-function create(){
+function deal(){
   const stock=shuffle(Array.from({length:52},(_,i)=>i))
   const hidden=Array.from({length:7},(_,i)=>i)
   return {phase:'ready',stock,waste:[],hidden,columns:hidden.map(i=>stock.splice(0,i+1)),
     homes:[[],[],[],[]],score:0,history:[],choice:null,tip:null}
+}
+// Play a copy by the hints alone. This always ends: hints never move a stack
+// back, and suggest the deck only for a card that fits.
+function winnable(dealt){
+  const s=structuredClone(dealt)
+  while(s.phase!=='won'){
+    const tip=hint(s)
+    if(!tip.length) return false
+    for(const id of tip) move(s,id==='draw'?'draw':'pick',id)
+    s.history=[]
+  }
+  return true
+}
+// Shuffle again until the hints can finish the deal, about one in four, so a
+// stuck player can always undo to a winning line.
+function create(){
+  let s=deal()
+  while(!winnable(s)) s=deal()
+  return s
 }
 
 function pile(s,id){

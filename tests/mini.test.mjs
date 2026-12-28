@@ -236,6 +236,25 @@ test('AC-3 no useful hint does not mean there are no legal moves',async()=>{
   assert.equal(s.columns[1].at(-1),5)
 })
 
+test('AC-3 every new deal can be finished by following the hints',async()=>{
+  const {default:g,hint}=await import('../src/mini/solitaire.mjs')
+  for(let n=0;n<60;n++){
+    const s=g.create()
+    // The check before the deal leaves no trace on the new game.
+    assert.deepEqual([s.phase,s.score,s.choice,s.tip],['ready',0,null,null])
+    assert.deepEqual([s.history,s.waste,s.homes],[[],[],[[],[],[],[]]])
+    assert.deepEqual(s.hidden,[0,1,2,3,4,5,6])
+    assert.deepEqual(s.columns.map(cards=>cards.length),[1,2,3,4,5,6,7])
+    assert.equal(new Set([...s.stock,...s.columns.flat()]).size,52)
+    for(let turns=0;s.phase!=='won';turns++){
+      const tip=hint(s)
+      assert.ok(tip.length&&turns<500,'deal '+n+' stuck after '+turns)
+      for(const id of tip) g.move(s,id==='draw'?'draw':'pick',id)
+    }
+    assert.equal(s.homes.flat().length,52)
+  }
+})
+
 // All 52 cards with nothing to play: only fives and nines are face up, and
 // every ace, four and eight is face down. The deck starts with 24 cards.
 const stuck=g=>{
