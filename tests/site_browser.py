@@ -115,14 +115,18 @@ def counting(browser, new):
     assert set(asked) == {'https://www.googletagmanager.com/gtag/js?id=G-0C0XYFQ5Y9'}
     assert p.evaluate('[dataLayer[0][2].ad_storage,dataLayer[2][1],window["ga-disable-G-0C0XYFQ5Y9"]]') == ['denied', 'G-0C0XYFQ5Y9', False]
 
-    p.evaluate('document.cookie="_ga=1; Path=/";document.cookie="_ga_0C0XYFQ5Y9=1; Path=/"')
+    # The real tag keeps its cookies on the whole seorilabs.com, whatever cookie_domain says.
+    cookies = 'for (const n of ["_ga","_ga_0C0XYFQ5Y9"]) document.cookie=n+"=1; Path=/; Domain=.seorilabs.com"'
+    p.evaluate(cookies)
     p.locator('#stats-open').click()
     p.locator('#stats-no').click()
     assert p.evaluate('[document.cookie,window["ga-disable-G-0C0XYFQ5Y9"]]') == ['', True]
     asked.clear()
+    # www.seorilabs.com asks for itself and shares _ga, so a later visit here leaves its cookies alone.
+    p.evaluate(cookies)
     p.goto(SITE+'/')
     p.locator('#stats-open').wait_for()
-    assert asked == []
+    assert asked == [] and '_ga=1' in p.evaluate('document.cookie')
 
     # Debut Closet has no bottom of the page, so its dialogs hold the same choice.
     p.goto(SITE+'/play/debut-closet/')
