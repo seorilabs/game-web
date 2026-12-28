@@ -100,7 +100,8 @@ if (process.argv[2]) {
     const { result } = await import('../src/share.mjs')
     const day='2026-12-17', scores=[2,7,9]
     const item=result('ko',day,scores,'https://game.seorilabs.com/play/duckling-crossing/?secret=1#abc')
-    assert.equal(item.url,'https://game.seorilabs.com/play/duckling-crossing/?day='+day)
+    assert.equal(item.url,'https://game.seorilabs.com/ko/play/duckling-crossing/?day='+day)
+    assert.equal(result('en',day,scores,'https://game.seorilabs.com/ko/play/duckling-crossing/').url,'https://game.seorilabs.com/play/duckling-crossing/?day='+day)
     assert.match(item.text,/2회 . 7회 . 9회 = 총 18회/)
     assert.deepEqual(Object.keys(result('en',day,scores,'file:///Users/demo')),['text'])
     assert.equal(result('ko',day,scores,'http://localhost/').url, undefined)

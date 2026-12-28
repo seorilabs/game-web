@@ -7,9 +7,8 @@ export function result(lang, day, scores, href) {
   const text = ko
     ? `🐥 엄마한테 가자 · ${day}\n세 가족을 만났어요! ${scores.join('회 + ')}회 = 총 ${sum}회\n같은 연못에 도전해 보세요.`
     : `🐥 Duckling Crossing · ${day}\nThree families reunited! ${scores.join(' + ')} = ${sum} turns\nTry the same ponds!`
-  const {origin} = new URL(href)
-  const base = {'https://game.seorilabs.com':'/', 'https://seorilabs.github.io':'/game-web/'}[origin]
-  return base ? {text, url:origin+base+'play/duckling-crossing/?day='+day} : {text}
+  const site = 'https://game.seorilabs.com'
+  return new URL(href).origin===site ? {text, url:site+(ko?'/ko':'')+'/play/duckling-crossing/?day='+day} : {text}
 }
 
 export async function share(item, fallback) {

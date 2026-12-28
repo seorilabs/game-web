@@ -255,7 +255,7 @@ test('closet: page, home card and files', () => {
   const page=file('play/debut-closet/index.html')
   assert.match(page,/src\/closet\/app\.mjs/); assert.match(page,/closet\.css/); assert.doesNotMatch(page.replaceAll('https://game.seorilabs.com/',''),/https?:/)
   assert.match(file('index.html'),/href="play\/debut-closet\/"/)
-  const png=readFileSync(new URL('../assets/debut-closet.png',import.meta.url)); assert.equal(png.readUInt32BE(16),1200); assert.equal(png.readUInt32BE(20),630)
+  const png=readFileSync(new URL('../assets/share/debut-closet.png',import.meta.url)); assert.equal(png.readUInt32BE(16),1200); assert.equal(png.readUInt32BE(20),630)
   for (const f of ['app','body','card','color','doll','extras','fabric','face','hair','icons','look','menu','scene','sets','shape','store','wear']) assert.doesNotMatch(file(`src/closet/${f}.mjs`).replaceAll('http://www.w3.org/2000/svg',''),/https?:|fetch\(|XMLHttp|import\(/,f)
 })
 

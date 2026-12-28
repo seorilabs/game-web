@@ -10,7 +10,8 @@ import subprocess
 import sys
 from playwright.sync_api import sync_playwright, expect
 
-BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
+# The published site, built with scripts/build.mjs. These readers use Korean, which lives under /ko.
+BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')+'/ko'
 URL = BASE+'/play/debut-closet/'
 OUT = os.getenv('QA_SHOTS')
 NOW = 'seori:closet:now:v1'

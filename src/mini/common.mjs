@@ -344,9 +344,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{ if(arrows[e.key]) held=null })
 
 language(()=>{
-  const title=main.querySelector('h1').textContent
-  board.setAttribute('aria-label',title)
-  document.title=title+' · Seori Arcade'
+  board.setAttribute('aria-label',main.querySelector('h1').textContent)
   soundLabel()
   render()
 })

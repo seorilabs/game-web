@@ -1,5 +1,6 @@
 // The studio screen: stage on one side, parts on the other. State is one immutable show object, so undo is a list of shows.
 import {el,t,lang,language} from '../../assets/language.mjs'
+import {box as statsBox} from '../../assets/stats.mjs'
 import {doll} from './doll.mjs'
 import {fabric,PATTERNS} from './fabric.mjs'
 import {SCENES} from './scene.mjs'
@@ -368,7 +369,7 @@ function closetDialog(back) {
     closetDialog(); toast(n('옷장에 넣었어요.','Kept in your closet.')) })
   add.disabled=looks.length>=LOOK_MAX
   for (const p of looks) { const b=h('button',{type:'button',onclick:()=>{ shelfAt=el('dialog').scrollTop; lookDialog(p) }},`${shelf(p)}<span>${esc(titleOf(p))}</span>`); b.dataset.f='k'+p.id; grid.append(b) }
-  sheetOf(n('내 옷장','My closet'),[h('p',{className:'muted',textContent:n(`마음에 든 룩을 ${LOOK_MAX}벌까지 이 브라우저에 보관해요. (${looks.length}/${LOOK_MAX})`,`Keep up to ${LOOK_MAX} looks in this browser. (${looks.length}/${LOOK_MAX})`)}),add,looks.length?grid:h('p',{className:'empty',textContent:n('아직 비어 있어요. 첫 룩을 넣어 보세요!','Still empty. Keep your first look!')})],'wide')
+  sheetOf(n('내 옷장','My closet'),[h('p',{className:'muted',textContent:n(`마음에 든 룩을 ${LOOK_MAX}벌까지 이 브라우저에 보관해요. (${looks.length}/${LOOK_MAX})`,`Keep up to ${LOOK_MAX} looks in this browser. (${looks.length}/${LOOK_MAX})`)}),add,looks.length?grid:h('p',{className:'empty',textContent:n('아직 비어 있어요. 첫 룩을 넣어 보세요!','Still empty. Keep your first look!')}),statsBox],'wide')
   if (back) { el('dialog').scrollTop=shelfAt; focusOn(controls(grid).find(e=>e.dataset.f==='k'+back)??add) }
 }
 // One look by itself, so what can be done with it is always in view.
@@ -406,7 +407,7 @@ function finishDialog() {
   const print=button(n('인쇄','Print'),'soft',()=>busy(print,async()=>{ const u=URL.createObjectURL(await makePng()), page=h('img',{id:'print',alt:'',src:u}); urls.push(u); await page.decode(); el('print')?.remove(); document.body.append(page); window.print() })); print.id='print-paper'; print.hidden=kind==='cut'
   const acts=h('div',{className:'acts'}); acts.append(save,send,link,print)
   const names=h('div',{className:'names'}); names.append(field('멤버 이름','Member name',me().name,v=>{ setMember({name:v}); refresh() }),field('그룹 이름','Group name',show.group,v=>{ commit({...show,group:v}); refresh() }))
-  sheetOf(n('무대 준비 완료!','Ready for the stage!'),[pickRow,pic,names,acts,h('p',{className:'muted',textContent:n('링크를 받은 친구는 같은 룩을 열어 이어서 꾸밀 수 있어요. 링크에는 룩과 이름이 들어가요.','Friends who open the link can keep styling the same look. The link holds the look and names.')})],'wide')
+  sheetOf(n('무대 준비 완료!','Ready for the stage!'),[pickRow,pic,names,acts,h('p',{className:'muted',textContent:n('링크를 받은 친구는 같은 룩을 열어 이어서 꾸밀 수 있어요. 링크에는 룩과 이름이 들어가요.','Friends who open the link can keep styling the same look. The link holds the look and names.')}),statsBox],'wide')
   refresh()
 }
 async function copyLink() {
@@ -476,7 +477,6 @@ addEventListener('afterprint',()=>document.querySelector('#print.menu')?.remove(
 const midnight=()=>setTimeout(()=>{ drawConcept(); if (reopen===conceptDialog) conceptDialog(); midnight() },864e5-Date.now()%864e5+300)
 midnight()
 language(()=>{
-  document.title=n('데뷔 옷장','Debut Closet')+' · Seori Arcade'
   for (const b of document.querySelectorAll('[data-ko-label]')) { const s=n(b.dataset.koLabel,b.dataset.enLabel); b.setAttribute('aria-label',s); b.title=s }
   el('closet').setAttribute('aria-label',n('내 옷장','My closet')); el('closet').title=n('내 옷장','My closet')
   el('stage').setAttribute('aria-label',n('무대','Stage')); el('panel').setAttribute('aria-label',n('꾸미기','Parts')); el('members').setAttribute('aria-label',n('멤버','Members'))

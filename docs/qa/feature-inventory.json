@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "features": [
-    { "id": "home", "core": true, "paths": ["index.html", "assets/**", "404.html"] },
+    { "id": "home", "core": true, "paths": ["index.html", "assets/**", "404.html", "scripts/build.mjs"] },
     { "id": "daily-puzzle", "core": true, "paths": ["src/puzzle*"] },
     { "id": "crossing", "core": true, "paths": ["play/duckling-crossing/**", "src/game*", "src/art*"] },
     { "id": "save", "core": true, "foundation": true, "paths": ["src/storage*"] },

@@ -5,7 +5,9 @@ import re
 import os
 from playwright.sync_api import sync_playwright, expect
 
-BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
+# The published site, built with scripts/build.mjs. These readers use Korean, which lives under /ko.
+ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
+BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
 GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line')
 
@@ -102,7 +104,7 @@ def fixtures():
                # One fixed meadow of soil and rocks; the test reads it from the board and digs it.
                'burrow-line':[.5]+[.3,.7,.1,.9,.5,.2,.8]*120}
     return """(() => {
-        const seq="""+json.dumps(sequences)+"""[location.pathname.split('/')[2]]
+        const seq="""+json.dumps(sequences)+"""[location.pathname.split('/').at(-2)]
         if(!seq)return
         const original=Math.random
         Math.random=()=>seq.length?seq.shift():original()
@@ -144,8 +146,9 @@ def run(browser,name):
         tab('#language').click()
         assert tab('html').get_attribute('lang')=='en'
         tab('.tools a').click()
-        assert p.url==BASE+'/#games'
+        assert p.url==ORIGIN+'/#games'
         tab('#language').click()
+        p.wait_for_url(BASE+'/#games')
 
     enter('snake')
     tab('#sound').click()
@@ -421,7 +424,7 @@ def chirp(browser,name):
     # The mistake shows first, then the result opens away from the finger.
     expect(tab('.bird.miss')).to_have_count(1)
     assert not tab('dialog').is_visible()
-    assert p.url==BASE+'/play/chirp-echo/'
+    assert p.url==ORIGIN+'/play/chirp-echo/'
     p.clock.run_for(800)
     tab('dialog').wait_for()
     expect(tab('#outcome')).to_contain_text('Game over')

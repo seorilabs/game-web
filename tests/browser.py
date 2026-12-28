@@ -5,7 +5,9 @@ import subprocess
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
-BASE = os.getenv("GAME_ORIGIN", "http://127.0.0.1:17649")
+# The published site, built with scripts/build.mjs. These readers use Korean, which lives under /ko.
+ORIGIN = os.getenv("GAME_ORIGIN", "http://127.0.0.1:17649")
+BASE = ORIGIN + "/ko"
 DAY = "2026-12-17"
 GAME = BASE + "/play/duckling-crossing/"
 LINK = GAME + "?day=" + DAY
@@ -121,7 +123,7 @@ def run(browser, name):
     p.locator("#share").click()
     payload = p.evaluate("calls[0]")
     assert DAY in payload["text"] and str(sum(COUNTS))+"회" in payload["text"]
-    if BASE.startswith("https://"):
+    if ORIGIN.startswith("https://"):
         assert payload["url"] == LINK
     else:
         assert "url" not in payload
@@ -149,11 +151,12 @@ def run(browser, name):
     p.locator("#share").click()
     translated = p.evaluate("calls[1]")
     assert "Duckling Crossing" in translated["text"] and "엄마한테 가자" not in translated["text"]
-    assert translated.get("url") == payload.get("url")
+    # The link opens in the language of the person who sends it.
+    assert translated.get("url") == (LINK.replace("/ko/","/") if payload.get("url") else None)
     p.evaluate("document.documentElement.style.fontSize='24px'")
     layout(p)
     p.locator(".brand").click()
-    assert p.url == BASE+"/"
+    assert p.url == ORIGIN+"/"
     p.close()
 
     p = new_page()
@@ -174,9 +177,9 @@ def run(browser, name):
         p.goto(GAME+"?day="+invalid)
         assert p.locator("#notice").is_visible()
         assert p.locator("time").inner_text()=="2026-12-18"
-    p.goto(BASE+"/404.html")
+    p.goto(ORIGIN+"/404.html")
     p.locator("a").click()
-    assert p.url == BASE+"/"
+    p.wait_for_url(BASE+"/")
     p.close()
 
     for broken in [False,True]:
