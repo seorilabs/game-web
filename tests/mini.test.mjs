@@ -236,6 +236,89 @@ test('AC-3 no useful hint does not mean there are no legal moves',async()=>{
   assert.equal(s.columns[1].at(-1),5)
 })
 
+test('AC-3 every new deal can be finished by following the hints',async()=>{
+  const {default:g,hint}=await import('../src/mini/solitaire.mjs')
+  for(let n=0;n<60;n++){
+    const s=g.create()
+    // The check before the deal leaves no trace on the new game.
+    assert.deepEqual([s.phase,s.score,s.choice,s.tip],['ready',0,null,null])
+    assert.deepEqual([s.history,s.waste,s.homes],[[],[],[[],[],[],[]]])
+    assert.deepEqual(s.hidden,[0,1,2,3,4,5,6])
+    assert.deepEqual(s.columns.map(cards=>cards.length),[1,2,3,4,5,6,7])
+    assert.equal(new Set([...s.stock,...s.columns.flat()]).size,52)
+    for(let turns=0;s.phase!=='won';turns++){
+      const tip=hint(s)
+      assert.ok(tip.length&&turns<500,'deal '+n+' stuck after '+turns)
+      for(const id of tip) g.move(s,id==='draw'?'draw':'pick',id)
+    }
+    assert.equal(s.homes.flat().length,52)
+  }
+})
+
+// All 52 cards with nothing to play: only fives and nines are face up, and
+// every ace, four and eight is face down. The deck starts with 24 cards.
+const stuck=g=>{
+  const s=g.create()
+  const open=[4,17,30,43,8,21,34]
+  const fits=card=>[0,3,7].includes(card%13)
+  const rest=Array.from({length:52},(_,i)=>i).filter(card=>!open.includes(card))
+    .sort((a,b)=>fits(b)-fits(a))
+  s.columns=open.map((card,i)=>[...rest.splice(0,i),card])
+  s.stock=rest
+  return s
+}
+
+test('AC-3 a stuck deck gives no hint at any point of the turn',async()=>{
+  const {default:g,hint}=await import('../src/mini/solitaire.mjs')
+  const s=stuck(g)
+  assert.equal(new Set([...s.stock,...s.columns.flat()]).size,52)
+  // Two full turns: 24 draws and one recycle each.
+  for(let i=0;i<50;i++){
+    const before=structuredClone(s)
+    assert.deepEqual(hint(s),[],i+' draws')
+    assert.deepEqual(s,before)
+    g.move(s,'draw')
+  }
+  g.move(s,'hint')
+  assert.match(g.message(s,ko=>ko),/추천할 수를 찾지 못했어요/)
+  assert.match(g.message(s,(_,en)=>en),/No hint available/)
+  s.stock=[]
+  s.waste=[]
+  assert.deepEqual(hint(s),[])
+})
+
+test('AC-3 the deck is suggested while one of its cards fits, until that card is up',async()=>{
+  const {default:g,hint}=await import('../src/mini/solitaire.mjs')
+  const swap=(s,card,at)=>{
+    const column=s.columns.find(cards=>cards.includes(card))
+    column[column.indexOf(card)]=s.stock[at]
+    s.stock[at]=card
+  }
+  for(const [name,card,to,deal] of [
+    ['4♥ on 5♠',16,'c0:0',(s,at)=>swap(s,16,at)],
+    ['A♠ on its foundation',0,'h0',(s,at)=>swap(s,0,at)],
+    // 5♠ leaves its column for the deck, and the only king in the deck is K♠.
+    ['K♠ in an empty column',12,'c0:0',(s,at)=>{
+      for(const king of [25,38,51]) swap(s,[1,2,5][(king-25)/13],s.stock.indexOf(king))
+      swap(s,12,at)
+      s.stock.unshift(s.columns[0].pop())
+    }]
+  ]) for(const at of [0,11,23]){
+    const s=stuck(g)
+    deal(s,at)
+    assert.equal(new Set([...s.stock,...s.columns.flat()]).size,52,name)
+    // Passing the card by keeps the deck suggested through the recycle.
+    let up=0
+    for(let i=0;i<2*(s.stock.length+s.waste.length+1);i++){
+      const fits=s.waste.at(-1)===card
+      up+=fits
+      assert.deepEqual(hint(s),fits?['w',to]:['draw'],name+', '+i+' draws')
+      g.move(s,'draw')
+    }
+    assert.ok(up>=2,name)
+  }
+})
+
 const fixed = (values, run) => {
   const original=Math.random
   Math.random=()=>values.length?values.shift():.5
