@@ -2106,3 +2106,15 @@ test('brook cairns AC-1 labels, display, units and hints in both languages',asyn
   assert.match(files('play/brook-cairns/index.html'),/data-game="brook-cairns"/)
   assert.ok(files('index.html').includes('href="play/brook-cairns/"'))
 })
+
+test('brook cairns AC-2 review fix: lifting a stone on a stuck board says which stone is in hand',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1,2,3,1],[2,3,4,2],[3,4,1,3],[4,1,2,4],[1,2,3,1],[2,3,4,2],[1,1,5]])
+  s.history=[[5,6]]
+  g.move(s,'pick',7)
+  assert.equal(s.held,6)
+  assert.match(g.message(s,k=>k),/7번 돌탑의 보라 돌을 들었어요/)
+  assert.match(g.message(s,k=>k),/막혔어요/,'still says the board is stuck')
+  g.move(s,'drop')
+  g.move(s,'undo')
+  assert.match(g.message(s,k=>k),/되돌리기도 1번 옮김으로 세어요/)
+})

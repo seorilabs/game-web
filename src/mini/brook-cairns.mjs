@@ -136,7 +136,9 @@ export default {
     const again=s.nudge%2?'':'\u200b'
     const n=finished(s),held=s.held===null?null:s.stacks[s.held].at(-1)
     const sorted=t(`완성한 돌탑 ${n} / 5`,`${n} of 5 cairns sorted`)
-    if(stuck(s)) return t('막혔어요. 어느 돌도 놓을 곳이 없어요. ↶ 되돌리기로 한 수씩 물러나세요.','Stuck: no stone has anywhere to go. Use ↶ Undo to step back.')+again
+    const lifted=held&&t(`${s.held+1}번 돌탑의 ${name(held,t)} 돌을 들었어요. `,`You lifted the ${name(held,t)} stone from cairn ${s.held+1}. `)
+    // A stone lifted on a stuck board is still named, so the cairn's yellow ring is explained (review 1).
+    if(stuck(s)) return (lifted||'')+t('막혔어요. 어느 돌도 놓을 곳이 없어요. ↶ 되돌리기로 한 수씩 물러나세요.','Stuck: no stone has anywhere to go. Use ↶ Undo to step back.')+again
     if(s.note==='empty') return t('빈 돌탑에는 들 돌이 없어요. 돌이 있는 돌탑을 누르세요.','An empty cairn has no stone to lift. Tap a cairn with stones.')+again
     if(s.note==='none') return t('되돌릴 수가 없어요. 아직 옮긴 돌이 없어요.','Nothing to undo yet.')+again
     if(s.note==='full') return t('그 돌탑은 4개로 꽉 찼어요. 다른 돌탑을 누르세요.','That cairn is full with four stones. Tap another cairn.')+again
@@ -144,7 +146,7 @@ export default {
       `A ${name(held,t)} stone only goes on a ${name(held,t)} stone or an empty cairn.`)+again
     if(held) return t(`${s.held+1}번 돌탑의 ${name(held,t)} 돌을 들었어요. 놓을 돌탑을 누르세요. 같은 돌탑을 누르면 내려놓아요.`,
       `You lifted the ${name(held,t)} stone from cairn ${s.held+1}. Tap where it goes, or the same cairn to put it back.`)
-    if(s.note==='undo') return t(`한 수 되돌렸어요. 되돌리기도 1번 옮김으로 세요. ${sorted}`,`Took back one move. Undo counts as a move too. ${sorted}.`)+again
+    if(s.note==='undo') return t(`한 수 되돌렸어요. 되돌리기도 1번 옮김으로 세어요. ${sorted}`,`Took back one move. Undo counts as a move too. ${sorted}.`)+again
     if(!s.history.length&&!s.score){
       const keys=globalThis.matchMedia?.('(pointer:fine)').matches
       return t('돌탑을 눌러 맨 위 돌을 들고, 놓을 돌탑을 누르세요.','Tap a cairn to lift its top stone, then tap where it goes.')+
