@@ -8,11 +8,30 @@ const face = n=>'A23456789TJQK'[rank(n)].replace('T','10')
 export const legal = (card,top)=>top===undefined ? rank(card)===12
   : suit(card)%2!==suit(top)%2 && rank(card)+1===rank(top)
 
-function create(){
+function deal(){
   const stock=shuffle(Array.from({length:52},(_,i)=>i))
   const hidden=Array.from({length:7},(_,i)=>i)
   return {phase:'ready',stock,waste:[],hidden,columns:hidden.map(i=>stock.splice(0,i+1)),
     homes:[[],[],[],[]],score:0,history:[],choice:null,tip:null}
+}
+// Play a copy by the hints alone. This always ends: hints never move a stack
+// back, and suggest the deck only for a card that fits.
+function winnable(dealt){
+  const s=structuredClone(dealt)
+  while(s.phase!=='won'){
+    const tip=hint(s)
+    if(!tip.length) return false
+    for(const id of tip) move(s,id==='draw'?'draw':'pick',id)
+    s.history=[]
+  }
+  return true
+}
+// Shuffle again until the hints can finish the deal, about one in four, so a
+// stuck player can always undo to a winning line.
+function create(){
+  let s=deal()
+  while(!winnable(s)) s=deal()
+  return s
 }
 
 function pile(s,id){
@@ -33,6 +52,10 @@ function allowed(s,from,to){
   if(!cards.length) return false
   if(to[0]==='h') return cards.length===1 && suit(cards[0])===+to[1] && rank(cards[0])===pile(s,to).length
   return legal(cards[0],pile(s,to).at(-1))
+}
+function draw(s){
+  if(s.stock.length) s.waste.push(s.stock.pop())
+  else { s.stock=s.waste.reverse(); s.waste=[] }
 }
 function remember(s){
   const {stock,waste,hidden,columns,homes,score}=s
@@ -63,7 +86,15 @@ export function hint(s){
       if(allowed(s,from,to)) return [from,to]
     }
   }
-  return s.stock.length||s.waste.length ? ['draw'] : []
+  // Suggest the deck only when one full turn, recycle included, brings up a
+  // card that fits. Otherwise the hint would ask for draws forever.
+  const spots=[...s.homes.map((_,i)=>'h'+i),...s.columns.map((_,i)=>'c'+i)]
+  const turn={...s,stock:[...s.stock],waste:[...s.waste]}
+  for(let left=s.stock.length+s.waste.length+1;left>0;left--){
+    draw(turn)
+    if(spots.some(to=>allowed(turn,'w',to))) return ['draw']
+  }
+  return []
 }
 
 function move(s,action,id){
@@ -78,8 +109,7 @@ function move(s,action,id){
     s.choice=null
     if(!s.stock.length&&!s.waste.length) return
     remember(s)
-    if(s.stock.length) s.waste.push(s.stock.pop())
-    else { s.stock=s.waste.reverse(); s.waste=[] }
+    draw(s)
     return
   }
   if(id===s.choice){ s.choice=null; return }
