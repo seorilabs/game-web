@@ -1,0 +1,402 @@
+"""Debut Closet in Chromium and WebKit, one temporary profile per page. Needs the local development server.
+
+With no arguments every engine and part runs at the same time. `closet_browser.py webkit group` runs one."""
+from pathlib import Path
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+from playwright.sync_api import sync_playwright, expect
+
+BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
+URL = BASE+'/play/debut-closet/'
+OUT = os.getenv('QA_SHOTS')
+NOW = 'seori:closet:now:v1'
+# The same dice every run, so a failure can be repeated.
+DICE = 'let s=5;Math.random=()=>(s=s*16807%2147483647)/2147483647'
+# Records what the page copies or shares instead of touching the real clipboard or share sheet.
+FAKES = '''window.copied=[];window.shared=[];window.printed=0;window.print=()=>printed++
+Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>{if(window.noCopy)throw Error('blocked');copied.push(s)}}})
+Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true})
+Object.defineProperty(navigator,'share',{configurable:true,value:async d=>{if(window.cancelShare)throw new DOMException('x','AbortError');shared.push(d.files[0].name+' '+d.files[0].size)}})'''
+
+
+def capture(p, name):
+    if OUT:
+        p.screenshot(path=Path(OUT)/(name+'.png'))
+
+
+def layout(p, note=''):
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'sideways scroll '+note
+    small = p.evaluate('''[...document.querySelectorAll('button,a,input,textarea')].filter(b=>{const r=b.getBoundingClientRect()
+      return r.width&&(r.width<43.5||r.height<43.5)&&!b.closest('label.own')}).map(b=>(b.id||b.className||b.textContent)+' '+Math.round(b.getBoundingClientRect().width)+'x'+Math.round(b.getBoundingClientRect().height))''')
+    assert not small, (note, small)
+    cut = p.evaluate('''[...document.querySelectorAll('.bar button,#tabs button,.kinds button,.acts button,.part span')].filter(b=>b.offsetWidth&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)''')
+    assert not cut, (note, cut)
+
+
+def look(p):
+    # Leaving the page saves at once, so there is no need to wait for the autosave.
+    p.evaluate("dispatchEvent(new Event('pagehide'))")
+    return json.loads(p.evaluate('k=>localStorage.getItem(k)', NOW))['show']
+
+
+def me(p):
+    show = look(p)
+    return show['members'][show['at']]['look']
+
+
+def go(p, tab, sub=None):
+    p.locator('[data-tab="%s"]' % tab).click()
+    if sub:
+        p.locator('[data-sub="%s"]' % sub).click()
+
+
+def part(p, k):
+    p.locator('#grid [data-k="%d"]' % k).click()
+
+
+def drawn(p):
+    # Every thumbnail in view turns into a real picture.
+    p.wait_for_function('''()=>{const g=document.querySelector('#grid').getBoundingClientRect()
+      const list=[...document.querySelectorAll('#grid img')].filter(i=>{const r=i.getBoundingClientRect();return r.bottom>g.top&&r.top<g.bottom})
+      return list.length&&list.every(i=>i.naturalWidth>0)}''')
+
+
+def png(path):
+    data = Path(path).read_bytes()
+    assert data[:8] == b'\x89PNG\r\n\x1a\n'
+    return struct.unpack('>II', data[16:24])+(len(data),)
+
+
+class Lab:
+    """Opens isolated pages and collects anything the console complains about."""
+    def __init__(self, browser):
+        self.browser, self.errors, self.contexts = browser, [], []
+
+    def __call__(self, width=390, height=844, script=DICE, **more):
+        c = self.browser.new_context(viewport={'width': width, 'height': height}, **{'locale': 'ko-KR', 'has_touch': width < 900, 'accept_downloads': True, **more})
+        c.add_init_script(FAKES+'\n'+script)
+        p = c.new_page()
+        p.set_default_timeout(6000)
+        p.on('pageerror', lambda e: self.errors.append(str(e)))
+        p.on('console', lambda m: self.errors.append(m.text) if m.type == 'error' else None)
+        self.contexts.append(c)
+        return p
+
+    def close(self):
+        for c in self.contexts:
+            c.close()
+        assert not self.errors, self.errors
+
+
+def parts(new, name):
+    # From the home card, on a phone, by touch.
+    p = new()
+    p.goto(BASE+'/')
+    p.locator('.feature').tap()
+    p.wait_for_url(URL)
+    expect(p.locator('h1')).to_have_text('데뷔 옷장')
+    expect(p.locator('#view svg')).to_be_visible()
+    drawn(p)
+    layout(p, 'phone')
+    capture(p, name+'-closet-first')
+    assert p.evaluate("performance.getEntriesByType('resource').reduce((a,r)=>a+r.decodedBodySize,0)") < 420_000
+
+    # Parts, colours and prints change the one thing they name, and undo steps back through them.
+    before = p.locator('#view').inner_html()
+    go(p, 'wear', 'set')
+    p.locator('#grid .part').nth(2).tap()
+    # The autosave runs on its own shortly after a change.
+    p.wait_for_function('k=>localStorage.getItem(k)', arg=NOW)
+    dressed = me(p)
+    assert p.locator('#view').inner_html() != before
+    expect(p.locator('#grid .part').nth(2)).to_have_attribute('aria-pressed', 'true')
+    go(p, 'wear', 'top')
+    part(p, 3)
+    p.locator('.swatch:not(.own)').nth(4).tap()
+    painted = me(p)
+    assert painted['top'] == 3 and painted['topA'] != dressed['topA'] and painted['hairA'] == dressed['hairA']
+    p.locator('[data-f="ttopP"]').tap()
+    p.locator('.swatch.print').nth(5).tap()
+    assert me(p)['topP'] == 5
+    p.locator('#undo').tap(); p.locator('#undo').tap(); p.locator('#undo').tap()
+    assert me(p) == dressed
+    for _ in range(3):
+        p.locator('#redo').tap()
+    assert me(p) == {**painted, 'topP': 5}
+    expect(p.locator('#redo')).to_be_disabled()
+    # Dragging inside the colour picker is one undo step.
+    p.locator('[data-f="ttopA"]').tap()
+    p.locator('.own input').evaluate("i=>{for(const c of ['#101010','#202020','#303030']){i.value=c;i.dispatchEvent(new Event('input',{bubbles:true}))}}")
+    assert me(p)['topA'] == '#303030'
+    p.locator('#undo').tap()
+    assert me(p)['topA'] == painted['topA']
+    # The picker stays open while it is dragged: its input must not be replaced.
+    p.locator('.own input').evaluate("i=>{window.own=i;i.value='#445566';i.dispatchEvent(new Event('input',{bubbles:true}))}")
+    assert p.evaluate("own.isConnected&&getComputedStyle(document.querySelector('[data-f=ttopA] .drop')).backgroundColor") == 'rgb(68, 85, 102)'
+    p.locator('.own input').evaluate("i=>i.dispatchEvent(new Event('change',{bubbles:true}))")
+    p.locator('#undo').tap()
+    assert me(p) == {**painted, 'topP': 5}
+    # Choosing what is already on adds no empty undo step.
+    p.locator('#grid [data-k="3"]').tap()
+    expect(p.locator('#redo')).to_be_enabled()
+
+    # A hidden slot explains itself, and a locked tab survives the shuffle.
+    go(p, 'wear', 'top'); part(p, 0)
+    go(p, 'wear', 'sleeve')
+    expect(p.locator('#hint')).to_be_visible()
+    p.locator('#hint button').tap()
+    expect(p.locator('[data-sub="top"]')).to_have_attribute('aria-current', 'true')
+    part(p, 2)
+    go(p, 'face'); p.locator('#lock').tap()
+    old = me(p)
+    p.locator('#mix-all').tap()
+    new_look = me(p)
+    assert all(new_look[k] == old[k] for k in ('skin', 'face', 'eye', 'eyeR', 'mouth')) and new_look != old
+    go(p, 'hair'); p.locator('#mix-tab').tap()
+    assert me(p)['top'] == new_look['top'] and me(p)['hairA'] != new_look['hairA'] or me(p)['bangs'] != new_look['bangs']
+
+    # Reload keeps the look, locks and language.
+    kept = look(p)
+    p.locator('#language').tap()
+    expect(p.locator('h1')).to_have_text('Debut Closet')
+    p.reload()
+    expect(p.locator('h1')).to_have_text('Debut Closet')
+    assert look(p) == kept
+    expect(p.locator('[data-tab="face"] i')).to_have_count(1)
+    for tab in ('face', 'hair', 'wear', 'feet', 'extra', 'pose', 'stage'):
+        go(p, tab); drawn(p); layout(p, 'english '+tab)
+    assert not re.search('[가-힣]', p.locator('#studio').inner_text())
+    p.locator('#concept').tap()
+    layout(p, 'english concept')
+    assert not re.search('[가-힣]', p.locator('#dialog').inner_text())
+    p.locator('#dialog-close').tap()
+
+
+def menus(new, name):
+    p = new()
+    p.goto(URL)
+    # Every tab and list opens, draws and fits.
+    for tab in p.locator('#tabs button').evaluate_all('l=>l.map(b=>b.dataset.tab)'):
+        go(p, tab)
+        for sub in p.locator('#subs button').evaluate_all('l=>l.map(b=>b.dataset.sub)'):
+            go(p, tab, sub)
+            drawn(p)
+            assert p.locator('#grid .part').count() >= 5, sub
+            layout(p, tab+'/'+sub)
+
+
+def group(new, name):
+    p = new()
+    p.goto(URL)
+
+    # Members: add to five, name, reorder, dress alike, remove and undo.
+    for i in range(4):
+        p.locator('#add').tap()
+    expect(p.locator('#add')).to_have_count(0)
+    assert len(look(p)['members']) == 5
+    p.locator('.avatar').first.tap()
+    p.locator('.avatar[aria-current]').tap()
+    p.locator('.field input').nth(0).fill('  하늘하늘하늘하늘하늘하늘하늘  ')
+    p.locator('.field input').nth(1).fill('별빛 <b>&')
+    p.locator('.field input').nth(1).blur()
+    show = look(p)
+    assert show['members'][0]['name'] == '하늘'*6 and show['group'] == '별빛 <b>&'
+    layout(p, 'member')
+    capture(p, name+'-closet-member')
+    p.locator('#dialog button:has-text("오른쪽 자리로")').tap()
+    assert look(p)['members'][1]['name'] == '하늘'*6
+    p.locator('#dialog button:has-text("모두에게 입히기")').tap()
+    show = look(p)
+    assert len({m['look']['top'] for m in show['members']}) == 1 and len({m['look']['hairA'] for m in show['members']}) > 1
+    p.wait_for_timeout(350)
+    capture(p, name+'-closet-group')
+    p.locator('.avatar[aria-current]').tap()
+    p.locator('#dialog button:has-text("이 멤버 빼기")').tap()
+    assert len(look(p)['members']) == 4
+    p.locator('#toast button').tap()
+    assert len(look(p)['members']) == 5
+    go(p, 'stage', 'formation'); part(p, 3)
+    assert look(p)['set']['formation'] == 3
+
+    # Pictures are real PNG files in every format, and names stay text.
+    p.locator('#finish').tap()
+    expect(p.locator('.preview')).to_be_visible()
+    layout(p, 'finish')
+    capture(p, name+'-closet-finish')
+    for k, size in (('포토카드', (1080, 1668)), ('단체 포스터', (1920, 1440)), ('종이인형', (1654, 2339)), ('배경 없이', (1280, 1840))):
+        p.locator('.kinds button:has-text("%s")' % k).tap()
+        p.wait_for_function("()=>{const i=document.querySelector('.preview');return i.complete&&i.naturalWidth>0&&!i.classList.contains('busy')}")
+        with p.expect_download(timeout=15000) as d:
+            p.locator('#save').tap()
+        got = png(d.value.path())
+        assert got[:2] == size and got[2] > 60_000, (k, got)
+        assert re.fullmatch(r'debut-closet-[a-z]+-[\w-]+\.png', d.value.suggested_filename), d.value.suggested_filename
+        if OUT:
+            d.value.save_as(Path(OUT)/(name+'-closet-'+d.value.suggested_filename.split('-')[2]+'.png'))
+    p.locator('#share').tap()
+    p.wait_for_function('shared.length===1')
+    p.evaluate('window.cancelShare=1'); p.locator('#share').tap()
+    expect(p.locator('#share')).to_be_enabled()
+    expect(p.locator('#toast')).not_to_contain_text('못했어요')
+    p.locator('.kinds button:has-text("종이인형")').tap()
+    p.locator('#print-paper').tap()
+    p.wait_for_function('printed===1')
+
+    # Links: one member for a card, everyone for a poster; copying can be blocked.
+    p.locator('.kinds button:has-text("포토카드")').tap(); p.locator('#link').tap()
+    p.locator('.kinds button:has-text("단체 포스터")').tap(); p.locator('#link').tap()
+    p.wait_for_function('copied.length===2')
+    one, all_ = p.evaluate('copied')
+    p.evaluate('window.noCopy=1'); p.locator('#link').tap()
+    assert p.locator('.manual textarea').input_value() == all_
+    sender = look(p)
+
+    # A friend opens the links in a fresh browser.
+    q = new()
+    q.goto(all_)
+    expect(q.locator('p.big')).to_have_text('별빛 <b>&')
+    layout(q, 'guest')
+    capture(q, name+'-closet-guest')
+    assert '#' not in q.url
+    q.locator('#bring').tap()
+    got = look(q)
+    assert got['members'] == sender['members'] and got['set'] == sender['set']
+    q.goto(one)
+    expect(q.locator('p.big')).to_have_text('하늘'*6)
+    q.locator('#bring').tap()
+    assert len(look(q)['members']) == 5
+    q.locator('#undo').tap()
+    assert look(q)['members'] == got['members']
+    q.goto(one[:-9])
+    expect(q.locator('#toast')).to_contain_text('올바르지 않아요')
+    expect(q.locator('#dialog')).not_to_be_visible()
+    assert look(q)['members'] == got['members']
+
+    # Closet: keep, wear only the clothes, throw out and undo; survives a reload.
+    q.locator('#closet').tap()
+    q.locator('button:has-text("지금 룩 넣기")').tap()
+    expect(q.locator('.looks button')).to_have_count(1)
+    q.locator('#dialog-close').tap()
+    kept = me(q)
+    q.locator('#mix-all').tap()
+    other = me(q)
+    q.reload()
+    q.locator('#closet').tap()
+    q.locator('.looks button').first.tap()
+    layout(q, 'closet')
+    capture(q, name+'-closet-looks')
+    q.locator('button:has-text("옷만 입기")').tap()
+    now = me(q)
+    assert now['top'] == kept['top'] and now['hairA'] == other['hairA'] and now['skin'] == other['skin']
+    q.locator('#closet').tap(); q.locator('.looks button').first.tap()
+    q.locator('button:has-text("버리기")').tap()
+    expect(q.locator('.looks button')).to_have_count(0)
+    q.locator('#toast button').tap()
+    expect(q.locator('.looks button')).to_have_count(1)
+    q.locator('#dialog-close').tap()
+
+
+def screens(new, name):
+    # The daily concept leads to each slot and gives a stamp once all four wishes are met.
+    c = new(timezone_id='Asia/Seoul')
+    c.clock.set_fixed_time('2026-12-29T03:00:00Z')
+    c.goto(URL)
+    first = c.locator('#concept span').inner_text()
+    c.locator('#concept').tap()
+    layout(c, 'concept')
+    expect(c.locator('.wishes li')).to_have_count(4)
+    fix = c.evaluate('''async()=>{const {conceptOf,dayNumber}=await import('/src/closet/sets.mjs');return conceptOf(dayNumber()).wishes.map(w=>[w.go,w.fix])}''')
+    c.locator('.wishes button').first.tap()
+    expect(c.locator('#dialog')).not_to_be_visible()
+    c.evaluate('''async()=>{const S=await import('/src/closet/sets.mjs'),L=await import('/src/closet/look.mjs');let show=L.freshShow(),l=show.members[0].look
+      for(const w of S.conceptOf(S.dayNumber()).wishes)for(const [k,v] of Object.entries(w.fix))if(k in show.set)show.set[k]=v;else l=L.choose(l,k,v)
+      show.members[0].look=l;location.hash='c='+L.encode(show)}''')
+    c.locator('#bring').tap()
+    expect(c.locator('#concept b')).to_have_text('4/4')
+    expect(c.locator('#toast')).to_contain_text('스탬프')
+    c.locator('#toast button').tap()
+    expect(c.locator('.album [data-got="true"]')).to_have_count(1)
+    capture(c, name+'-closet-stamp')
+    c.clock.set_fixed_time('2026-12-30T03:00:00Z')
+    c.reload()
+    assert c.locator('#concept span').inner_text() != first
+
+    # Keyboard only: focus stays on the control that was used, and Ctrl+Z works.
+    k = new(1280, 800)
+    k.goto(URL)
+    drawn(k); layout(k, 'desktop')
+    capture(k, name+'-closet-desktop')
+    k.locator('[data-tab="hair"]').focus(); k.keyboard.press('Enter')
+    assert k.evaluate('document.activeElement.dataset.tab') == 'hair'
+    k.locator('#grid .part').nth(3).focus(); k.keyboard.press('Enter')
+    assert k.evaluate('document.activeElement.dataset.k') == '3'
+    k.locator('.swatch:not(.own)').nth(2).focus(); k.keyboard.press('Space')
+    assert k.evaluate("document.activeElement.classList.contains('swatch')&&document.activeElement.getAttribute('aria-pressed')") == 'true'
+    changed = me(k)
+    k.keyboard.press('Control+z')
+    assert me(k) != changed
+    k.keyboard.press('Control+Shift+z')
+    assert me(k) == changed
+    k.locator('#finish').focus(); k.keyboard.press('Enter')
+    expect(k.locator('#dialog')).to_be_visible()
+    k.keyboard.press('Escape')
+    expect(k.locator('#dialog')).not_to_be_visible()
+    assert k.evaluate('document.activeElement.id') == 'finish'
+    # Tapping the character opens the matching list.
+    box = k.locator('#view').bounding_box()
+    k.locator('#zoom').click() if k.locator('#zoom').get_attribute('aria-pressed') == 'true' else None
+    k.wait_for_function("document.querySelector('#view svg').getAttribute('viewBox').startsWith('0.0 0.0')")
+    k.mouse.click(box['x']+box['width']/2, box['y']+box['height']*.93)
+    expect(k.locator('[data-tab="feet"]')).to_have_attribute('aria-current', 'true')
+
+    # Small, sideways, tablet and dark screens; reduced motion; large text.
+    for w, h, more in ((320, 568, {}), (844, 390, {}), (820, 1180, {}), (390, 664, {'color_scheme': 'dark', 'reduced_motion': 'reduce'})):
+        s = new(w, h, **more)
+        s.goto(URL); drawn(s)
+        for i in range(4):
+            s.locator('#add').click()
+        layout(s, '%dx%d' % (w, h))
+        capture(s, '%s-closet-%dx%d' % (name, w, h))
+        for b in ('#finish', '#closet', '#concept'):
+            s.locator(b).click(); layout(s, '%dx%d %s' % (w, h, b)); s.locator('#dialog-close').click()
+    s = new(390, 844)
+    s.goto(URL); s.add_style_tag(content='html{font-size:24px}'); drawn(s)
+    assert s.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    expect(s.locator('#finish')).to_be_in_viewport()
+
+    # Blocked or damaged storage: play goes on and one notice says so.
+    b = new(script=DICE+";Object.defineProperty(window,'localStorage',{get(){throw new DOMException('x','SecurityError')}})")
+    b.goto(URL)
+    b.locator('#mix-all').tap()
+    expect(b.locator('#toast')).to_contain_text('저장되지 않아요')
+    b.locator('#closet').tap(); b.locator('button:has-text("지금 룩 넣기")').tap()
+    expect(b.locator('#toast')).to_contain_text('저장할 수 없어요')
+    d = new(script="localStorage.setItem('%s','{broken');localStorage.setItem('seori:closet:looks:v1','[1,null]')" % NOW)
+    d.goto(URL); drawn(d)
+    d.locator('#closet').tap()
+    expect(d.locator('#dialog')).to_be_visible()
+
+
+PARTS = {'parts': parts, 'menus': menus, 'group': group, 'screens': screens}
+
+
+def run(pw, engine, part):
+    browser = getattr(pw, engine).launch()
+    lab = Lab(browser)
+    PARTS[part](lab, engine)
+    lab.close()
+    browser.close()
+    print(engine, part, 'ok', flush=True)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3:
+        with sync_playwright() as pw:
+            run(pw, *sys.argv[1:])
+    else:
+        jobs = [subprocess.Popen([sys.executable, __file__, e, x]) for e in sys.argv[1:] or ('chromium', 'webkit') for x in PARTS]
+        sys.exit(max([job.wait() for job in jobs]))

@@ -21,6 +21,7 @@
     { "id": "treetop-planks", "core": true, "paths": ["play/treetop-planks/**", "src/mini/treetop-planks*", "assets/treetop-planks.svg"] },
     { "id": "berry-lock", "core": true, "paths": ["play/berry-lock/**", "src/mini/berry-lock*", "assets/berry-lock.svg"] },
     { "id": "firefly-wake", "core": true, "paths": ["play/firefly-wake/**", "src/mini/firefly-wake*", "assets/firefly-wake.svg"] },
-    { "id": "burrow-line", "core": true, "paths": ["play/burrow-line/**", "src/mini/burrow-line*", "assets/burrow-line.svg"] }
+    { "id": "burrow-line", "core": true, "paths": ["play/burrow-line/**", "src/mini/burrow-line*", "assets/burrow-line.svg"] },
+    { "id": "debut-closet", "core": true, "paths": ["play/debut-closet/**", "src/closet/**", "assets/closet.css", "assets/debut-closet.*"] }
   ]
 }
