@@ -11,7 +11,7 @@ const LINES=[
   (i,c)=>[(i-(c-1)/2)*300,0,1],
   (i,c)=>{ const d=Math.abs(i-(c-1)/2); return [(i-(c-1)/2)*250,Math.floor(d+.1)*74,1.06-d*.05] },
   (i,c)=>{ const back=c>4?2:c>2?1:0, front=c-back; return i<back?[(i-(back-1)/2)*300,240,1]:[(i-back-(front-1)/2)*300,0,1] },
-  (i,c)=>[(i-(c-1)/2)*200,(i%2)*168,1]
+  (i,c)=>[(i-(c-1)/2)*200,(i%2)*204,1]
 ]
 // Shoes rest at y 818 and the tallest ears reach y -30, so that span is what has to fit above the floor line.
 const GROUND=818, TALL=850

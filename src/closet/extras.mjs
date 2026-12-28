@@ -212,8 +212,9 @@ export const ITEMS = [
   X('접는 부채','Folding fan',(a,b)=>shape('M0 6L-56 -34C-34 -72 34 -72 56 -34Z',a,line(a),2.4)+stroke('M0 6L-42 -48M0 6L-24 -58M0 6V-62M0 6L24 -58M0 6L42 -48',crease(a),1.8)+flower(-18,-38,8,b,'#ffe27a')+flower(16,-42,8,b,'#ffe27a')+dot(0,4,4,GOLD)),
   X('전자 기타','Guitar',(a,b)=>place(shape(rect(-4,-92,8,66,2),'#c98a52','#6b4526',2)+shape(rect(-7,-106,14,16,3),b,line(b),2)+shape('M-16 -30C-30 -34 -34 -16 -24 -8C-36 4 -34 30 -14 32C0 34 12 36 20 24C28 10 24 -2 20 -8C30 -18 24 -34 14 -28Q0 -20 -16 -30Z',a,line(a),2.5)+shape('M-10 -14Q8 -16 10 4Q8 22 -8 20Q-16 4 -10 -14Z',b,line(b),1.8)+stroke('M-2 -90V14M2 -90V14','#fff',1.2),0,-4,24,1.5))
 ]
-// Big enough to hide the face when the hand is right beside it.
-for (const i of [8,9,28]) ITEMS[i].tall=1
+// Big enough to hide the face when the hand is this close to its middle.
+for (const i of [8,9,20,28]) ITEMS[i].tall=100
+ITEMS[19].tall=110
 
 // ---------- bags ----------
 export const BAGS = [

@@ -399,6 +399,7 @@ export const SOCKS = [
   K('줄무늬 니삭스','Striped',.24,{stripes:1}),K('프릴 양말','Frilled',.82,{frill:1}),K('가터 스타킹','Garter',.2,{garter:1,band:1}),K('짝짝이','Mismatched',.24,{odd:1,band:1}),K('리본 니삭스','Bow thigh-high',.26,{bow:1,band:1}),
   K('스포츠 양말','Sporty',.58,{sport:1}),K('하트 스타킹','Heart tights',-.04,{print:1})
 ]
+const mesh=(g,d,c,y0,y1)=>{ const id=g.id+'k'+(g.n++); let m=''; for (let y=y0;y<y1;y+=11) m+=`M180 ${y}l240 150M420 ${y}l-240 150M180 ${y-150}l240 150M420 ${y-150}l-240 150`; return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${stroke(m,c,1.5)}</g>` }
 const skinLeg=t=>25-10*t-3*Math.sin(Math.max(0,Math.min(1,t))*Math.PI)
 export function sock(g, leg) {
   const L=g.look, k=SOCKS[L.sock], a=L.sockA, b=L.sockB, s=leg.leg
@@ -409,7 +410,7 @@ export function sock(g, leg) {
   const t0=k.odd&&leg.s<0?.74:k.t0, c=k.odd&&leg.s<0?b:a, w=u=>skinLeg(t0+(1.03-t0)*u)+1.2+(k.bulk?5*Math.sin(u*Math.PI*.9)+3:k.warm?5+3.5*u:0), t1=boot?boot+.02:k.warm?.97:1.03
   const d=s.path(w,t0,t1)
   let out=k.net?stroke(d,c,2):k.alpha?`<g opacity="${k.alpha}">${cloth(g,d,c,c)}</g>`:cloth(g,d,c,c,{dim:.2})
-  if (k.net) { const id=g.id+'k'+(g.n++); let m=''; for (let y=520;y<820;y+=11) m+=`M180 ${y}l240 150M420 ${y}l-240 150M180 ${y-150}l240 150M420 ${y-150}l-240 150`; out=`<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${stroke(m,c,1.5)}</g>`+out }
+  if (k.net) out=mesh(g,d,c,520,820)+out
   if (k.bulk||k.warm) out+=stroke([.15,.32,.5,.68,.84].map(u=>{ const t=t0+(t1-t0)*u; return `M${pt(...s.side(t,w(u)))}Q${pt(s.at(t+.03).x,s.at(t+.03).y+4)} ${pt(...s.side(t,-w(u)))}` }).join(''),crease(c),2)
   if (k.stripes) for (let t=t0+.04;t<.99;t+=.1) out+=shape(s.band(skinLeg(t)+.6,t,12,.2),b)
   if (k.sport) out+=shape(s.band(skinLeg(t0)+1,t0+.02,5,.2),b)+shape(s.band(skinLeg(t0)+1,t0+.055,5,.2),b)
@@ -423,6 +424,8 @@ export function sock(g, leg) {
 
 // Front view shoe around the ankle, sole at y=33.
 const FOOT='M-14 -5C-16 7 -21 16 -20 26C-20 32 20 32 20 26C21 16 15 7 14 -5Z'
+// The same outline where the net pattern is drawn.
+const FOOT_UP='M286 635C284 647 279 656 280 666C280 672 320 672 320 666C321 656 315 647 314 635Z'
 const sole=(c,h=7,w=22)=>shape(`M${-w} 25Q0 34 ${w} 25V${25+h}Q${w} ${29+h} ${w-4} ${29+h}H${-w+4}Q${-w} ${29+h} ${-w} ${25+h}Z`,c,line(c),2.3)
 const Sh = (ko,en,f,o={}) => ({name:[ko,en],f,...o})
 const laces=c=>stroke('M-7 3L7 7M7 3L-7 7M-8 11L8 15M8 11L-8 15',c,2.2)
@@ -455,7 +458,14 @@ export function shoe(g, leg) {
   const L=g.look, k=SHOES[L.shoe], a=L.shoeA, b=L.shoeB, f=leg.foot, s=leg.leg, wool=SOCKS[L.sock]
   // Low shoes show the instep: skin, or the sock when one is worn.
   let out=''
-  if (k.bare||k.low) out+=wool.none||wool.net||wool.alpha||wool.warm?barefoot(f,leg.s,L.skin):place(shape(FOOT,wool.odd&&leg.s<0?L.sockB:L.sockA,line(L.sockA),2.3),f.x,f.y,f.turn,[leg.s,1])
+  if (k.bare||k.low) {
+    const sheer=wool.net||wool.alpha, over=s=>place(s,f.x,f.y,f.turn,[leg.s,1])
+    if (wool.none||wool.warm||sheer) out+=barefoot(f,leg.s,L.skin)
+    else out+=over(shape(FOOT,wool.odd&&leg.s<0?L.sockB:L.sockA,line(L.sockA),2.3))
+    // Sheer tights and fishnets go on over the foot too.
+    if (wool.alpha) out+=over(`<g opacity="${wool.alpha}">${shape(FOOT,L.sockA,line(L.sockA),2.3)}</g>`)
+    if (wool.net) out+=over(`<g transform="translate(-300 -640)">${mesh(g,FOOT_UP,L.sockA,520,820)}</g>`)
+  }
   if (!k.f) return out
   if (k.shaft) {
     const [t0,w0]=k.shaft, w=u=>w0+(16-w0)*u**.8

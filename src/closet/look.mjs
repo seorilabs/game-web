@@ -171,7 +171,7 @@ export function choose(look, key, value) {
 export const handHidden = (look,key) => skeleton(look)[key==='itemR'?1:-1].hand==='hide'
 export const hides = look => ['itemR','itemL'].some(k=>look[k]&&handHidden(look,k))
 // A tall prop in a hand raised beside the head covers the face.
-export const inFace = (look,key) => { const e=skeleton(look)[key==='itemR'?1:-1].strip.at(1); return !!ITEMS[look[key]].tall&&Math.abs(e.x-300)<100&&e.y<430 }
+export const inFace = (look,key) => { const e=skeleton(look)[key==='itemR'?1:-1].strip.at(1); return Math.abs(e.x-300)<(ITEMS[look[key]].tall??0)&&e.y<450 }
 const blocks = look => inFace(look,'itemR')||inFace(look,'itemL')
 // Clothes only, for matching stage outfits across members.
 export const OUTFIT=['tuck','top','sleeve','collar','deco','decoColor','topP','topA','topB','bottom','bottomP','bottomA','bottomB','outer','outerP','outerA','outerB','sock','sockA','sockB','shoe','shoeA','shoeB']

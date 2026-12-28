@@ -12,7 +12,7 @@ import {TOPS,BOTTOMS,SHOES,SOCKS,tucked} from '../src/closet/wear.mjs'
 import {HATS,PINS,ITEMS} from '../src/closet/extras.mjs'
 import {BACKS,TOPS_HAIR} from '../src/closet/hair.mjs'
 import {FRAMES} from '../src/closet/scene.mjs'
-import {ARMS,skeleton} from '../src/closet/body.mjs'
+import {ARMS} from '../src/closet/body.mjs'
 import {Strip,untangle} from '../src/closet/shape.mjs'
 import {MOUTHS,mouth} from '../src/closet/face.mjs'
 import {open,LOOK_MAX} from '../src/closet/store.mjs'
@@ -64,7 +64,7 @@ test('closet: shuffles stay dressed, drawable, shareable and leave locked tabs a
     assert.deepEqual(cleanLook(l),l); assert.deepEqual(decode(encode(s)),s)
     assert.ok(l.top&&(l.bottom||TOPS[l.top].dress||TOPS[l.top].suit),'dressed')
     for (const k of ['itemR','itemL']) assert.ok(!l[k]||!handHidden(l,k),'prop in a visible hand')
-    for (const [k,side] of [['itemR',1],['itemL',-1]]) { const e=skeleton(l)[side].strip.at(1); assert.ok(!ITEMS[l[k]].tall||Math.abs(e.x-300)>=100||e.y>=430,'prop beside the face') }
+    for (const k of ['itemR','itemL']) assert.ok(!inFace(l,k),'prop beside the face')
     if (i<120) sound(doll(l,{id:'r'}),'shuffle '+i)
     seen.add(JSON.stringify(l))
   }
@@ -144,6 +144,19 @@ test('closet: a tall prop never ends up over the face without a word', () => {
     assert.ok(!inFace(choose({...base(),arm},k,i),k))
     const l={...base(),[k]:i,arm}; if (inFace(l,k)) { assert.equal(hidden(item('arm'),l).clear,k); assert.equal(hidden(item(k),l).clear,'arm') } } })
   assert.ok(list.some(arm=>inFace({...base(),itemR:ITEMS.findIndex(i=>i.tall),arm},'itemR')))
+  const at=(list,en)=>list.findIndex(i=>i.name[1]===en), arm=en=>LOOK.arm[0].findIndex(a=>a.name[1]===en), over=(en,pose,k='itemR')=>inFace({...base(),[k]:at(ITEMS,en),arm:arm(pose)},k)
+  assert.deepEqual([over('Umbrella','Singing'),over('Umbrella','Flower cup','itemL'),over('Flag','Singing'),over('Umbrella','Hand heart'),over('Umbrella','Thumbs up')],[true,true,true,true,true])
+  assert.deepEqual([over('Umbrella','Relaxed'),over('Umbrella','Peace sign'),over('Flag','Thumbs up'),over('Microphone','Singing')],[false,false,false,false])
+})
+
+test('closet: sheer tights and fishnets cover the foot in an open shoe', () => {
+  // The foot under an open shoe: skin first, then the sock's own colour over it.
+  const FOOT='M-14 -5C-16 7', NET='M286 635', at=en=>SOCKS.findIndex(k=>k.name[1]===en), feet=(sock,shoe)=>{ const svg=doll({...base(),bottom:1,sock,shoe},{id:'f'}); return [svg.split(FOOT).length-1,svg.split(NET).length-1] }
+  const open=SHOES.flatMap((k,i)=>k.bare||k.low?[i]:[]); assert.ok(open.length>=5)
+  for (const i of open) {
+    assert.deepEqual([feet(at('None'),i),feet(at('Sheer tights'),i),feet(at('Tights'),i)],[[0,0],[2,0],[2,0]],'shoe '+i)
+    assert.deepEqual(feet(at('Fishnet'),i),[0,2],'shoe '+i)
+  }
 })
 
 test('closet: a hat presses tufts down and hides what is above its brim', () => {

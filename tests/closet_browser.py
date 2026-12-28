@@ -343,6 +343,12 @@ def group(new, name):
     q.locator('#closet').tap()
     q.locator('button:has-text("지금 룩 넣기")').tap()
     expect(q.locator('.looks button')).to_have_count(1)
+    # The message must not lie on the buttons of the look opened right after.
+    q.locator('.looks button').first.tap()
+    expect(q.locator('dialog #toast.on')).to_be_visible()
+    q.wait_for_timeout(250)
+    under = q.evaluate('''(()=>{const t=document.querySelector('#toast').getBoundingClientRect();return [...document.querySelectorAll('#dialog button')].filter(b=>!b.closest('#toast')).filter(b=>{const r=b.getBoundingClientRect();return r.width&&r.left<t.right&&r.right>t.left&&r.top<t.bottom&&r.bottom>t.top}).map(b=>b.textContent)})()''')
+    assert not under, under
     q.locator('#dialog-close').tap()
     kept = me(q)
     q.locator('#mix-all').tap()
