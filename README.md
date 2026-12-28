@@ -30,13 +30,33 @@
 
 파츠는 `src/closet/`의 코드가 SVG로 그린다. 공유 링크는 목록의 순서를 번호로 담으므로 파츠와 저장 항목은 목록 끝에만 추가하고 순서를 바꾸거나 지우지 않는다. `tests/closet.test.mjs`가 이미 보낸 링크 하나를 고정해 이를 검사한다.
 
+## 언어별 주소와 검색
+
+영어판은 `/`, 한국어판은 `/ko/` 아래에 있다. 검색엔진이 두 언어를 따로 읽도록 주소를 나눴다. 원본 HTML은 하나이고 한국어 본문과 영어 `data-en`을 함께 담는다. `scripts/build.mjs`가 게시할 때 언어별 페이지, 대표 주소와 언어 짝 표시(canonical, hreflang), 공유용 정보(Open Graph), `sitemap.xml`, `robots.txt`를 만든다.
+
+한국어 브라우저나 한국어를 고른 사람이 영어 주소를 열면 같은 페이지의 `/ko/` 주소로 옮긴다. `/ko/` 주소는 아무도 옮기지 않는다. 언어 단추는 하던 판을 그대로 두고 글과 주소만 바꾼다.
+
+새 게임의 페이지에는 아래 세 가지가 있어야 하고, 빠지면 `tests/build.test.mjs`가 실패한다.
+
+- `<title data-en="영어 이름 - 영어 종류 | Seori Arcade">한국어 이름 - 한국어 종류 | Seori Arcade</title>`: 이름을 모르는 사람이 찾을 말(지뢰찾기, 한붓그리기 퍼즐)을 종류에 쓴다. 한국어 45자, 영어 65자까지 쓴다.
+- `<meta name="description" content="한국어 설명" data-en="영어 설명">`: 무엇을 하는 게임인지 한국어 40~110자, 영어 80~170자로 쓴다.
+- `assets/share/<id>.png`: `python3 scripts/share.py <id>`가 `assets/<id>.svg`로 만드는 1200×630 공유 그림이다.
+
+`data-en`은 글만 들어 있는 요소에 붙인다. 안에 다른 태그가 있으면 빌드가 멈춘다.
+
+## 방문 통계
+
+페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장은 화면 전체를 쓰므로 내 옷장과 완성 창 안에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
+
 ## 개발과 검증
 
-저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유를 검증한다. 두 번째 명령으로 로컬 서버를 열고 별도 터미널에서 마지막 세 명령을 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다.
+저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유, 게시할 페이지를 검증한다. 두 번째와 세 번째 명령으로 게시할 사이트를 `_build`에 만들어 로컬 서버로 열고, 별도 터미널에서 나머지 명령을 실행한다. 원본을 고치면 두 번째 명령을 다시 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다.
 
 ```sh
 node --test tests/*.test.mjs
-python3 -m http.server 17649 --bind 127.0.0.1
+node scripts/build.mjs _build
+python3 -m http.server 17649 --bind 127.0.0.1 -d _build
+python3 tests/site_browser.py
 python3 tests/browser.py
 python3 tests/mini_browser.py
 python3 tests/closet_browser.py
@@ -48,4 +68,4 @@ python3 tests/closet_browser.py
 
 ## 공개
 
-[승인된 설계와 테스트 계획](docs/design/README.md)을 따른다. PR이 main에 병합되면 `Seori Arcade` 워크플로가 `test`를 통과한 커밋을 바로 게시한다. 브랜치 이름과 작업 환경(로컬, 클라우드 세션, 예약 작업)은 가리지 않는다. 검수 근거 파일, Release, 태그, 수동 실행은 필요 없다. 이는 중앙 계약 `webDeployException`에 등록된 예외다. 병합이 곧 공개이므로 위의 브라우저 검사와 설계에 적은 검수는 병합 전에 마친다. 게시만 실패했으면 main에서 워크플로를 수동 실행해 다시 게시한다. 게시 대상은 첫 화면과 404, assets, src, play뿐이다. 게시한 뒤 공개 주소의 HTTPS, 날짜 링크, 완주 기록과 공유, 존재하지 않는 경로를 확인한다.
+[승인된 설계와 테스트 계획](docs/design/README.md)을 따른다. PR이 main에 병합되면 `Seori Arcade` 워크플로가 `test`를 통과한 커밋을 바로 게시한다. 브랜치 이름과 작업 환경(로컬, 클라우드 세션, 예약 작업)은 가리지 않는다. 검수 근거 파일, Release, 태그, 수동 실행은 필요 없다. 이는 중앙 계약 `webDeployException`에 등록된 예외다. 병합이 곧 공개이므로 위의 브라우저 검사와 설계에 적은 검수는 병합 전에 마친다. 게시만 실패했으면 main에서 워크플로를 수동 실행해 다시 게시한다. 게시 대상은 `scripts/build.mjs`가 만든 언어별 페이지와 404, assets, src, 사이트맵, robots.txt뿐이다. 게시한 뒤 공개 주소의 HTTPS, 날짜 링크, 완주 기록과 공유, 존재하지 않는 경로를 확인한다.

@@ -133,3 +133,9 @@ textarea { font:inherit;color:var(--ink);width:100%;padding:10px;resize:vertical
   .home { gap:10px }
 }
 @media(max-width:365px) { .shelf { grid-template-columns:1fr }.mini-card img { aspect-ratio:2 } }
+/* Always the last thing on the page, so answering never moves a board. */
+#stats { width:min(1100px,92%);margin:28px auto 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;color:var(--muted);font-size:.85rem }
+#stats p { flex:0 1 auto }
+#stats button,#stats a { padding:0 10px;font-size:inherit }
+#stats.ask button { border:1px solid var(--line);border-radius:22px;background:var(--card);padding:0 18px }
+main:has(.home) ~ #stats.ask { position:sticky;bottom:12px;padding:8px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 6px 24px #123c3922 }

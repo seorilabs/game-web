@@ -88,7 +88,6 @@ function paint() {
 
 function render() {
   const level = state.scores.length+1
-  document.title = t('엄마한테 가자','Duckling Crossing')+' · Seori Arcade'
   const done = level===3 && route.won && !walking
   el('results').hidden = !done
   el('play').hidden = done
