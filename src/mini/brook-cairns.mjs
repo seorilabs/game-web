@@ -4,9 +4,9 @@ const COUNT=7,CAP=4,COLORS=5
 // Each stone has its own color and its own mark, so they can be told apart without seeing the colors.
 const stones=[null,
   {ko:'빨강',en:'red',fill:'#d9573f',dark:'#8e2f1f',mark:'<circle r="3.2" fill="#ffe3d9"/>'},
-  {ko:'노랑',en:'yellow',fill:'#efc23d',dark:'#8a6a0c',mark:'<path d="M0-4L4 3H-4Z" fill="#fff6c9"/>'},
+  {ko:'노랑',en:'yellow',fill:'#efc23d',dark:'#8a6a0c',mark:'<path d="M0-4L4 3H-4Z" fill="#5c4300"/>'},
   {ko:'파랑',en:'blue',fill:'#4479c9',dark:'#1f417e',mark:'<path d="M-5-1.6H5M-5 1.6H5" stroke="#dce9ff" stroke-width="1.7" stroke-linecap="round"/>'},
-  {ko:'초록',en:'green',fill:'#5ea64c',dark:'#2f6224',mark:'<path d="M0-4.2L3.6 0 0 4.2-3.6 0Z" fill="#e3f7d6"/>'},
+  {ko:'초록',en:'green',fill:'#5ea64c',dark:'#2f6224',mark:'<path d="M0-4.2L3.6 0 0 4.2-3.6 0Z" fill="#163d0e"/>'},
   {ko:'보라',en:'purple',fill:'#8d5cc2',dark:'#4f2e78',mark:'<path d="M0-4.5V4.5M-4.5 0H4.5" stroke="#f1e4ff" stroke-width="2" stroke-linecap="round"/>'}]
 const pad=['Numpad1','Numpad2','Numpad3','Numpad4','Numpad5','Numpad6','Numpad7']
 

@@ -2118,3 +2118,17 @@ test('brook cairns AC-2 review fix: lifting a stone on a stuck board says which 
   g.move(s,'undo')
   assert.match(g.message(s,k=>k),/되돌리기도 1번 옮김으로 세어요/)
 })
+
+test('brook cairns AC-1 review fix: stone marks and the lifted cairn ring stand out at 3:1 or more',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1],[2],[3],[4],[5],[],[]])
+  const lum=hex=>{ const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4); return .2126*c[0]+.7152*c[1]+.0722*c[2] }
+  const ratio=(a,b)=>{ const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p); return (x+.05)/(y+.05) }
+  const marks=[...g.paint(s,k=>k).matchAll(/fill="(#\w{6})" stroke="#\w{6}" stroke-width="1.6"[^>]*>\s*<path[^>]*\/><g stroke="none">(.*?)<\/g>/gs)]
+  assert.equal(marks.length,5)
+  for(const [,fill,mark] of marks){
+    const color=/(?:fill|stroke)="(#\w{6})"/.exec(mark)[1]
+    assert.ok(ratio(fill,color)>=3,fill+' '+color+' '+ratio(fill,color).toFixed(2))
+  }
+  const ring=/\.cairn\.held \{[^}]*inset 0 0 0 3px (#\w{6})/.exec(files('play/brook-cairns/index.html'))[1]
+  for(const back of ['#fff4c8','#d4ecee','#e9dcb5']) assert.ok(ratio(ring,back)>=3,ring+' on '+back)
+})
