@@ -136,7 +136,7 @@ export const SCHEMES = [
   C('네이비 교복','Navy uniform','#17307d','#ffffff','#e0245e','#d9d5de'),
   C('카페 라테','Cafe latte','#f7efe4','#ffffff','#a9762f','#6f4a26'),
   C('사이버 네온','Cyber neon','#24202c','#7fdcd8','#ff5f94','#8a63f0'),
-  C('복숭아 크림','Peach cream','#ffd8c2','#ffffff','#ffa77f','#ff9fbe'),
+  C('복숭아 크림','Peach cream','#ffa77f','#ffffff','#ff9fbe','#ffd8c2'),
   C('청사과','Green apple','#9fdf8a','#ffffff','#1f8f58','#d9f5c9'),
   C('로열 골드','Royal gold','#101d4a','#ffc21f','#ffffff','#e39a12'),
   C('캔디 믹스','Candy mix','#f3c9ff','#ffdf6b','#8fc1ff','#ff9fbe'),
@@ -165,12 +165,14 @@ export function choose(look, key, value) {
   if (key==='bottom'&&value&&(TOPS[look.top].suit||(TOPS[look.top].dress&&!layers(look.top,value)))) out.top=1
   // Colors nobody has touched follow the part: a straw hat is straw, a Santa hat is red.
   if (key in EXTRAS) { const was=ownColors(key,look[key]); if (look[key+'A']===was[0]&&look[key+'B']===was[1]) [out[key+'A'],out[key+'B']]=ownColors(key,value) }
-  if ((key==='itemR'||key==='itemL')&&value&&handHidden(out,key)) out.arm=0
+  if ((key==='itemR'||key==='itemL')&&value&&(handHidden(out,key)||inFace(out,key))) out.arm=0
   return out
 }
 export const handHidden = (look,key) => skeleton(look)[key==='itemR'?1:-1].hand==='hide'
 export const hides = look => ['itemR','itemL'].some(k=>look[k]&&handHidden(look,k))
-const blocks = look => [['itemR',1],['itemL',-1]].some(([k,s])=>{ const e=skeleton(look)[s].strip.at(1); return ITEMS[look[k]].tall&&Math.abs(e.x-300)<100&&e.y<430 })
+// A tall prop in a hand raised beside the head covers the face.
+export const inFace = (look,key) => { const e=skeleton(look)[key==='itemR'?1:-1].strip.at(1); return !!ITEMS[look[key]].tall&&Math.abs(e.x-300)<100&&e.y<430 }
+const blocks = look => inFace(look,'itemR')||inFace(look,'itemL')
 // Clothes only, for matching stage outfits across members.
 export const OUTFIT=['tuck','top','sleeve','collar','deco','decoColor','topP','topA','topB','bottom','bottomP','bottomA','bottomB','outer','outerP','outerA','outerB','sock','sockA','sockB','shoe','shoeA','shoeB']
 export const wearOutfit = (look,from) => ({...look,...Object.fromEntries(OUTFIT.map(k=>[k,from[k]]))})

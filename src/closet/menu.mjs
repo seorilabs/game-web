@@ -1,5 +1,5 @@
 // The parts catalogue: which list each sub-tab shows, its colors, how thumbnails are cropped and what the stage zooms to.
-import {LOOK,SET,EXTRAS,handHidden} from './look.mjs'
+import {LOOK,SET,EXTRAS,handHidden,inFace} from './look.mjs'
 import {TOPS,SHOES,SOCKS,tuckable,layers} from './wear.mjs'
 import {HATS,PINS} from './extras.mjs'
 import {TOPS_HAIR} from './hair.mjs'
@@ -94,6 +94,8 @@ export function hidden(item, look) {
   if (item.key==='tuck'&&!tuckable(look)) return {text:['지금 옷차림은 넣어 입어도 똑같아요','Tucking in changes nothing with these clothes'],go:'wear/top'}
   if (item.key==='sock'&&look.sock&&SHOES[look.shoe].shaft?.[0]<=SOCKS[look.sock].t0+.05) return {text:['부츠에 가려져요','The boots cover this'],clear:'shoe',value:0,action:['부츠 벗기','Take them off']}
   if ((item.key==='itemR'||item.key==='itemL')&&look[item.key]&&handHidden(look,item.key)) return {text:['지금 포즈에서는 이 손이 가려져요','This pose hides the hand'],clear:'arm',action:['팔 내리기','Lower the arms']}
+  if (item.key==='arm') for (const k of ['itemR','itemL']) if (inFace(look,k)) return {text:['손에 든 물건이 얼굴을 가려요','The prop covers the face'],clear:k,action:['내려놓기','Put it down']}
+  if ((item.key==='itemR'||item.key==='itemL')&&inFace(look,item.key)) return {text:['이 포즈에서는 물건이 얼굴을 가려요','The prop covers the face in this pose'],clear:'arm',action:['팔 내리기','Lower the arms']}
   if (item.key==='earring'&&look.side&&look.side!==7) return {text:['옆머리에 가려질 수 있어요','The side hair may cover this'],clear:'side',action:['옆머리 넘기기','Tuck it back'],value:7}
   return null
 }

@@ -7,11 +7,11 @@ import {letters} from './look.mjs'
 
 // Offsets in figure units: [x, how far back, size]. Farther members are drawn first.
 const LINES=[
-  (i,c)=>[(i-(c-1)/2)*250,(i+(c%2?1:0))%2*96,1],
+  (i,c)=>[(i-(c-1)/2)*250,(i+(c%2?1:0))%2*132,1],
   (i,c)=>[(i-(c-1)/2)*300,0,1],
   (i,c)=>{ const d=Math.abs(i-(c-1)/2); return [(i-(c-1)/2)*250,Math.floor(d+.1)*74,1.06-d*.05] },
   (i,c)=>{ const back=c>4?2:c>2?1:0, front=c-back; return i<back?[(i-(back-1)/2)*300,240,1]:[(i-back-(front-1)/2)*300,0,1] },
-  (i,c)=>[(i-(c-1)/2)*196,(i%2)*136,1]
+  (i,c)=>[(i-(c-1)/2)*200,(i%2)*168,1]
 ]
 // Shoes rest at y 818 and the tallest ears reach y -30, so that span is what has to fit above the floor line.
 const GROUND=818, TALL=850
@@ -59,6 +59,16 @@ export function cardSvg(show, kind, id='c') {
 export async function picture(svg) {
   const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})), img=new Image()
   try { img.src=url; await img.decode(); return img } finally { setTimeout(()=>URL.revokeObjectURL(url),4000) }
+}
+// How many pixels differ between two looks, drawn small. The head is measured closer, as its parts are.
+let slate
+export async function changed(a, b, item) {
+  const [x,y,w,h]=item.box[3]<=360&&item.box[1]<220?[130,-20,340,380]:[-90,-50,780,960], k=200/w, g=slate??=canvas(200,260).getContext('2d',{willReadFrequently:true})
+  const [p,q]=await Promise.all([a,b].map(async(l,i)=>picture(sheet(w,h,`<g transform="translate(${-x} ${-y})">${doll(l,{id:'z'+i})}</g>`,w*k,h*k))))
+  const read=img=>{ g.clearRect(0,0,200,260); g.drawImage(img,0,0,w*k,h*k); return g.getImageData(0,0,200,260).data }, c=read(p), d=read(q)
+  let n=0
+  for (let i=0;i<c.length;i+=4) if (Math.abs(c[i]-d[i])+Math.abs(c[i+1]-d[i+1])+Math.abs(c[i+2]-d[i+2])+Math.abs(c[i+3]-d[i+3])>40) n++
+  return n
 }
 const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:Math.round(w),height:Math.round(h)})
 const blob=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('png')),'image/png'))

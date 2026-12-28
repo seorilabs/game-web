@@ -149,18 +149,19 @@ dialog>.soft,.wide.pop,.row.two { width:100%;margin-top:10px }
   #tabs button { font-size:min(.7rem,3.6vw);font-size:min(.7rem,3.6cqi) }
 }
 /* No room for a fixed screen (a short phone, large text): the page scrolls instead of the list. */
-@media(max-width:679px) {
+@media(max-width:679px),(max-width:979px) and (orientation:portrait) {
   .flow { height:auto;overflow:auto }
   .flow #studio { grid-template-rows:250px auto }
   .flow #stage { position:sticky;top:0;z-index:1 }
   .flow #panel button { scroll-margin-top:258px }
 }
 .flow #grid { flex:none;overflow:visible }
-@media(min-width:680px) {
+@media(min-width:680px) { dialog { margin:auto;border-radius:24px } }
+/* A tablet held upright stacks like a phone, so a group has the width it needs. */
+@media(min-width:680px) and (orientation:landscape),(min-width:980px) {
   #studio { grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(330px,46%) }
   #panel { border-top:0;border-left:1px solid var(--line) }
   .flow #panel { overflow-y:auto }
-  dialog { margin:auto;border-radius:24px }
 }
 @media(min-width:680px) and (max-height:599px) {
   .bar { min-height:46px;padding-block:1px }

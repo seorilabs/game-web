@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,NAME_MAX,freshShow,cleanShow,cleanLook,cleanName,letters,encode,decode,checksum,choose,hides,handHidden,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/closet/look.mjs'
+import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,NAME_MAX,freshShow,cleanShow,cleanLook,cleanName,letters,encode,decode,checksum,choose,hides,handHidden,inFace,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/closet/look.mjs'
 import {OUTFITS,CONCEPTS,conceptOf,dayNumber,met,worn} from '../src/closet/sets.mjs'
 import {TABS,ZOOMS,colorsOf,matters,hidden} from '../src/closet/menu.mjs'
+import {covered} from '../src/closet/cover.mjs'
 import {compose,cardSvg,footOf,spots,pieces,pack,FORMATS} from '../src/closet/card.mjs'
 import {doll} from '../src/closet/doll.mjs'
 import {family,hsl,contrast,colorNames,HEX,PALETTE,SKINS,HAIRS,EYES,LIPS} from '../src/closet/color.mjs'
@@ -126,6 +127,23 @@ test('closet: picking keeps the choice visible', () => {
   LOOK.arm[0].forEach((_,arm)=>{ for (const k of ['itemR','itemL']) assert.ok(!handHidden(choose({...base(),arm},k,1),k)) })
   const l=choose(base(),'hat',3); assert.deepEqual(base(),freshShow().members[0].look); assert.equal(l.hat,3)
   assert.ok(hidden({key:'sleeve',needs:'top'},{...base(),top:0}).go); assert.equal(hidden({key:'sleeve'},{...base(),outer:2}).clear,'outer'); assert.equal(hidden({key:'hat'},base()),null)
+})
+
+test('closet: a covered part names what covers it, one layer at a time', async () => {
+  const watch=TABS.flatMap(t=>t.items).find(i=>i.key==='glove'), on={...base(),glove:8}, by=(...keys)=>async(a,b)=>a.glove===b.glove?0:keys.every(k=>!a[k]||(k==='sleeve'&&a[k]===2))?100:0
+  assert.equal(await covered(watch,on,by('hat')),null); assert.equal(await covered(watch,{...on,glove:0,outer:2},by('outer')),null)
+  assert.equal((await covered(watch,{...on,outer:2},by('outer'))).clear,'outer')
+  const deep={...on,outer:2,sleeve:7}, w=await covered(watch,deep,by('outer','sleeve')); assert.equal(w.clear,'outer'); assert.deepEqual([(await covered(watch,{...deep,outer:0},by('outer','sleeve')))].map(x=>[x.clear,x.value]),[['sleeve',2]])
+  // Nothing to say when no change would help.
+  assert.equal(await covered(watch,{...on,outer:2},async()=>0),null)
+})
+
+test('closet: a tall prop never ends up over the face without a word', () => {
+  const list=LOOK.arm[0].map((_,arm)=>arm), item=k=>({key:k})
+  ITEMS.forEach((it,i)=>{ if (it.tall) for (const k of ['itemR','itemL']) for (const arm of list) {
+    assert.ok(!inFace(choose({...base(),arm},k,i),k))
+    const l={...base(),[k]:i,arm}; if (inFace(l,k)) { assert.equal(hidden(item('arm'),l).clear,k); assert.equal(hidden(item(k),l).clear,'arm') } } })
+  assert.ok(list.some(arm=>inFace({...base(),itemR:ITEMS.findIndex(i=>i.tall),arm},'itemR')))
 })
 
 test('closet: a hat presses tufts down and hides what is above its brim', () => {

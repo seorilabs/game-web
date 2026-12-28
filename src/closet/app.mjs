@@ -7,7 +7,8 @@ import {TABS,ZOOMS,colorsOf,matters,swatches,hidden} from './menu.mjs'
 import {GROUPS,SCHEMES,MAX_MEMBERS,NAME_MAX,choose,hides,letters,tint,wearOutfit,shuffle,freshShow,cleanName,encode,decode} from './look.mjs'
 import {colorNames} from './color.mjs'
 import {OUTFITS,CONCEPTS,conceptOf,dayNumber,met} from './sets.mjs'
-import {compose,sheet,cardSvg,cardPng,paperPng,footOf} from './card.mjs'
+import {compose,sheet,cardSvg,cardPng,paperPng,footOf,changed} from './card.mjs'
+import {covered} from './cover.mjs'
 import {open,LOOK_MAX} from './store.mjs'
 import {ICONS} from './icons.mjs'
 
@@ -52,7 +53,7 @@ el('studio').innerHTML=`
   <nav id="tabs"></nav>
   <div id="subrow"><div id="subs"></div>${iconButton('mix-tab','mix','이 탭만 섞기','Shuffle this tab','tool flat')}${iconButton('lock','unlock','섞을 때 이 탭 지키기','Keep this tab when shuffling','tool flat')}</div>
   <div id="colors"></div>
-  <p id="hint" hidden></p>
+  <p id="hint" aria-live="polite" hidden></p>
   <div id="grid"></div>
 </section>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
@@ -97,7 +98,7 @@ function catchUp(changed) {
 addEventListener('storage',e=>{ if (e.key?.startsWith('seori:closet:')) catchUp(true) })
 function warnStorage() { if (!warned) { warned=true; toast(n('이 브라우저에는 저장되지 않아요. 카드나 링크로 간직해 주세요.','This browser is not saving. Keep your look as a card or link.')) } }
 addEventListener('pagehide',()=>{ if (pending) keep() })
-const goal=()=>picked&&picked.day===dayNumber()?CONCEPTS.find(c=>c.id===picked.id):conceptOf(dayNumber())
+const goal=()=>picked?.day===dayNumber()?CONCEPTS.find(c=>c.id===picked.id):conceptOf(dayNumber())
 
 let toastTimer=0
 function toast(text, action, run) {
@@ -204,9 +205,21 @@ function drawColors(fresh) {
   if (keepScroll) sw.scrollLeft=keepScroll
   else { const on=sw.querySelector('[aria-pressed="true"]'); if (on) sw.scrollLeft=on.offsetLeft-sw.clientWidth/2+20 }
 }
+let hintKey='', hintFound=null, hintItem=''
 function drawHint() {
-  const it=item(), w=hidden(it,look()), p=el('hint'); p.hidden=!w; if (!w) return p.replaceChildren()
-  p.replaceChildren(h('span',{textContent:t(...w.text)}),h('button',{type:'button',textContent:w.clear?t(...w.action):n('고르러 가기','Go'),onclick:()=>{ if (w.clear) setLook(choose(look(),w.clear,w.value??(w.clear==='top'?1:0))); else goTo(w.go); if (lost()) focusList() }}))
+  const it=item(), known=hidden(it,look()), same=it.key===hintItem, shapes=Object.values(look()).filter(v=>typeof v==='number'), key=known?'':[it.key,...shapes].join()
+  if (known||!same) hintFound=null
+  showHint(known??hintFound,same); hintItem=it.key
+  if (key===hintKey) return
+  // The last answer stays up until the new one is measured, so the line does not blink.
+  hintKey=key; if (key) covered(it,look(),changed).catch(()=>null).then(w=>{ if (hintKey===key) showHint(hintFound=w,same) })
+}
+// steady: the parts stay under the finger while the line above them comes or goes.
+function showHint(w, steady) {
+  const p=el('hint'), held=p.contains(document.activeElement), grid=el('grid'), y=grid.offsetTop; p.hidden=!w
+  p.replaceChildren(...(w?[h('span',{textContent:t(...w.text)}),h('button',{type:'button',textContent:w.clear?t(...w.action):n('고르러 가기','Go'),onclick:()=>{ if (w.clear) setLook(choose(look(),w.clear,w.value??(w.clear==='top'?1:0))); else goTo(w.go) }})]:[]))
+  if (steady&&grid.offsetTop!==y) grid.scrollTop+=grid.offsetTop-y
+  if (held&&lost()) { const b=p.querySelector('button'); if (b) focusOn(b); else focusList() }
 }
 
 // Thumbnails are pictures of the player's own character, drawn only when they scroll into view.
@@ -278,6 +291,8 @@ function drawTools() {
 
 // ---------- concept ----------
 function drawConcept() {
+  // A picked concept lasts until the day turns over, and its end is said out loud.
+  if (picked&&picked.day!==dayNumber()) { picked=null; keep(); toast(n(`날이 바뀌어 오늘의 컨셉 ‘${name(goal())}’로 돌아왔어요.`,`A new day: back to today’s concept, “${name(goal())}”.`)) }
   const c=goal(), ok=met(c,look(),show.set), count=ok.filter(Boolean).length, b=el('concept')
   const kind=c===conceptOf(dayNumber())?n('오늘의 컨셉','Today’s concept'):n('고른 컨셉','Your pick')
   b.innerHTML=`${ICONS.star}<span><small>${kind}</small> ${name(c)}</span> <b>${count}/4</b>`; b.dataset.done=count===4
@@ -328,7 +343,7 @@ function conceptDialog() {
   const album=h('div',{className:'album'})
   for (const x of CONCEPTS) { const b=h('button',{type:'button',onclick:()=>{ picked=x.id===today.id?null:{id:x.id,day:dayNumber()}; keep(); drawConcept(); conceptDialog() }},`<i>${x.id in stamps?ICONS.star:''}</i><span>${name(x)}</span>`); b.dataset.f='c'+x.id; b.dataset.got=x.id in stamps; b.setAttribute('aria-pressed',x===c); b.setAttribute('aria-label',name(x)+(x.id in stamps?n(', 스탬프 받음',', stamped'):'')); album.append(b) }
   sheetOf(c===today?n('오늘의 컨셉','Today’s concept'):n('고른 컨셉','Chosen concept'),[h('p',{className:'big',textContent:name(c)}),h('p',{textContent:t(...c.story)}),list,
-    h('h3',{textContent:n(`스탬프 ${Object.keys(stamps).length}/${CONCEPTS.length}`,`Stamps ${Object.keys(stamps).length}/${CONCEPTS.length}`)}),h('p',{className:'muted',textContent:n('다른 컨셉을 골라 도전해도 스탬프를 받아요. 오늘의 컨셉은 매일 오전 9시에 바뀌어요.','Pick any concept to earn its stamp. Today’s concept changes at 00:00 UTC.')}),album])
+    h('h3',{textContent:n(`스탬프 ${Object.keys(stamps).length}/${CONCEPTS.length}`,`Stamps ${Object.keys(stamps).length}/${CONCEPTS.length}`)}),h('p',{className:'muted',textContent:n('다른 컨셉을 골라 도전해도 스탬프를 받아요. 오늘의 컨셉은 매일 한국 시간 오전 9시에 바뀌어요.','Pick any concept to earn its stamp. Today’s concept changes at 00:00 UTC.')}),album])
 }
 
 function memberDialog() {
@@ -425,8 +440,9 @@ function draw() {
 function paintAll() { draw(); clearTimeout(pending); pending=setTimeout(keep,250) }
 // Large text or a short screen can leave no room for the parts list. Then the page scrolls instead of the list.
 let flow='', wasWide=0
+const beside=matchMedia('(min-width:680px) and (orientation:landscape),(min-width:980px)')
 function fit() {
-  const rem=el('ruler').offsetHeight, side=innerWidth>=680, tall=id=>el(id).offsetHeight
+  const rem=el('ruler').offsetHeight, side=beside.matches, tall=id=>el(id).offsetHeight
   const rest=innerHeight-document.querySelector('.bar').offsetHeight-(side?0:Math.max(248,innerHeight*.42))-tall('tabs')-tall('subrow')-Math.max(52,rem*3.2)-rem*3.4
   // A phone's address bar comes and goes while the page scrolls, so leaving takes more room than entering.
   const next=rest>=rem*6+(flow&&wasWide===innerWidth?100:0)?'':side?'panel':'page'; wasWide=innerWidth

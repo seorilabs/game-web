@@ -212,6 +212,31 @@ def menus(new, name):
     expect(p.locator('.targets')).to_have_count(0)
     assert abs(p.locator('#colors').bounding_box()['height']-height) < 1.5
 
+    # A part nobody can see says what covers it, whatever the pair, and the button brings it out. A part that shows stays quiet.
+    p.evaluate("""async()=>{ const {LOOK,freshShow}=await import('/src/closet/look.mjs'), {TABS,hidden}=await import('/src/closet/menu.mjs'), {covered}=await import('/src/closet/cover.mjs'), {changed}=await import('/src/closet/card.mjs')
+      const base=freshShow().members[0].look, items=TABS.flatMap(t=>t.items), at=(k,en)=>{ const i=LOOK[k][0].findIndex(o=>o.name[1]===en); if (i<0) throw new Error(k+' '+en); return i }
+      const why=async(k,look)=>{ const it=items.find(i=>i.key===k); return hidden(it,look)??await covered(it,look,changed) }
+      for (const [k,part,fix,...on] of [['wing','Tiny angel wings','back'],['wing','Half cape','back'],['tail','Puppy tail','back'],['glove','Watch','outer',['outer','Duffle coat']],['glove','Watch','sleeve',['sleeve','Long']],
+        ['belt','Utility belt','outer',['outer','Uniform jacket']],['tail','Bunny tail','outer',['outer','Cape']],['hairTop','Volume','hat',['hat','Beanie']],['sock','Leg warmers','wear/bottom',['bottom','Wide leg']],['sock','Leg warmers','wear/top',['bottom','None'],['top','Maxi dress']]]) {
+        const look={...base,[k]:at(k,part)}; for (const [s,en] of on) look[s]=at(s,en)
+        const w=await why(k,look); if ((w?.clear??w?.go)!==fix) throw new Error([k,part,fix,JSON.stringify(w)].join(' '))
+        if (w.clear&&await why(k,{...look,[w.clear]:w.value})) throw new Error('still hidden: '+part) }
+      // Under two layers the button takes them off one by one.
+      const deep={...base,glove:at('glove','Watch'),outer:at('outer','Duffle coat'),sleeve:at('sleeve','Long')}, one=await why('glove',deep), two=await why('glove',{...deep,[one.clear]:one.value})
+      if ([one.clear,two.clear].sort().join()!=='outer,sleeve'||await why('glove',{...deep,outer:0,[two.clear]:two.value,[one.clear]:one.value})) throw new Error('two layers')
+      for (const i of items) if (i.list&&i.key!=='earring') { const w=await why(i.key,base); if (w) throw new Error('false alarm '+i.key+' '+w.text[1]) } }""")
+    p.evaluate('localStorage.clear()'); p.reload()
+    # The line appears without pushing the parts from under the finger.
+    top = "document.querySelector('#grid [data-k=\"2\"]').getBoundingClientRect().top"
+    go(p, 'extra', 'wing'); was = p.evaluate(top); part(p, 2)
+    expect(p.locator('#hint')).to_contain_text('뒷머리')
+    assert abs(p.evaluate(top)-was) < 2
+    p.locator('#hint button').tap()
+    expect(p.locator('#hint')).to_be_hidden()
+    assert me(p)['wing'] == 2 and me(p)['back'] == 14
+    p.locator('#undo').tap()
+    expect(p.locator('#hint')).to_be_visible()
+
 
 def group(new, name):
     p = new()
@@ -563,6 +588,7 @@ def edges(new, name):
     c.locator('#dialog-close').tap()
     c.clock.run_for(40_000)
     assert c.locator('#concept span').inner_text() != today
+    expect(c.locator('#toast')).to_contain_text('날이 바뀌어')
 
     # The browser's own print gives the photo card; a failed share says what else to do.
     q = new(script=DICE+";Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('x','NotAllowedError')}})")
