@@ -89,6 +89,21 @@ textarea { font:inherit;color:var(--ink);width:100%;padding:10px;resize:vertical
   :focus-visible { outline-color:#ffcc85 }
 }
 
+/* Styling studio */
+#feature { width:min(1100px,92%);margin:0 auto clamp(38px,7vh,72px) }
+.feature { display:grid;grid-template-columns:1.25fr 1fr;align-items:center;border-radius:30px;overflow:hidden;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 0 var(--line);color:var(--ink);transition:transform .18s }
+.feature:hover { transform:translateY(-4px) }
+.feature img { display:block;width:100%;height:100%;object-fit:cover;min-height:270px }
+.feature>div { padding:24px clamp(20px,3vw,38px) }
+.feature h2 { margin:8px 0 10px;font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.05em;line-height:1.15 }
+.feature p { color:var(--muted);font-weight:500;line-height:1.6 }
+.feature .go { display:inline-block;margin-top:16px;color:var(--teal);font-weight:750 }
+@media (max-width:760px) {
+  .feature { grid-template-columns:1fr;border-radius:24px }
+  .feature img { height:auto;min-height:0;aspect-ratio:1200/630 }
+  .feature>div { padding:14px 18px 20px }
+}
+
 /* Game shelf */
 #games { width:min(1100px,92%);margin:0 auto 56px;scroll-margin:20px }
 #games h2 { font-size:1.55rem;margin:0 }
