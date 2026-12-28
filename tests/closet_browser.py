@@ -299,6 +299,16 @@ def group(new, name):
     assert len(look(q)['members']) == 5
     q.locator('#undo').tap()
     assert look(q)['members'] == got['members']
+    # A first visit starts from the friend's look, even after a reload saved the untouched starting member.
+    f = new()
+    f.goto(one)
+    f.wait_for_timeout(500)
+    f.reload()
+    expect(f.locator('#dialog')).to_contain_text('이 룩에서 시작해 볼까요?')
+    f.locator('#bring').tap()
+    f.wait_for_function("!location.hash")
+    assert [m['name'] for m in look(f)['members']] == ['하늘'*6]
+    f.context.close()
     q.goto(one[:-9])
     expect(q.locator('#toast')).to_contain_text('올바르지 않아요')
     expect(q.locator('#dialog')).not_to_be_visible()

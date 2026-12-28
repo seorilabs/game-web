@@ -398,16 +398,17 @@ async function copyLink() {
   catch { const d=el('dialog'); d.querySelector('.manual')?.remove(); const l=h('label',{className:'field manual'}), a=h('textarea',{readOnly:true,rows:3,value:url}); l.append(h('span',{textContent:n('아래 링크를 길게 눌러 복사하세요.','Press and hold to copy this link.')}),a); d.querySelector('.acts').after(l); a.focus(); a.select() }
 }
 
+// Nothing of one's own on stage yet, so a friend's look can simply take the place of the starting one.
+const untouched=()=>!past.length&&JSON.stringify(show)===JSON.stringify(freshShow())
 function guestDialog(guest) {
   const many=guest.members.length>1, full=show.members.length>=MAX_MEMBERS, who=many?guest.group||n(`멤버 ${guest.members.length}명`,`${guest.members.length} members`):guest.members[0].name||n('친구의 룩','A friend’s look')
   const text=many?n('내 스튜디오로 가져오면 지금 꾸미던 그룹 대신 들어와요. 되돌리기로 돌아올 수 있어요.','Bringing it in replaces your current group. You can undo it.'):full?n('멤버가 다 차서 지금 보고 있는 멤버 대신 들어와요. 되돌리기로 돌아올 수 있어요.','Your group is full, so it replaces the member on stage. You can undo it.'):n('내 그룹에 새 멤버로 들어와요.','It joins your group as a new member.')
   const go=button(n('이어서 꾸미기','Keep styling'),'pop',()=>{
-    const first=!saved&&!past.length
-    commit(many||first?guest:full?{...show,members:show.members.map((m,i)=>i===show.at?guest.members[0]:m)}:{...show,at:show.members.length,members:[...show.members,guest.members[0]]})
+    commit(many||untouched()?guest:full?{...show,members:show.members.map((m,i)=>i===show.at?guest.members[0]:m)}:{...show,at:show.members.length,members:[...show.members,guest.members[0]]})
     together=many; viewNow=null; el('dialog').close(); paintAll()
   })
   const acts=h('div',{className:'acts'}); acts.append(go,button(n('구경만 하기','Just looking'),'soft',()=>el('dialog').close())); go.id='bring'
-  sheetOf(n('친구가 룩을 보냈어요','A friend sent you a look'),[h('p',{className:'big',textContent:who}),h('img',{className:'preview '+(many?'poster':'card'),alt:n('받은 룩','The look you received'),src:src(cardSvg(guest,many?'poster':'card'))}),h('p',{className:'muted',textContent:saved||past.length?text:n('이 룩에서 시작해 볼까요?','Start from this look?')}),acts],'wide')
+  sheetOf(n('친구가 룩을 보냈어요','A friend sent you a look'),[h('p',{className:'big',textContent:who}),h('img',{className:'preview '+(many?'poster':'card'),alt:n('받은 룩','The look you received'),src:src(cardSvg(guest,many?'poster':'card'))}),h('p',{className:'muted',textContent:!untouched()?text:n('이 룩에서 시작해 볼까요?','Start from this look?')}),acts],'wide')
 }
 function readLink() {
   const code=location.hash.match(/^#c=(.*)$/)?.[1]; if (code==null) return
