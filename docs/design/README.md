@@ -19,6 +19,7 @@
 | 2026-12-28 | [두더지 굴길](2026-12-28-mini-burrow-line/design.md) · [테스트 계획](2026-12-28-mini-burrow-line/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #16](https://github.com/seorilabs/game-web/pull/16) |
 | 2026-12-28 | [데뷔 옷장](2026-12-28-debut-closet/design.md) · [테스트 계획](2026-12-28-debut-closet/test-plan.json) | 저장소 소유자 세션 요청, 사람 설계 승인 없음 | 세션 요청(2026-12-28)에서 제작과 배포 지시 | [PR #17](https://github.com/seorilabs/game-web/pull/17) |
 | 2026-12-28 | [언어별 주소와 검색](2026-12-28-language-urls/design.md) · [테스트 계획](2026-12-28-language-urls/test-plan.json) | 저장소 소유자가 추천안 1~3번 승인 | 세션 승인(2026-12-28)으로 병합과 웹 공개까지 | [PR #22](https://github.com/seorilabs/game-web/pull/22) |
+| 2026-12-29 | [개울 돌탑](2026-12-29-mini-brook-cairns/design.md) · [테스트 계획](2026-12-29-mini-brook-cairns/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #PRNUM](https://github.com/seorilabs/game-web/pull/PRNUM) |
 
 ## 예약 작업 미니게임의 공개 승인
 

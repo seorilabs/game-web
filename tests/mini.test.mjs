@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 fifteen direct entry points and daily challenge',()=>{
+test('AC-1 sixteen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1418,7 +1418,7 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
-  for(const id of ids.filter(id=>!['treetop-planks','burrow-line'].includes(id))) assert.equal((await load(id)).hold,undefined)
+  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns'].includes(id))) assert.equal((await load(id)).hold,undefined)
 })
 
 test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
@@ -1943,4 +1943,166 @@ test('burrow line AC-1 review fix: English hints say one soil tile, and the dig 
   assert.match(g.message({...n,path:[0,1],steps:1},en),/^1 soil tile left/)
   // A dark dashed ring on the light tile, not a pale one (review 2: contrast at least 3:1).
   assert.match(g.paint(ground(g.create(),[0,1,2],0),(k)=>k),/stroke="#4a2f17"[^>]*stroke-dasharray/)
+})
+
+const cairns = async () => (await import('../src/mini/brook-cairns.mjs')).default
+const lay = (s,stacks) => Object.assign(s,{stacks:stacks.map(x=>[...x]),held:null,history:[],score:0,phase:'running',note:'',nudge:0})
+// Test-side search for a way to sort every cairn, so each new board is known to be solvable.
+function sortable(stacks){
+  const seen=new Set()
+  const go=st=>{
+    if(st.every(x=>!x.length||x.length===4&&x.every(c=>c===x[0]))) return true
+    const key=st.map(x=>x.join('')).sort().join('|')
+    if(seen.has(key)) return false
+    seen.add(key)
+    for(let a=0;a<st.length;a++) for(let b=0;b<st.length;b++){
+      const from=st[a],to=st[b]
+      if(a===b||!from.length||to.length>=4||to.length&&to.at(-1)!==from.at(-1)) continue
+      to.push(from.pop())
+      const ok=go(st)
+      from.push(to.pop())
+      if(ok) return true
+    }
+    return false
+  }
+  return go(stacks.map(x=>[...x]))
+}
+
+test('brook cairns AC-1 starts still with five colors of four stones, two empty cairns and a board that can be sorted',async()=>{
+  const g=await cairns()
+  assert.equal(g.lower,true)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  assert.equal(g.slide,true)
+  assert.equal(g.settle,600)
+  assert.equal(g.hold,600)
+  for(let k=0;k<60;k++){
+    const s=g.create()
+    assert.deepEqual([s.phase,s.score,s.held,s.history.length],['running',0,null,0])
+    assert.equal(s.stacks.length,7)
+    assert.deepEqual(s.stacks.map(x=>x.length),[4,4,4,4,4,0,0])
+    assert.deepEqual(s.stacks.flat().sort().join(''),'11112222333344445555')
+    assert.ok(s.stacks.slice(0,5).every(x=>new Set(x).size>1),'no cairn starts sorted')
+    assert.ok(sortable(s.stacks),'board '+k+' can be sorted')
+  }
+})
+
+test('brook cairns AC-2 a stone goes on its own color or an empty cairn and counts once',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1,2],[3,1],[2,2,2,2],[3],[],[1,3,1,3],[]])
+  g.move(s,'pick',1)
+  assert.deepEqual([s.held,s.score],[0,0],'the top stone is lifted, nothing moves yet')
+  g.move(s,'pick',3)
+  assert.deepEqual([s.held,s.note,s.score],[0,'full',0],'a full cairn keeps the stone in hand')
+  g.move(s,'pick',4)
+  assert.deepEqual([s.held,s.note,s.score],[0,'color',0],'a different color keeps the stone in hand')
+  g.move(s,'pick',5)
+  assert.deepEqual([s.stacks[0],s.stacks[4],s.held,s.score],[[1],[2],null,1])
+  g.move(s,'pick',2)
+  g.move(s,'pick',1)
+  assert.deepEqual([s.stacks[0],s.stacks[1],s.score],[[1,1],[3],2],'onto the same color')
+  g.move(s,'pick',5)
+  g.move(s,'pick',5)
+  assert.deepEqual([s.held,s.note,s.score,s.stacks[4]],[null,'drop',2,[2]],'the same cairn puts the stone back for free')
+  g.move(s,'pick',7)
+  assert.deepEqual([s.held,s.note],[null,'empty'],'an empty cairn has nothing to lift')
+  g.move(s,'pick',5)
+  g.move(s,'drop')
+  assert.deepEqual([s.held,s.score],[null,2],'Escape puts the stone back')
+  assert.deepEqual(s.history,[[0,4],[1,0]])
+})
+
+test('brook cairns AC-2 undo takes back the last move and counts as a move',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1,2],[2],[],[],[],[],[]])
+  g.move(s,'undo')
+  assert.deepEqual([s.note,s.score],['none',0])
+  g.move(s,'pick',1)
+  g.move(s,'pick',2)
+  assert.deepEqual([s.stacks[0],s.stacks[1],s.score],[[1],[2,2],1])
+  g.move(s,'pick',1)
+  g.move(s,'pick','undo')
+  assert.deepEqual([s.stacks[0],s.stacks[1],s.held,s.score,s.note],[[1,2],[2],null,2,'undo'])
+  assert.deepEqual(s.history,[])
+})
+
+test('brook cairns AC-2 sorting the last stone wins once and later input is ignored',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1,1,1,2],[2,2,2],[3,3,3,3],[4,4,4,4],[5,5,5,5],[1],[]])
+  g.move(s,'pick',1)
+  g.move(s,'pick',2)
+  assert.equal(s.phase,'running')
+  g.move(s,'pick',6)
+  g.move(s,'pick',1)
+  assert.deepEqual([s.phase,s.score],['won',2])
+  for(const [a,c] of [['pick',1],['undo'],['pick',7]]) g.move(s,a,c)
+  assert.deepEqual([s.phase,s.score,s.held],['won',2,null])
+  assert.equal(g.display(s,k=>k),'2번 옮김')
+})
+
+test('brook cairns AC-2 a board with nowhere to put a stone says to undo',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1,2,3,1],[2,3,4,2],[3,4,1,3],[4,1,2,4],[1,2,3,1],[2,3,4,2],[1,1,5]])
+  s.history=[[5,6]]
+  assert.equal(g.stuck(s),true)
+  assert.match(g.message(s,k=>k),/막혔어요/)
+  assert.match(g.message(s,(_,e)=>e),/Stuck/)
+  const free=lay(g.create(),[[1,2],[2],[],[],[],[],[]])
+  assert.equal(g.stuck(free),false)
+})
+
+test('brook cairns AC-2 bad input changes nothing',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1,2],[2],[],[],[],[],[]])
+  for(const [a,c] of [['pick',0],['pick',8],['pick',2.5],['pick','3'],['pick',null],['start'],['left'],['flap'],['pad',3],['check'],['drop']]){
+    const before=JSON.stringify(s)
+    g.move(s,a,c)
+    assert.equal(JSON.stringify(s),before,a+' '+c)
+  }
+})
+
+test('brook cairns AC-3 number keys pick cairns, Backspace undoes, Escape puts back, other keys are free',async()=>{
+  const g=await cairns(),s=g.create()
+  const key=(code,target={})=>g.key({code,key:code,target},s)
+  assert.deepEqual(['Digit1','Digit4','Digit7','Numpad1','Numpad7'].map(c=>key(c)),[1,4,7,1,7])
+  assert.equal(key('Backspace'),'undo')
+  assert.equal(key('Escape'),'drop')
+  for(const code of ['Digit8','Digit0','Enter','Space','KeyP','Tab','ArrowLeft']) assert.equal(key(code),undefined,code)
+})
+
+test('brook cairns AC-1 labels, display, units and hints in both languages',async()=>{
+  const g=await cairns(),s=lay(g.create(),[[1,2],[3,1],[2,2,2,2],[3],[],[1,3,1,3],[]])
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'0번 옮김')
+  assert.equal(g.display(s,en),'0 moves')
+  assert.equal(g.units(1,en),'1 move')
+  assert.equal(g.units(12,ko),'12번')
+  assert.match(g.message(s,ko),/맨 위 돌/)
+  const goal=files('play/brook-cairns/index.html').match(/id="goal"[^>]*>([^<]*)/)[1]
+  assert.ok(!g.message(s,ko).includes(goal.split('.')[0]),'the hint does not repeat the goal')
+  let html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick=/g)||[]).length,7)
+  assert.match(html,/aria-label="1번 돌탑 · 아래부터 빨강, 노랑 · 맨 위 노랑"/)
+  assert.match(html,/aria-label="3번 돌탑 · 아래부터 노랑, 노랑, 노랑, 노랑 · 맨 위 노랑 · 완성"/)
+  assert.match(html,/aria-label="5번 돌탑 · 비었음"/)
+  assert.match(g.paint(s,en),/aria-label="Cairn 1 · bottom up red, yellow · top yellow"/)
+  assert.match(html,/data-stacks="12,31,2222,3,,1313,"/)
+  g.move(s,'pick',1)
+  html=g.paint(s,ko)
+  assert.match(html,/aria-label="1번 돌탑 · [^"]*· 노랑 돌을 들었음"/)
+  assert.match(html,/aria-pressed="true"/)
+  assert.match(g.message(s,ko),/1번 돌탑의 노랑 돌을 들었어요/)
+  assert.match(g.message(s,en),/lifted the yellow stone from cairn 1/i)
+  g.move(s,'pick',4)
+  assert.match(g.message(s,ko),/노랑 돌은 노랑 돌 위나 빈 돌탑/)
+  assert.match(g.message(s,en),/yellow stone only goes on a yellow stone or an empty cairn/i)
+  g.move(s,'pick',3)
+  assert.match(g.message(s,ko),/꽉 찼어요/)
+  g.move(s,'pick',5)
+  assert.match(g.message(s,ko),/완성한 돌탑 1 \/ 5/)
+  assert.match(g.message(s,en),/1 of 5 cairns sorted/)
+  g.move(s,'undo')
+  assert.match(g.message(s,ko),/한 수 되돌렸어요/)
+  g.move(s,'pick',7)
+  assert.match(g.message(s,ko),/빈 돌탑에는/)
+  assert.match(html,/data-act="undo"/)
+  assert.doesNotMatch(html,/https?:(?!\/\/www\.w3\.org)/)
+  assert.doesNotMatch(files('play/brook-cairns/index.html'),/https?:/)
+  assert.match(files('play/brook-cairns/index.html'),/data-game="brook-cairns"/)
+  assert.ok(files('index.html').includes('href="play/brook-cairns/"'))
 })

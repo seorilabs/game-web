@@ -1,4 +1,4 @@
-"""Fifteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Sixteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -48,7 +48,8 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'solitaire':('48 / 52 · 288 moves','48 / 52 · 288수'),'bricks':('3 lives · 31 / 32','기회 3번 · 31 / 32'),
   'acorn-peek':('38 squirrels fed','다람쥐 38마리'),'grove-slide':('288 moves','288번 이동'),
   'meadow-bloom':('Moves 22 / 25','이동 22 / 25'),'treetop-planks':('Floor 30 · 60 pts','30층 · 60점'),
-  'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44')}
+  'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44'),
+  'brook-cairns':('188 moves','188번 옮김')}
 
 
 def still(browser,name):
@@ -102,7 +103,9 @@ def fixtures():
                # Five presses, around leaves 6, 8, 12, 16 and 18.
                'firefly-wake':[.5]+shuffled(list(range(25)),FIREFLIES+[k for k in range(25) if k not in FIREFLIES]),
                # One fixed meadow of soil and rocks; the test reads it from the board and digs it.
-               'burrow-line':[.5]+[.3,.7,.1,.9,.5,.2,.8]*120}
+               'burrow-line':[.5]+[.3,.7,.1,.9,.5,.2,.8]*120,
+               # One fixed riverbank; the test reads the cairns from the board and sorts them.
+               'brook-cairns':[.3,.7,.1,.9,.5,.2,.8,.6,.4]*60}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/').at(-2)]
         if(!seq)return
@@ -274,7 +277,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all fifteen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all sixteen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -1577,6 +1580,181 @@ def burrow(browser,name):
     p.close()
     print(name,'PASS burrow line first dig, far tile, step back, keys, language, win, new round, record and blocked storage',flush=True)
 
+
+def sort_cairns(stacks):
+    """Moves (from, to), counted from 0, that sort every cairn, found by trying each legal move in turn."""
+    seen=set()
+    moves=[]
+    def go(st):
+        if all(not x or len(x)==4 and len(set(x))==1 for x in st):
+            return True
+        key='|'.join(sorted(''.join(map(str,x)) for x in st))
+        if key in seen:
+            return False
+        seen.add(key)
+        for a,src in enumerate(st):
+            if not src or len(src)==4 and len(set(src))==1:
+                continue
+            for b,dst in enumerate(st):
+                if a==b or len(dst)>=4 or dst and dst[-1]!=src[-1] or not dst and len(set(src))==1:
+                    continue
+                dst.append(src.pop())
+                moves.append((a,b))
+                if go(st):
+                    return True
+                moves.pop()
+                src.append(dst.pop())
+        return False
+    assert go([list(x) for x in stacks])
+    return moves
+
+
+def cairns(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    cairn=lambda n:tab('#mini-board [data-pick="'+str(n+1)+'"]')
+    stacks=lambda:[[int(c) for c in x] for x in tab('.cairns').get_attribute('data-stacks').split(',')]
+    p.goto(BASE+'/play/brook-cairns/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(7)
+    start=stacks()
+    assert [len(x) for x in start]==[4,4,4,4,4,0,0],start
+    expect(tab('#score')).to_contain_text('0번 옮김')
+    expect(tab('#help')).to_contain_text('맨 위 돌')
+    goal=tab('#goal').inner_text()
+    assert goal.split('.')[0] not in tab('#help').inner_text(),'the first hint does not repeat the goal'
+    p.wait_for_timeout(600)
+    assert stacks()==start,'nothing moves before the first tap'
+    capture(p,name+'-cairns-ready')
+    # An empty cairn only explains, a cairn lifts its top stone, a wrong cairn keeps it in hand.
+    cairn(6).tap()
+    expect(tab('#help')).to_contain_text('빈 돌탑에는')
+    cairn(0).tap()
+    expect(cairn(0)).to_have_attribute('aria-pressed','true')
+    expect(tab('#help')).to_contain_text('1번 돌탑의')
+    cairn(1).tap()
+    expect(tab('#help')).to_contain_text('꽉 찼어요')
+    expect(tab('#score')).to_contain_text('0번 옮김')
+    capture(p,name+'-cairns-held')
+    # The language changes and the stone stays in hand.
+    tab('#language').click()
+    expect(tab('#help')).to_contain_text('full')
+    expect(cairn(0)).to_have_attribute('aria-pressed','true')
+    tab('#language').click()
+    cairn(5).tap()
+    expect(tab('#score')).to_contain_text('1번 옮김')
+    assert stacks()[5]==[start[0][-1]]
+    # A stone of another color stays in hand on a cairn of a different color, and its own cairn puts it back.
+    wrong=next(b for b in range(1,5) if start[b][-1]!=start[0][-1])
+    cairn(wrong).tap()
+    cairn(5).tap()
+    expect(tab('#help')).to_contain_text('돌 위나 빈 돌탑')
+    expect(cairn(wrong)).to_have_attribute('aria-pressed','true')
+    cairn(wrong).tap()
+    expect(cairn(wrong)).to_have_attribute('aria-pressed','false')
+    expect(tab('#score')).to_contain_text('1번 옮김')
+    # Undo puts it back and counts as a move.
+    tab('[data-act="undo"]').tap()
+    expect(tab('#score')).to_contain_text('2번 옮김')
+    expect(tab('#help')).to_contain_text('한 수 되돌렸어요')
+    assert stacks()==start
+    # Number keys pick cairns; a held key picks once, Escape puts the stone back, Backspace undoes.
+    tab('#mini-board').focus()
+    for _ in range(3):
+        p.keyboard.down('Digit2')
+    p.keyboard.up('Digit2')
+    expect(cairn(1)).to_have_attribute('aria-pressed','true')
+    p.keyboard.press('Escape')
+    expect(cairn(1)).to_have_attribute('aria-pressed','false')
+    p.keyboard.press('Digit2')
+    p.keyboard.press('Digit7')
+    expect(tab('#score')).to_contain_text('3번 옮김')
+    p.keyboard.press('Backspace')
+    expect(tab('#score')).to_contain_text('4번 옮김')
+    assert stacks()==start
+    # A held Enter on a focused cairn picks once.
+    cairn(2).focus()
+    for _ in range(3):
+        p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(cairn(2)).to_have_attribute('aria-pressed','true')
+    cairn(2).press('Enter')
+    expect(cairn(2)).to_have_attribute('aria-pressed','false')
+    plan=sort_cairns(start)
+    for a,b in plan[:-1]:
+        cairn(a).tap()
+        cairn(b).tap()
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the last cairn must not press the result dialog that opens under the finger.
+    a,b=plan[-1]
+    cairn(a).tap()
+    cairn(b).scroll_into_view_if_needed()
+    box=cairn(b).bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/brook-cairns/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    total=len(plan)+4
+    expect(tab('#result')).to_contain_text(str(total)+'번 옮김')
+    capture(p,name+'-cairns-result')
+    p.wait_for_timeout(400)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0번 옮김')
+    expect(tab('#best')).to_contain_text(str(total)+'번')
+    p.reload()
+    expect(tab('#best')).to_contain_text(str(total)+'번')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text(str(total)+' moves')
+    tab('#language').click()
+    # A new round on a narrow screen, sorted straight with the keyboard, lowers the best score.
+    p.set_viewport_size({'width':320,'height':568})
+    layout(p)
+    plan=sort_cairns(stacks())
+    tab('#mini-board').focus()
+    for a,b in plan[:-1]:
+        p.keyboard.press('Digit'+str(a+1))
+        p.keyboard.press('Digit'+str(b+1))
+    a,b=plan[-1]
+    p.keyboard.press('Digit'+str(a+1))
+    # A quick second Enter on the last cairn does not press Play again on the result dialog.
+    cairn(b).focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(120)
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(200)
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#result')).to_contain_text(str(len(plan))+'번 옮김')
+    layout(p)
+    p.wait_for_timeout(600)
+    p.set_viewport_size({'width':390,'height':844})
+    if len(plan)<total:
+        expect(tab('#best')).to_contain_text(str(len(plan))+'번')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('0번 옮김')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    a,b=sort_cairns(stacks())[0]
+    cairn(a).tap()
+    cairn(b).tap()
+    expect(tab('#score')).to_contain_text('1번 옮김')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS brook cairns first lift, wrong cairn, undo, keys, language, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -1593,5 +1771,6 @@ if __name__=='__main__':
                 berry(browser,engine.name)
                 firefly(browser,engine.name)
                 burrow(browser,engine.name)
+                cairns(browser,engine.name)
             finally:
                 browser.close()
