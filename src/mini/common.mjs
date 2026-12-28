@@ -78,7 +78,8 @@ function end(){
   dialog.classList.toggle('won',win)
   el('outcome').textContent=win?t('성공했어요!','You did it!'):
     id==='mines'?t('지뢰를 밟았어요','You hit a mine'):t('이번 판 끝!','Game over')
-  el('result').textContent=game.display(state,t)
+  // The score badge sits above the board, so a longer ending belongs in the dialog only.
+  el('result').textContent=(game.result??game.display)(state,t)
   el('summary').textContent=stat.best===null?'':t('최고 기록 ','Best ')+value(stat.best)
   if(first){ dialog.showModal(); opened=performance.now() }
 }
@@ -133,6 +134,12 @@ function render(redraw=true){
   renderControls()
   const hint=help()
   if(el('help').textContent!==hint) el('help').textContent=hint
+  // Both languages of a live hint, for games that keep it above the board (mini.css).
+  const both=el('help').dataset
+  if(game.message&&!done()){
+    both.ko=game.message(state,ko=>ko)
+    both.en=game.message(state,(_,en)=>en)
+  } else { delete both.ko; delete both.en }
   el('score').textContent=game.display(state,t)
   el('best').textContent=t('최고 기록 ','Best ')+(stat.best===null?'—':value(stat.best))
   el('warning').hidden=!stat.temporary

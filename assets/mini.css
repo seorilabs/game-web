@@ -12,6 +12,11 @@ header { max-width:1100px;width:100% }
 #score { grid-column:2;align-self:center;max-width:43vw }
 #score,#best { font-weight:800;background:#fffef2;box-shadow:0 3px #abc8a3;border:1px solid #cbdebe;border-radius:24px;padding:6px 12px;font-size:.91rem;font-variant-numeric:tabular-nums }
 #goal { font-weight:560;letter-spacing:-.018em }
+/* Text above the board is always as tall as its longer language: the other one lies hidden behind it, so the
+   board does not move when the language changes. */
+#goal,[data-game="forest-peddler"] #help { display:flow-root }
+#goal::before,[data-game="forest-peddler"] #help::before { content:attr(data-en);float:left;width:100%;margin-right:-100%;visibility:hidden }
+:root[lang="en"] #goal::before,:root[lang="en"] [data-game="forest-peddler"] #help::before { content:attr(data-ko) }
 #help,#warning { font-size:.92rem;color:#315e50 }
 #warning { background:#ffedb4;padding:8px;border-radius:10px;color:#604c11 }
 #help:empty,#controls:empty { display:none }
@@ -85,6 +90,7 @@ dialog a,#inspect { padding:0 12px }
   .mini { padding:13px 10px 17px;gap:10px;margin:12px auto;border-radius:18px }
   .rack { gap:3px }
   #score,#best { font-size:.85rem;padding:5px 9px }
+  #score { max-width:54vw }
   #controls { gap:6px }
   .arrows { gap:4px }
   #controls .primary { padding:9px 8px }
@@ -92,6 +98,8 @@ dialog a,#inspect { padding:0 12px }
   [data-game="solitaire"] #mini-board { padding:10px 4px }
   [data-game="mines"] #mini-board { gap:3px;padding:5px 5px 8px }
 }
+/* The title and the longest score still share one line on the narrowest phones. */
+@media(max-width:340px) { .mini h1 { font-size:1.08rem } }
 @media(prefers-reduced-motion:reduce) { *,*::after { animation:none!important } }
 
 /* Keep the playfield and controls in view together on short screens. */

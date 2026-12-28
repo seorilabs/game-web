@@ -10,6 +10,7 @@ const flowers=[null,
   {fill:'#3fa66a',dark:'#25724a',ko:'초록',en:'green',shape:'M-8 8Q-8-8 8-8Q8 8-8 8Z'}]
 // Used when the random board is too plain to be a fair puzzle; a greedy run clears it in 15.
 const SPARE_BOARD='3252513332234224111321153411551355344124452244311323444453443221542335335241353351132525452424325155'
+const tally=(s,t)=>t(`이동 ${s.score} / ${s.limit}`,`Moves ${s.score} / ${s.limit}`)
 const pad=['Numpad1','Numpad2','Numpad3','Numpad4','Numpad5']
 
 const near=i=>[i-SIZE,i+SIZE,i%SIZE?i-1:-1,i%SIZE<SIZE-1?i+1:-1].filter(n=>n>=0&&n<ALL)
@@ -79,11 +80,11 @@ export default {
     if(after===ALL) s.phase='won'
     else if(s.score>=s.limit) s.phase='lost'
   },
-  display(s,t){
-    const moves=t(`이동 ${s.score} / ${s.limit}`,`Moves ${s.score} / ${s.limit}`)
-    if(s.phase!=='lost') return moves
+  display:tally,
+  result(s,t){
+    if(s.phase!=='lost') return tally(s,t)
     const size=patch(s.cells).size
-    return moves+t(` · 꽃밭 ${size} / 100칸`,` · patch ${size} of 100`)
+    return tally(s,t)+t(` · 꽃밭 ${size} / 100칸`,` · patch ${size} of 100`)
   },
   units:(n,t)=>t(n+'번',n+(n===1?' move':' moves')),
   message(s,t){

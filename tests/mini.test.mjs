@@ -1208,13 +1208,14 @@ test('meadow bloom AC-2 running out of moves ends the round and ignores later in
   g.move(s,'pick',3)
   assert.deepEqual(s.cells,cells)
   assert.equal(s.score,3)
-  assert.equal(g.display(s,ko=>ko),'이동 3 / 3 · 꽃밭 40 / 100칸')
+  assert.equal(g.result(s,ko=>ko),'이동 3 / 3 · 꽃밭 40 / 100칸')
+  assert.equal(g.display(s,ko=>ko),'이동 3 / 3')
   // A finished board stays readable but its flower buttons are off.
   assert.equal((g.paint(s,ko=>ko).match(/<button[^>]* disabled/g)||[]).length,5)
   // Only a quick second tap right after the result opens is held back, through an opt-in hook.
   assert.equal(g.views,undefined)
   assert.ok(g.settle>=400&&g.settle<=800)
-  assert.equal(g.display(s,(_,en)=>en),'Moves 3 / 3 · patch 40 of 100')
+  assert.equal(g.result(s,(_,en)=>en),'Moves 3 / 3 · patch 40 of 100')
 })
 
 test('meadow bloom AC-2 greedy play always fits the limit',async()=>{
@@ -1562,8 +1563,9 @@ test('berry lock AC-2 eight misses end the round, reveal the lock and ignore lat
   assert.equal(s.phase,'lost')
   assert.equal(s.rows.length,8)
   assert.match(g.paint(s,k=>k),/data-secret="1234"/)
-  assert.match(g.display(s,k=>k),/정답 딸기 · 귤 · 레몬 · 청사과/)
-  assert.match(g.display(s,(_,e)=>e),/Answer strawberry · tangerine · lemon · green apple/)
+  assert.match(g.result(s,k=>k),/정답 딸기 · 귤 · 레몬 · 청사과/)
+  assert.match(g.result(s,(_,e)=>e),/Answer strawberry · tangerine · lemon · green apple/)
+  assert.equal(g.display(s,k=>k),'시도 8 / 8')
 })
 
 test('berry lock AC-3 number keys pick fruits, Backspace erases, Enter checks only off buttons',async()=>{
@@ -1679,11 +1681,12 @@ test('firefly wake AC-2 waking every firefly wins once and ignores later input',
   g.move(s,'pick',12)
   assert.equal(s.score,3)
   assert.ok(s.lit.every(Boolean))
-  assert.match(g.display(s,k=>k),/최소로/)
+  assert.match(g.result(s,k=>k),/최소로/)
+  assert.doesNotMatch(g.display(s,k=>k),/최소로/)
   const slow=glow(g.create(),dark(7))
   for(const at of [0,0,7]) g.move(slow,'pick',at)
   assert.deepEqual([slow.phase,slow.score],['won',3])
-  assert.doesNotMatch(g.display(slow,k=>k),/최소로/)
+  assert.doesNotMatch(g.result(slow,k=>k),/최소로/)
 })
 
 test('firefly wake AC-2 bad input changes nothing',async()=>{

@@ -10,6 +10,7 @@ const awake=s=>s.lit.filter(Boolean).length
 const where=(at,t)=>t(`${Math.floor(at/SIZE)+1}줄 ${at%SIZE+1}칸`,`Row ${Math.floor(at/SIZE)+1}, leaf ${at%SIZE+1}`)
 const label=(s,at,t)=>where(at,t)+' · '+(s.lit[at]?t('깨어 있음','awake'):t('잠듦','asleep'))
 const presses=(n,t)=>t(n+'번',n+(n===1?' press':' presses'))
+const tally=(s,t)=>t(`${s.score}번 누름 · 최소 ${s.par}번`,`${s.score} ${s.score===1?'press':'presses'} · least ${s.par}`)
 
 // Fewest presses that wake every firefly: try each top row, then press under every dark leaf down the board.
 function least(lit){
@@ -82,10 +83,8 @@ export default {
     s.score++
     if(s.lit.every(Boolean)) s.phase='won'
   },
-  display(s,t){
-    const text=t(`${s.score}번 누름 · 최소 ${s.par}번`,`${s.score} ${s.score===1?'press':'presses'} · least ${s.par}`)
-    return s.phase==='won'&&s.score<=s.par?text+t(' · 최소로 성공',' · fewest possible'):text
-  },
+  display:tally,
+  result:(s,t)=>tally(s,t)+(s.phase==='won'&&s.score<=s.par?t(' · 최소로 성공',' · fewest possible'):''),
   units:presses,
   message(s,t){
     const keys=globalThis.matchMedia?.('(pointer:fine)').matches
