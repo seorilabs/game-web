@@ -10,17 +10,13 @@ box.id = 'stats'
 
 function count() {
   window['ga-disable-'+ID] = choice!=='yes'
-  if (choice!=='yes') {
-    for (const name of ['_ga','_ga_'+ID.slice(2)]) document.cookie = name+'=; Max-Age=0; Path=/'
-    return
-  }
-  if (loaded || location.hostname!=='game.seorilabs.com') return
+  if (choice!=='yes' || loaded || location.hostname!=='game.seorilabs.com') return
   loaded = true
   window.dataLayer = []
   function gtag() { window.dataLayer.push(arguments) }
   gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'})
   gtag('js',new Date())
-  gtag('config',ID,{cookie_domain:'none',allow_google_signals:false,allow_ad_personalization_signals:false})
+  gtag('config',ID,{allow_google_signals:false,allow_ad_personalization_signals:false})
   document.head.append(Object.assign(document.createElement('script'),{async:true,src:'https://www.googletagmanager.com/gtag/js?id='+ID}))
 }
 
@@ -40,6 +36,8 @@ export function stats(t) {
       choice = target.id.slice(6)
       try { localStorage.setItem(KEY,choice) } catch { /* The choice still holds on this page. */ }
       count()
+      // The tag keeps its cookies on all of seorilabs.com. Only saying no here removes them: www asks for itself.
+      if (choice==='no') for (const name of ['_ga','_ga_'+ID.slice(2)]) document.cookie = name+'=; Max-Age=0; Path=/; Domain=.seorilabs.com'
     }
     stats(t)
     box.querySelector('button').focus({preventScroll:true})
