@@ -48,4 +48,4 @@ python3 tests/closet_browser.py
 
 ## 공개
 
-[승인된 설계와 테스트 계획](docs/design/README.md)을 따른다. PR은 정적 검사만 한다. 매일 미니게임 예약 작업이 연 `auto/mini-*` PR이 main에 병합되면 정적 검사를 통과한 병합 커밋을 개발 검수 근거 없이 바로 게시한다. 이는 중앙 계약 `scheduledWebDeployException`에 등록된 예외다. 그 밖의 main 반영은 정적 검사만 한다. 이때는 최종 커밋의 검수 근거를 비공개 draft Release `development-evidence`에 등록한 다음 main의 Seori Arcade 워크플로를 수동 실행하고, 중앙 웹 검증을 통과해야 게시한다. 게시 대상은 첫 화면과 404, assets, src, play뿐이다. 공개 주소의 HTTPS, 날짜 링크, 완주 기록과 공유, 존재하지 않는 경로를 확인한다.
+[승인된 설계와 테스트 계획](docs/design/README.md)을 따른다. PR이 main에 병합되면 `Seori Arcade` 워크플로가 `test`를 통과한 커밋을 바로 게시한다. 브랜치 이름과 작업 환경(로컬, 클라우드 세션, 예약 작업)은 가리지 않는다. 검수 근거 파일, Release, 태그, 수동 실행은 필요 없다. 이는 중앙 계약 `webDeployException`에 등록된 예외다. 병합이 곧 공개이므로 위의 브라우저 검사와 설계에 적은 검수는 병합 전에 마친다. 게시만 실패했으면 main에서 워크플로를 수동 실행해 다시 게시한다. 게시 대상은 첫 화면과 404, assets, src, play뿐이다. 게시한 뒤 공개 주소의 HTTPS, 날짜 링크, 완주 기록과 공유, 존재하지 않는 경로를 확인한다.

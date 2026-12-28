@@ -22,65 +22,12 @@ jobs:
           check-latest: false
       - run: node --test tests/*.test.mjs
 
-  # Only the merge of a daily mini-game pull request (auto/mini-*) deploys on push,
-  # without development evidence. Central exception: seorilabs/.github
-  # contracts/development-workflow.yaml, scheduledWebDeployException.
-  route:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: seorilabs-x64
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      scheduled: ${{ steps.merge.outputs.scheduled }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24.16.0
-          check-latest: false
-      - id: merge
-        name: Check whether this push merged a daily mini-game pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node .github/scripts/scheduled-merge.mjs
-
-  verify:
-    needs: test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    runs-on: seorilabs-x64
-    timeout-minutes: 10
-    permissions:
-      contents: write # Required to read draft Release assets. No candidate scripts run here.
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: seorilabs/.github
-          ref: main
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24.16.0
-          check-latest: false
-      - run: npm ci --ignore-scripts --no-audit
-      - name: Verify full regression and approval for this exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node scripts/release/verify-development-evidence.mjs \
-            --repo "$GITHUB_REPOSITORY" --tag development-evidence \
-            --sha "$GITHUB_SHA" --target web --phase before-deploy
-
+  # Every commit on main deploys once the tests pass, without development evidence.
+  # Central exception: seorilabs/.github contracts/development-workflow.yaml,
+  # webDeployException. A manual run on main deploys the same way.
   package:
-    needs: [route, verify]
-    if: >-
-      !cancelled() &&
-      (needs.verify.result == 'success' ||
-       (needs.route.result == 'success' && needs.route.outputs.scheduled == 'true'))
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: seorilabs-x64
     timeout-minutes: 8
     steps:
@@ -96,8 +43,6 @@ jobs:
 
   publish:
     needs: package
-    # Without this, the skipped route or verify job upstream would skip publish too.
-    if: ${{ !cancelled() && needs.package.result == 'success' }}
     runs-on: seorilabs-x64
     timeout-minutes: 10
     permissions:
