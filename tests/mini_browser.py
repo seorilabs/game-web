@@ -24,6 +24,48 @@ def layout(p):
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),p.url
 
 
+def steady(p,texts=((),())):
+    """The board keeps its place when the language changes or the score badge gets longer.
+
+    Only redrawn text counts: right after a resize WebKit can keep the old height of the forest peddler's news.
+    """
+    board=p.locator('#mini-board')
+    top=lambda:board.evaluate('b=>b.getBoundingClientRect().top+scrollY')
+    tops=[]
+    for long in texts:
+        p.locator('#language').click()
+        tops.append(top())
+        for text in long:
+            p.locator('#score').evaluate('(badge,text)=>{badge.textContent=text}',text)
+            tops.append(top())
+    assert max(tops)-min(tops)<1,(p.url,p.viewport_size,tops)
+
+
+# The longest score badge a live round reaches, in English and in Korean.
+LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 pairs · 28 tries','7 / 8쌍 · 28회'),
+  'solitaire':('48 / 52 · 288 moves','48 / 52 · 288수'),'bricks':('3 lives · 31 / 32','기회 3번 · 31 / 32'),
+  'acorn-peek':('38 squirrels fed','다람쥐 38마리'),'grove-slide':('288 moves','288번 이동'),
+  'meadow-bloom':('Moves 22 / 25','이동 22 / 25'),'treetop-planks':('Floor 28 · 128 pts','28층 · 128점'),
+  'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44')}
+
+
+def still(browser,name):
+    # Every game built on the shared page, including ones added later.
+    games=[f.parent.name for f in sorted((Path(__file__).parents[1]/'play').glob('*/index.html')) if 'mini/common.mjs' in f.read_text()]
+    assert set(GAMES)<=set(games),games
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    for game in games:
+        p.goto(BASE+'/play/'+game+'/')
+        p.locator('#mini-board').wait_for()
+        for width in (*range(320,431,10),480,600,768,1280):
+            p.set_viewport_size({'width':width,'height':844})
+            layout(p)
+            steady(p,[(text,) for text in LONG.get(game,())] or ((),()))
+    p.close()
+    print(name,'PASS the board stays put in both languages at every width in '+str(len(games))+' games',flush=True)
+
+
 def shuffled(values, target):
     result=[]
     for i in range(len(values)-1,0,-1):
@@ -497,6 +539,10 @@ def peddler(browser,name):
     expect(tab('#score')).to_have_text('Day 3 / 30')
     expect(tab('.purse')).to_contain_text('Purse')
     tab('#language').click()
+    # The news above the board wraps differently per language; the board stays put.
+    for width in (320,375,390):
+        p.set_viewport_size({'width':width,'height':844})
+        steady(p,((),()))
     good(7).tap()
     act('ok').tap()
     expect(tab('#help')).to_contain_text('10,700')
@@ -923,6 +969,9 @@ def meadow(browser,name):
     expect(tab('dialog')).to_be_visible()
     assert p.url==BASE+'/play/meadow-bloom/'
     expect(tab('#outcome')).to_contain_text('끝')
+    # Only the result dialog adds the patch size, so the badge stays on one line and the finished board stays put.
+    expect(tab('#result')).to_contain_text('칸')
+    expect(tab('#score')).to_have_text('이동 '+str(left)+' / '+str(left))
     expect(tab('#mini-board .swatch:disabled')).to_have_count(5)
     p.set_viewport_size({'width':390,'height':844})
     expect(tab('#best')).to_contain_text(str(moves)+'번')
@@ -1197,6 +1246,9 @@ def berry(browser,name):
     expect(tab('dialog')).to_be_visible()
     expect(tab('#outcome')).to_contain_text('끝')
     expect(tab('#result')).to_contain_text('정답 귤 · 포도 · 딸기 · 청사과')
+    # The dialog and the board show the answer; the badge stays on one line, so the finished board stays put.
+    expect(tab('#score')).to_have_text('시도 8 / 8')
+    expect(tab('.lock .answer')).to_have_text('정답: 귤, 포도, 딸기, 청사과')
     assert tab('.lock').get_attribute('data-secret')=='2614'
     layout(p)
     p.set_viewport_size({'width':390,'height':844})
@@ -1345,6 +1397,8 @@ def firefly(browser,name):
         leaf(at).click()
     tab('dialog').wait_for()
     expect(tab('#result')).to_contain_text('최소로')
+    # Only the result dialog adds the praise, so the badge stays on one line and the finished board stays put.
+    expect(tab('#score')).to_have_text(str(len(plan))+'번 누름 · 최소 '+str(len(plan))+'번')
     layout(p)
     p.set_viewport_size({'width':390,'height':844})
     expect(tab('#best')).to_contain_text(str(len(plan))+'번')
@@ -1460,19 +1514,6 @@ def burrow(browser,name):
         tab('#language').click()
         assert abs(tab('#score').bounding_box()['height']-line)<1,tab('#score').inner_text()
         assert abs(tab('#mini-board').bounding_box()['y']-top)<1
-    # The goal wraps to a different number of lines per language, width and font, and a long round widens the step
-    # badge; the board stays put in all of them.
-    for width in range(320,431,10):
-        p.set_viewport_size({'width':width,'height':844})
-        tops=[]
-        for texts in(('88 steps · 44 back','31 steps · perfect'),('88걸음 · 되돌림 44','31걸음 · 한 번에 성공')):
-            tab('#language').click()
-            tops.append(tab('#mini-board').bounding_box()['y'])
-            for text in texts:
-                tab('#score').evaluate('(badge,text)=>{badge.textContent=text}',text)
-                tops.append(tab('#mini-board').bounding_box()['y'])
-        assert max(tops)-min(tops)<1,(width,tops)
-    p.set_viewport_size({'width':390,'height':844})
     # A quick second tap on the last tile must not press the result dialog that opens under the finger.
     tile(plan[-1]).scroll_into_view_if_needed()
     box=tile(plan[-1]).bounding_box()
@@ -1539,6 +1580,7 @@ if __name__=='__main__':
             browser=engine.launch()
             try:
                 run(browser,engine.name)
+                still(browser,engine.name)
                 acorn(browser,engine.name)
                 chirp(browser,engine.name)
                 peddler(browser,engine.name)

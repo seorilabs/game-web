@@ -13,6 +13,7 @@ const pad=['Numpad1','Numpad2','Numpad3','Numpad4','Numpad5','Numpad6']
 
 const name=(c,t)=>t(fruits[c].ko,fruits[c].en)
 const names=(list,t,sep=', ')=>list.map(c=>name(c,t)).join(sep)
+const tally=(s,t)=>t(`시도 ${s.score} / ${TRIES}`,`Try ${s.score} / ${TRIES}`)
 const art=(c,x,y,scale=1)=>`<g transform="translate(${x} ${y}) scale(${scale})" fill="${fruits[c].fill}" stroke="${fruits[c].dark}" stroke-width="1.3" stroke-linejoin="round">${fruits[c].art}</g>`
 // Fruits in the right place, then fruits that are in the lock but somewhere else.
 function score(secret,guess){
@@ -67,10 +68,8 @@ export default {
       else if(s.score>=TRIES) s.phase='lost'
     }
   },
-  display(s,t){
-    const text=t(`시도 ${s.score} / ${TRIES}`,`Try ${s.score} / ${TRIES}`)
-    return s.phase==='lost'?text+t(' · 정답 ',' · Answer ')+names(s.secret,t,' · '):text
-  },
+  display:tally,
+  result:(s,t)=>tally(s,t)+(s.phase==='lost'?t(' · 정답 ',' · Answer ')+names(s.secret,t,' · '):''),
   units:tries,
   message(s,t){
     // Every other press adds an invisible mark so the live hint is read again for a repeated note.
@@ -129,7 +128,7 @@ export default {
       <svg viewBox="0 0 300 ${top+TRIES*h+4}" aria-hidden="true">
       <rect x="4" y="2" width="292" height="40" rx="14" fill="#b9814a"/><rect x="4" y="2" width="292" height="36" rx="14" fill="#d29a5c"/>${lock}
       <path d="${shackle}" fill="none" stroke="#7b8a8f" stroke-width="5" stroke-linecap="round"/><rect x="238" y="18" width="44" height="20" rx="6" fill="${s.phase==='won'?'#ffd955':'#9aa9ad'}" stroke="#5f6d71" stroke-width="2"/>${rows}</svg>
-      <ol class="sr">${list}</ol></div>
+      <ol class="sr">${list}</ol>${done?`<p class="sr answer">${t('정답: ','Answer: ')+names(s.secret,t)}</p>`:''}</div>
       <div class="fruits">${keys}</div>
       <div class="keys"><button type="button" data-act="erase"${done?' disabled':''}>${t('⌫ 지우기','⌫ Erase')}</button><button type="button" data-act="check" class="go"${done?' disabled':''}>${t('확인 ✓','Check ✓')}</button></div>`
   }
