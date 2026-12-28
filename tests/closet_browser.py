@@ -61,7 +61,7 @@ def part(p, k):
 def drawn(p):
     # Every thumbnail in view turns into a real picture.
     p.wait_for_function('''()=>{const g=document.querySelector('#grid').getBoundingClientRect()
-      const list=[...document.querySelectorAll('#grid img')].filter(i=>{const r=i.getBoundingClientRect();return r.bottom>g.top&&r.top<g.bottom})
+      const list=[...document.querySelectorAll('#grid img')].filter(i=>{const r=i.getBoundingClientRect();return r.bottom>Math.max(0,g.top)&&r.top<Math.min(innerHeight,g.bottom)})
       return list.length&&list.every(i=>i.naturalWidth>0)}''')
 
 
@@ -286,8 +286,11 @@ def group(new, name):
     expect(q.locator('p.big')).to_have_text('별빛 <b>&')
     layout(q, 'guest')
     capture(q, name+'-closet-guest')
-    assert '#' not in q.url
+    # The link waits in the address until it is answered, so a reload asks again.
+    q.reload()
+    expect(q.locator('p.big')).to_have_text('별빛 <b>&')
     q.locator('#bring').tap()
+    q.wait_for_function("!location.hash")
     got = look(q)
     assert got['members'] == sender['members'] and got['set'] == sender['set']
     q.goto(one)
@@ -312,6 +315,7 @@ def group(new, name):
     q.reload()
     q.locator('#closet').tap()
     q.locator('.looks button').first.tap()
+    expect(q.locator('button:has-text("그대로 입기")')).to_be_focused()
     layout(q, 'closet')
     capture(q, name+'-closet-looks')
     q.locator('button:has-text("옷만 입기")').tap()
@@ -425,7 +429,156 @@ def screens(new, name):
     expect(d.locator('#dialog')).to_be_visible()
 
 
-PARTS = {'parts': parts, 'menus': menus, 'group': group, 'screens': screens}
+def edges(new, name):
+    # Keyboard: whatever a key press redraws, removes or switches off, focus stays on a control.
+    k = new(1280, 800, has_touch=False)
+    k.goto(URL)
+    at = lambda: k.evaluate("(e=>e===document.body?'body':e.id||e.dataset.f||e.dataset.sub||e.textContent)(document.activeElement)")
+
+    def press(css, key='Enter'):
+        k.locator(css).focus(); k.keyboard.press(key)
+        k.wait_for_timeout(60)
+        return at()
+    for i in range(4):
+        assert press('#add') == ('add' if i < 3 else 'm4'), i
+    assert press('[data-f="m1"]') == 'm1'
+    k.keyboard.press('Enter')
+    expect(k.locator('#dialog')).to_be_visible()
+    assert press('#move-left') == 'move-left'
+    k.keyboard.press('Enter')
+    assert at() == 'move-left' and look(k)['at'] == 0
+    k.locator('.field input').first.focus(); k.keyboard.type('Star')
+    k.keyboard.press('Escape'); k.wait_for_timeout(60)
+    assert at() == 'm0' and look(k)['members'][0]['name'] == 'Star', (at(), look(k)['members'][0]['name'])
+    k.keyboard.press('Enter')
+    assert press('#dialog .danger') == 'm0' and len(look(k)['members']) == 4
+    for _ in range(12):
+        if press('#undo') and k.locator('#undo').get_attribute('aria-disabled') == 'true':
+            break
+    k.keyboard.press('Enter')
+    assert at() == 'undo' and len(look(k)['members']) == 1
+    go(k, 'wear', 'outer'); k.locator('#grid [data-k="2"]').click(); go(k, 'wear', 'top')
+    assert press('#hint button') == 'top' and me(k)['outer'] == 0
+    # The closet: a look opens by itself with its actions in view, and going back returns to the same look.
+    press('#closet')
+    for i in range(12):
+        press('#dialog .pop.wide')
+    expect(k.locator('.looks button')).to_have_count(12)
+    third = k.locator('.looks button').nth(9).get_attribute('data-f')
+    assert press('[data-f="%s"]' % third) == '그대로 입기'
+    expect(k.locator('button:has-text("버리기")')).to_be_in_viewport()
+    assert press('button:has-text("옷장으로")') == third
+    k.keyboard.press('Enter')
+    assert press('button:has-text("버리기")') not in ('body', '')
+    expect(k.locator('.looks button')).to_have_count(11)
+    assert press('#toast button') == third
+    k.keyboard.press('Escape'); k.wait_for_timeout(60)
+    assert at() == 'closet'
+    press('#finish')
+    with k.expect_download(timeout=15000):
+        press('#save')
+    expect(k.locator('#save')).to_have_attribute('aria-disabled', 'false')
+    assert at() == 'save'
+    code = k.evaluate("import('/src/closet/look.mjs').then(L=>L.encode(L.freshShow()))")
+    k.keyboard.press('Escape'); k.goto(URL+'#c='+code)
+    expect(k.locator('#bring')).to_be_visible()
+    k.keyboard.press('Escape'); k.wait_for_timeout(60)
+    assert at() != 'body' and '#' not in k.url
+    k.goto(URL+'#c='+code[:40]+('A' if code[40] != 'A' else 'B')+code[41:])
+    expect(k.locator('#toast')).to_contain_text('올바르지 않아요')
+
+    # Two tabs follow each other, so an old one never writes over a newer group.
+    a = new()
+    a.goto(URL)
+    b = a.context.new_page()
+    b.goto(URL)
+    for _ in range(3):
+        a.locator('#add').click()
+    a.wait_for_timeout(400)
+    expect(b.locator('.avatar:not(.add)')).to_have_count(4)
+    go(b, 'wear', 'top'); b.locator('#grid [data-k="3"]').click(); b.wait_for_timeout(400)
+    assert len(look(b)['members']) == 4
+    a.reload()
+    expect(a.locator('.avatar:not(.add)')).to_have_count(4)
+    assert me(a)['top'] == 3
+    b.close()
+
+    # A locked tab is safe from its own shuffle button too, and a pose that hides a prop says so.
+    go(a, 'extra', 'itemR'); part(a, 1)
+    a.locator('#lock').tap(); before = me(a)
+    a.locator('#mix-tab').tap()
+    assert me(a) == before
+    a.locator('#toast button').tap()
+    expect(a.locator('#lock')).to_have_attribute('aria-pressed', 'false')
+    pose = a.evaluate("import('/src/closet/look.mjs').then(L=>L.LOOK.arm[0].findIndex((_,i)=>L.handHidden({...L.freshShow().members[0].look,arm:i},'itemR')))")
+    go(a, 'pose', 'arm'); part(a, pose)
+    expect(a.locator('#toast')).to_contain_text('가려져요')
+    go(a, 'extra', 'itemR')
+    a.locator('#hint button').tap()
+    assert me(a)['arm'] == 0
+
+    # Large text on ordinary phones: the page scrolls, and a whole part can be brought into view.
+    for w, h, size in ((320, 640, 32), (360, 640, 24), (375, 667, 32), (412, 732, 32), (844, 390, 32), (320, 568, 16), (390, 664, 16)):
+        s = new(w, h)
+        s.goto(URL); s.add_style_tag(content=':root:root{font-size:%dpx}' % size)
+        go(s, 'wear', 'outer'); part(s, 2); go(s, 'wear', 'top'); s.wait_for_timeout(80)
+        cell = s.locator('#grid .part').nth(4); cell.evaluate("e=>e.scrollIntoView({block:'start'})")
+        seen = cell.evaluate("e=>{const r=e.getBoundingClientRect(),y=innerWidth<680&&document.body.classList.contains('flow')?document.querySelector('#stage').getBoundingClientRect().bottom:0,g=document.querySelector('#grid').getBoundingClientRect();return (Math.min(r.bottom,innerHeight)-Math.max(r.top,y,document.body.classList.contains('flow')?0:g.top))/r.height}")
+        assert seen > .97, (w, h, size, seen)
+        assert s.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        capture(s, '%s-closet-flow%dx%d-%d' % (name, w, h, size))
+
+    # A tablet is touched, so its colors keep the full size.
+    t = new(1180, 820, has_touch=True, is_mobile=name == 'chromium')
+    t.goto(URL); go(t, 'wear', 'top')
+    if t.evaluate("matchMedia('(pointer:coarse)').matches"):
+        layout(t, 'tablet')
+
+    # Stamps add up even when nothing can be stored, and the concept turns over while the page is open.
+    c = new(script=DICE+";Object.defineProperty(window,'localStorage',{get(){throw new DOMException('x','SecurityError')}})")
+    c.clock.install(time='2026-12-29T23:59:30Z')
+    c.goto(URL)
+    today = c.locator('#concept span').inner_text()
+    for i in range(2):
+        c.locator('#concept').tap()
+        c.locator('.album button[data-got="false"]').nth(i*3+1).tap()
+        c.evaluate('''async()=>{const S=await import('/src/closet/sets.mjs'),L=await import('/src/closet/look.mjs');let show=L.freshShow(),l=show.members[0].look
+          const c=S.CONCEPTS.find(c=>'c'+c.id===document.querySelector('.album [aria-pressed=true]').dataset.f)
+          for(const w of c.wishes)for(const [k,v] of Object.entries(w.fix))if(k in show.set)show.set[k]=v;else l=L.choose(l,k,v)
+          show.members=[{name:'',look:l},{name:'',look:l}];document.querySelector('#dialog').close();location.hash='c='+L.encode(show)}''')
+        c.locator('#bring').tap()
+        expect(c.locator('#concept b')).to_have_text('4/4')
+    c.locator('#concept').tap()
+    expect(c.locator('.album [data-got="true"]')).to_have_count(2)
+    c.locator('#dialog-close').tap()
+    c.clock.run_for(40_000)
+    assert c.locator('#concept span').inner_text() != today
+
+    # The browser's own print gives the photo card; a failed share says what else to do.
+    q = new(script=DICE+";Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('x','NotAllowedError')}})")
+    q.goto(URL)
+    q.emulate_media(media='print')
+    q.evaluate("dispatchEvent(new Event('beforeprint'))")
+    assert q.evaluate("[...document.body.children].filter(e=>e.getClientRects().length).map(e=>e.id+e.querySelectorAll('svg').length).join()") == 'print1'
+    q.evaluate("dispatchEvent(new Event('afterprint'))")
+    q.emulate_media(media='screen')
+    expect(q.locator('#print')).to_have_count(0)
+    if name == 'chromium':
+        assert len(re.findall(rb'/Type\s*/Page[^s]', q.pdf(format='A4', print_background=True))) == 1
+    q.locator('#finish').tap(); q.locator('#share').tap()
+    expect(q.locator('#toast')).to_contain_text('한 번 더')
+
+    # High contrast: choices are told apart and colors keep their color.
+    if name == 'chromium':
+        f = new(forced_colors='active')
+        f.goto(URL); go(f, 'wear', 'top')
+        for css in ('#tabs button', '#subs button', '.targets button', '#grid .part'):
+            assert f.evaluate("c=>new Set([...document.querySelectorAll(c)].map(e=>getComputedStyle(e).backgroundColor)).size", css) == 2, css
+        assert f.evaluate("new Set([...document.querySelectorAll('.swatch:not(.own)')].map(e=>getComputedStyle(e).backgroundColor)).size") > 30
+        capture(f, name+'-closet-contrast')
+
+
+PARTS = {'parts': parts, 'menus': menus, 'group': group, 'screens': screens, 'edges': edges}
 
 
 def run(pw, engine, part):

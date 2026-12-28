@@ -37,6 +37,19 @@ export function family(c) {
   return 'pink'
 }
 
+// The same families as words, for people who hear a color instead of seeing it.
+const WORDS={white:['흰색','white'],black:['검정','black'],gray:['회색','gray'],brown:['갈색','brown'],pink:['분홍','pink'],red:['빨강','red'],orange:['주황','orange'],yellow:['노랑','yellow'],green:['초록','green'],blue:['파랑','blue'],purple:['보라','purple']}
+function word(c) {
+  const f=family(c), l=hsl(c)[2], [ko,en]=WORDS[f]
+  if (f==='white'||f==='black') return [ko,en]
+  const tone=l>.82?['아주 연한 ','pale ']:l>.68?['연한 ','light ']:l<.36?['진한 ','dark ']:['','']
+  return [tone[0]+ko,tone[1]+en]
+}
+export function colorNames(list) {
+  const seen={}
+  return list.map(c=>{ const [ko,en]=word(c), k=seen[en]=(seen[en]??0)+1; return k>1?[`${ko} ${k}`,`${en} ${k}`]:[ko,en] })
+}
+
 export const PALETTE = [
   '#ffffff','#f7efe4','#d9d5de','#9a94a6','#565062','#24202c',
   '#ffd9e4','#ff9fbe','#ff5f94','#e0245e','#b3123c','#6d1230',

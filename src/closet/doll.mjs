@@ -9,7 +9,7 @@ import {place} from './shape.mjs'
 
 let serial=0
 export function doll(look, {id='d'+(++serial),parts}={}) {
-  const g={id,n:0,look,sk:skeleton(look),fill:{}}, h=hair(look,id), show=k=>!parts||parts.includes(k)
+  const g={id,n:0,look,sk:skeleton(look),fill:{}}, show=k=>!parts||parts.includes(k), h=hair(show('extra')?look:{...look,hat:0,pin:0},id)
   let defs=h.defs+'<defs>'
   for (const k of ['top','bottom','outer']) { const f=fabric(id+k,look[k+'P'],look[k+'A'],look[k+'B']); g.fill[k]=f.fill; defs+=f.def }
   defs+='</defs>'
@@ -50,7 +50,7 @@ export function doll(look, {id='d'+(++serial),parts}={}) {
     +(show('extra')?(X.NECKS[look.neck].late?'':ex(X.NECKS,'neck'))+ex(X.BAGS,'bag'):'')
     +when(k=>!k.behind&&!k.front)
     +(show('outer')&&W.lateOuter(look)?W.outer(g):'')+(show('extra')&&X.NECKS[look.neck].late?ex(X.NECKS,'neck'):'')
-    +turn((show('hair')?h.over:'')+(shown?head(look,id)+(show('hair')?h.shadow:''):'')+(show('extra')?ex(X.EARRINGS,'earring'):'')+(shown?features(look,id):'')
+    +turn((show('hair')?h.over:'')+(shown?h.under(head(look,id)+(show('hair')?h.shadow:'')):'')+(show('extra')?ex(X.EARRINGS,'earring'):'')+(shown?features(look,id):'')
       +(show('extra')?ex(X.GLASSES,'glasses'):'')+(show('extra')&&!X.EARS[look.ears].none?ex(X.EARS,'ears'):'')+(show('hair')?h.side+h.front:'')+(show('extra')?ex(X.PINS,'pin')+ex(X.HATS,'hat'):''))
     +when(k=>k.front)+(heart&&shown?heartHands(look.skin,glove):'')
 }

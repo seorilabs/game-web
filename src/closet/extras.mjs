@@ -38,6 +38,10 @@ export const HATS = [
   X('산타 모자','Santa hat',(a,b)=>shape('M200 150C206 80 272 44 338 52C404 60 446 104 452 168C436 138 414 126 396 132C394 138 396 146 398 152Z',a,line(a),2.8)+union([[196,158,16],[222,146,16],[250,136,16],[280,131,16],[312,131,16],[342,136,16],[372,146,16],[400,158,16]].map(([x,y,r])=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`),b,line(b),2.4)+dot(452,180,17,b,` stroke="${line(b)}" stroke-width="2.4"`)),
   X('고글','Goggles',(a,b)=>stroke('M184 188Q300 112 416 188',line(b),15)+stroke('M184 188Q300 112 416 188',b,10)+both(oval(334,140,28,21,'#bfe6f5',` stroke="${line(a)}" stroke-width="9"`)+oval(334,140,28,21,'none',` stroke="${a}" stroke-width="5"`)+stroke('M320 134Q326 126 338 126','#fff',4))+stroke('M300 134V142',a,7))
 ]
+// These sit over the crown, so a tuft of hair under them stays flat.
+for (const i of [1,2,3,4,5,6,7,8,9,11,12,15,16,17,20,24]) HATS[i].cap=1
+// The brim goes all the way round, so nothing of the head shows above it beside a narrow crown.
+for (const [i,y] of [[3,178],[7,165],[8,165],[9,165],[15,165],[20,165]]) HATS[i].brim=y
 
 // ---------- hair pins ----------
 export const PINS = [
@@ -59,7 +63,7 @@ export const PINS = [
   X('비녀','Hairpin stick',(a,b)=>`${stroke('M214 122L398 62',line(a),9)}${stroke('M214 122L398 62',a,5.4)}`+flower(404,60,15,b,'#ffe27a',line(b))+stroke('M404 74V108M394 72V96M414 72V96',GOLD,2)+dot(404,110,4,b)+dot(394,98,3.4,b)+dot(414,98,3.4,b)),
   X('진주 핀','Pearl pins',()=>[[362,138],[374,150],[385,163],[394,177],[401,192]].map(([x,y])=>pearl(x,y,6)).join('')),
   X('무선 마이크','Headset mic',(a,b)=>stroke('M404 236C404 290 380 318 344 318',line(a),5.4)+stroke('M404 236C404 290 380 318 344 318',a,3)+oval(342,318,9,6.6,b,` stroke="${line(b)}" stroke-width="2"`)+shape(rect(398,218,14,30,6),a,line(a),2.2)),
-  X('스카프 두건','Bandana',(a,b)=>shape('M190 184C186 104 246 70 300 70C354 70 414 104 410 184Q300 112 190 184Z',a,line(a),2.8)+[[238,126],[268,102],[300,92],[332,102],[362,126],[300,118]].map(([x,y])=>flower(x,y,7,b,lite(b,.6))).join('')),
+  X('스카프 두건','Bandana',(a,b)=>shape('M190 184C186 104 246 70 300 70C354 70 414 104 410 184Q300 112 190 184Z',a,line(a),2.8)+[[238,126],[268,102],[300,92],[332,102],[362,126],[300,118]].map(([x,y])=>flower(x,y,7,b,lite(b,.6))).join(''),{cap:1}),
   X('헤어 스카프','Hair scarf',(a,b)=>stroke('M186 206C190 92 410 92 414 206',line(a),24)+stroke('M186 206C190 92 410 92 414 206',a,19)+stroke('M194 180C206 108 394 108 406 180',b,3,' stroke-dasharray="3 9"')+bow(336,106,20,a,line(a),crease(a),false)),
   X('번개 핀','Bolt clips',(a,b)=>shape('M392 140L370 174H384L374 202L404 164H389L402 140Z',a,line(a),2.2)),
   X('초승달과 별','Moon and star',(a,b)=>shape('M396 140Q366 152 378 184Q388 200 408 194Q388 186 388 166Q388 150 396 140Z',a,line(a),2.2)+shape(star(410,164,9),b,line(b),1.8)),
@@ -208,6 +212,8 @@ export const ITEMS = [
   X('접는 부채','Folding fan',(a,b)=>shape('M0 6L-56 -34C-34 -72 34 -72 56 -34Z',a,line(a),2.4)+stroke('M0 6L-42 -48M0 6L-24 -58M0 6V-62M0 6L24 -58M0 6L42 -48',crease(a),1.8)+flower(-18,-38,8,b,'#ffe27a')+flower(16,-42,8,b,'#ffe27a')+dot(0,4,4,GOLD)),
   X('전자 기타','Guitar',(a,b)=>place(shape(rect(-4,-92,8,66,2),'#c98a52','#6b4526',2)+shape(rect(-7,-106,14,16,3),b,line(b),2)+shape('M-16 -30C-30 -34 -34 -16 -24 -8C-36 4 -34 30 -14 32C0 34 12 36 20 24C28 10 24 -2 20 -8C30 -18 24 -34 14 -28Q0 -20 -16 -30Z',a,line(a),2.5)+shape('M-10 -14Q8 -16 10 4Q8 22 -8 20Q-16 4 -10 -14Z',b,line(b),1.8)+stroke('M-2 -90V14M2 -90V14','#fff',1.2),0,-4,24,1.5))
 ]
+// Big enough to hide the face when the hand is right beside it.
+for (const i of [8,9,28]) ITEMS[i].tall=1
 
 // ---------- bags ----------
 export const BAGS = [

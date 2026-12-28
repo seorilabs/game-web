@@ -1,6 +1,7 @@
 // Hair is drawn in three layers (behind the body, over the shoulders, over the face) from curves,
 // so any fringe, side lock and back style can be worn together and dyed together.
 import {CX,Strip,shape,stroke,dot,oval,through,pt,n,both,mirror,half,heart,star,bow,union,place} from './shape.mjs'
+import {HATS,PINS} from './extras.mjs'
 import {line,shade,lite,mix,crease,spin,lum} from './color.mjs'
 
 // Locks between valleys and tips. Points run in drawing order; bend>0 makes the falling side round.
@@ -89,7 +90,7 @@ function mass(P, side, hem, {fill=P.back,strands=1}={}) {
   const all=d+edge([hem.at(-1),...left.slice(hem.at(-1)[0]===300?1:0),l[0]],.4)+through([...l,[CX,88]]).replace(/^M[^LQ]*/,'')+'Z'
   const lowest=Math.max(...hem.map(p=>p[1]))
   const lines=strands&&lowest>360?both(hem.filter((p,i)=>i%2===1).map(([x,y])=>`M${pt(x,y-12)}Q${pt(x+(x-300)*.06,(y+300)/2)} ${pt(300+(x-300)*.92,330)}`).map(q=>stroke(q,P.crease,2,' opacity=".5"')).join('')):''
-  return shape(all,fill,P.edge,2.8)+lines
+  return P.under(shape(all,fill,P.edge,2.8)+lines)
 }
 const bun = (P,x,y,r,s=1) => shape(blob(x,y,r),P.front,P.edge,2.8)+stroke(`M${pt(x-s*r*.55,y+r*.3)}C${pt(x-s*r*.7,y-r*.7)} ${pt(x+s*r*.7,y-r*.7)} ${pt(x+s*r*.5,y+r*.1)}C${pt(x+s*r*.3,y+r*.6)} ${pt(x-s*r*.3,y+r*.35)} ${pt(x-s*r*.1,y-r*.05)}`,P.crease,2.2)+shape(`M${pt(x-r*.45,y-r*.62)}Q${pt(x,y-r*.92)} ${pt(x+r*.45,y-r*.62)}Q${pt(x,y-r*.6)} ${pt(x-r*.45,y-r*.62)}Z`,P.shine,null,0,' opacity=".6"')
 const blob = (x,y,r) => { const a=[]; for (let i=0;i<9;i++) { const t=i*40*Math.PI/180, q=r*(1+(i%2?.05:-.03)); a.push([x+Math.cos(t)*q,y+Math.sin(t)*q]) } let d=''; for (let i=0;i<9;i++) { const p=a[i],q=a[(i+1)%9],m=[(p[0]+q[0])/2,(p[1]+q[1])/2]; d+=i?'Q'+pt(...p)+' '+pt(...m):'M'+pt(...m) } const m=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2]; return d+'Q'+pt(...a[0])+' '+pt(...m)+'Z' }
@@ -107,7 +108,7 @@ export const BACKS = [
   K('중단발','Medium',450,P=>mass(P,[[190,122],[290,128],[380,124],[430,112]],[[404,458],[388,440],[372,464],[352,444],[334,462],[318,446],[300,460]])),
   K('긴 생머리','Long straight',650,P=>mass(P,[[190,124],[300,132],[440,138],[580,134]],[[428,652],[408,628],[388,664],[366,634],[346,668],[326,638],[300,664]])),
   K('긴 웨이브','Long waves',640,P=>mass(P,[[190,124],[260,140],[330,128],[400,152],[470,134],[540,160],[600,142]],[[444,648],[418,622],[396,660],[370,630],[346,664],[322,634],[300,660]])),
-  K('굵은 컬','Big curls',600,P=>puffs(P,[[300,190,118],[196,300,44],[404,300,44],[178,370,46],[422,370,46],[186,446,46],[414,446,46],[200,520,42],[400,520,42],[224,580,32],[376,580,32],[300,360,110],[300,470,96]])+both(stroke('M410 280Q440 310 412 336M430 350Q456 386 424 408M420 430Q446 466 412 486M404 506Q424 540 392 558',P.crease,2.4,' opacity=".8"'))),
+  K('굵은 컬','Big curls',600,P=>P.under(puffs(P,[[300,190,118],[196,300,44],[404,300,44],[178,370,46],[422,370,46],[186,446,46],[414,446,46],[200,520,42],[400,520,42],[224,580,32],[376,580,32],[300,360,110],[300,470,96]]))+both(stroke('M410 280Q440 310 412 336M430 350Q456 386 424 408M420 430Q446 466 412 486M404 506Q424 540 392 558',P.crease,2.4,' opacity=".8"'))),
   K('히메컷','Hime',660,P=>mass(P,[[190,124],[300,134],[460,140],[640,140]],[[440,660,.1],[400,662,.1],[360,660,.1],[330,662,.1],[300,660,.1]])),
   K('낮은 양갈래','Low twin tails',560,nape,P=>twin(P,[[396,326],[410,390],[398,470],[408,566]],t=>21*(1+.35*Math.sin(t*Math.PI))*(1-t**4*.9))+both(tie(P,397,334))),
   K('높은 양갈래','High twin tails',590,P=>nape(P)+twin(P,[[404,152],[470,176],[494,300],[474,440],[492,590]],t=>30*(1+.35*Math.sin(t*Math.PI))*(1-t**3*.92))+both(tie(P,409,152,12))),
@@ -141,6 +142,8 @@ export const TOPS_HAIR = [
   T('앞머리 볼륨','Volume',P=>shape('M214 138C224 92 268 74 300 78C340 72 380 96 388 140C352 108 320 104 300 106C276 104 240 112 214 138Z',P.front,P.edge,2.6)+stroke('M262 92Q280 86 296 88M322 88Q346 92 362 106',P.shine,4,' opacity=".6"')),
   T('양쪽 미니 땋기','Mini braids',P=>both(braid(P,[[336,108],[372,140],[396,186]],8,7,{tie:P.tie})))
 ]
+// The ones that stand up, which a hat presses down.
+for (const i of [1,2,3,4,5]) TOPS_HAIR[i].up=1
 
 export const DYES = [['한 가지 색','One color'],['끝으로 갈수록','Ombre'],['반반','Split'],['안쪽 컬러','Inner color'],['앞머리만','Fringe only'],['브릿지','Streaks'],['뿌리 컬러','Roots'],['무지개','Rainbow'],['끝만 콕','Dipped ends']].map(name=>({name}))
 
@@ -161,7 +164,8 @@ function paint(look, id) {
 }
 
 export function hair(look, id) {
-  const P=paint(look,id), b=BANGS[look.bangs], K=BACKS[look.back], d=frontPath(b), u=id+'hc'
+  const P=paint(look,id), b=BANGS[look.bangs], K=BACKS[look.back], d=frontPath(b), u=id+'hc', hat=HATS[look.hat]
+  const top=TOPS_HAIR[(hat.cap||PINS[look.pin].cap)&&TOPS_HAIR[look.hairTop].up?0:look.hairTop], under=P.under=s=>hat.brim?`<g clip-path="url(#${id}br)">${s}</g>`:s
   const side=k=>SIDES[look.side].f(k)
   // Strand lines climb from each valley toward the crown.
   const crown=b.pts.reduce((m,p)=>p[1]<m[1]?p:m,[300,999]), root=[b.open?300:300+(crown[0]-300)*.8,100]
@@ -171,11 +175,11 @@ export function hair(look, id) {
   const ring='M210 192C218 146 256 124 300 124C344 124 382 146 390 192L381 178L377 190L366 163L358 176L345 151L334 164L319 143L307 157L300 141L293 157L281 143L266 164L255 151L242 176L234 163L223 190L219 178Z'
   const streaks=look.dye===5?`<g clip-path="url(#${u})">${stroke('M318 88C352 130 368 190 366 270M282 88C248 130 232 190 234 270',P.b,13)}</g>`:''
   const streakBack=look.dye===5&&K.end>380?both(stroke(`M392 250C410 330 410 430 ${n(400)} ${K.end-30}`,shade(P.b,.1),13)):''
-  const front=TOPS_HAIR[look.hairTop].f(P)+`<defs><clipPath id="${u}"><path d="${d}"/></clipPath><linearGradient id="${id}hs" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="270"><stop offset="0" stop-color="${shade(P.a,.5)}" stop-opacity="0"/><stop offset="1" stop-color="${shade(P.a,.5)}" stop-opacity=".34"/></linearGradient></defs>`
+  const front=top.f(P)+`<defs><clipPath id="${u}"><path d="${d}"/></clipPath><linearGradient id="${id}hs" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="270"><stop offset="0" stop-color="${shade(P.a,.5)}" stop-opacity="0"/><stop offset="1" stop-color="${shade(P.a,.5)}" stop-opacity=".34"/></linearGradient></defs>`
     +shape(d,P.front,P.edge,2.8)+streaks+`<g clip-path="url(#${u})"><path d="${d}" fill="url(#${id}hs)"/>${shape(ring,P.shine,null,0,' opacity=".42"')}</g>`+stroke(back,P.crease,2,' opacity=".75"')
   return {
-    defs:`<defs>${P.defs}</defs>`,
-    back:K.back(P)+streakBack, over:K.over?.(P)??'', side:side(P), front,
+    defs:`<defs>${P.defs}${hat.brim?`<clipPath id="${id}br"><path d="M-300 1200V${hat.brim}H150Q300 ${hat.brim-47} 450 ${hat.brim}H900V1200Z"/></clipPath>`:''}</defs>`, under,
+    back:K.back(P)+streakBack, over:K.over?.(P)??'', side:side(P), front:under(front),
     shadow:`<g clip-path="url(#${id}f)"><path d="${d}" transform="translate(0 9)" fill="${mix(look.skin,'#b0405e',.32)}" opacity=".5"/></g>`
   }
 }

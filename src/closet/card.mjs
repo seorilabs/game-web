@@ -3,6 +3,7 @@ import {doll} from './doll.mjs'
 import {SCENES,EFFECTS,FRAMES} from './scene.mjs'
 import {n} from './shape.mjs'
 import {line} from './color.mjs'
+import {letters} from './look.mjs'
 
 // Offsets in figure units: [x, how far back, size]. Farther members are drawn first.
 const LINES=[
@@ -22,7 +23,7 @@ export function spots(count, formation, w, h, foot=.93, side=0) {
 
 const safe=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`)
 const FONT="system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif"
-const wide=s=>[...s].reduce((k,c)=>k+(c.codePointAt(0)>0x2e7f?1:.62),0)
+const wide=s=>letters(s).reduce((k,c)=>k+(c.codePointAt(0)>0x2e7f?1:.62),0)
 function plate(w,h,frame,set,name,group) {
   if (!name&&!group) return ''
   const ink=frame.ink??line(set.frameA), u=Math.min(w,h*.75), room=w*.8
@@ -48,8 +49,8 @@ export const FORMATS = {
   poster:{vw:1440,vh:1080,w:1920,h:1440},
   cut:{vw:640,vh:920,w:1280,h:1840}
 }
-// Shoes stand clear of the names, so two lines of text lift the figure a little.
-export const footOf = (show, kind) => kind==='cut'?.97:kind==='poster'?.9:show.group&&show.members[show.at].name?.868:.9
+// Shoes stand clear of the names and of a frame with a deep lower edge, so two lines of text lift the figure a little.
+export const footOf = (show, kind) => kind==='cut'?.97:Math.min(FRAMES[show.set.frame].floor??1,kind==='card'&&show.group&&show.members[show.at].name?.868:.9)
 export function cardSvg(show, kind, id='c') {
   const f=FORMATS[kind], all=kind==='poster', bare=kind==='cut'
   return sheet(f.vw,f.vh,compose(show,{w:f.vw,h:f.vh,id,all,frame:!bare,bare,foot:footOf(show,kind)}).svg,f.w,f.h)

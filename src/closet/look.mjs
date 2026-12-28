@@ -52,8 +52,15 @@ const checked = (schema,v) => Object.fromEntries(Object.entries(schema).map(([k,
   list ? (Number.isInteger(v?.[k])&&v[k]>=0&&v[k]<list.length?v[k]:d) : (HEX.test(v?.[k])?v[k]:d)]))
 export const cleanLook = v => checked(LOOK,v)
 export const cleanSet = v => checked(SET,v)
-// Controls and line breaks go; by code point, so an emoji is never cut in half.
-export const cleanName = s => [...String(s??'').replace(/[\p{C}\s]+/gu,' ').trim()].slice(0,NAME_MAX).join('')
+// Characters as a person counts them: a family emoji or a letter with its accents is one.
+const splitter=globalThis.Intl?.Segmenter&&new Intl.Segmenter('ko',{granularity:'grapheme'})
+export const letters = s => splitter?[...splitter.segment(s)].map(x=>x.segment):[...s]
+// Controls and line breaks go, except the joiners inside emoji. A share code gives a name one length byte, so piled-up marks are cut too.
+export function cleanName(s) {
+  const out=letters(String(s??'').slice(0,2000).replace(/(?:(?![\u200c\u200d\u{e0020}-\u{e007f}])[\p{C}\s])+/gu,' ').trim()).slice(0,NAME_MAX).map(c=>[...c].slice(0,14).join(''))
+  while (new TextEncoder().encode(out.join('')).length>240) out.pop()
+  const name=out.join('').trim(); return /[\p{L}\p{N}\p{P}\p{S}]/u.test(name)?name:''
+}
 export const freshShow = () => ({group:'',at:0,members:[{name:'',look:defaults(LOOK)}],set:defaults(SET)})
 export function cleanShow(v) {
   const m=(Array.isArray(v?.members)?v.members:[]).slice(0,MAX_MEMBERS).map(p=>({name:cleanName(p?.name),look:cleanLook(p?.look)}))
@@ -64,6 +71,7 @@ export function cleanShow(v) {
 // ---------- share code ----------
 // One byte per option, one per known color, four for a custom color. Each block carries its length,
 // so a link made before a new slot existed still opens and the new slot takes its default.
+// The last two bytes check the rest: a link changed on the way is refused instead of opening as another look.
 const KNOWN=[...new Set([...PALETTE,...SKINS,...HAIRS,...EYES,...LIPS])], VERSION=1
 function pack(schema, v) {
   const out=[]
@@ -86,20 +94,23 @@ function unpack(schema, bytes) {
   return checked(schema,v)
 }
 const text = s => { const b=[...new TextEncoder().encode(s)]; return [b.length,...b] }
+export const checksum = bytes => { let c=0xffff; for (const b of bytes) { c^=b<<8; for (let i=0;i<8;i++) c=(c&0x8000?c<<1^0x1021:c<<1)&0xffff } return [c>>8,c&255] }
 export function encode(show) {
   const bytes=[VERSION,...text(show.group),show.members.length,...pack(SET,show.set),...show.members.flatMap(m=>[...text(m.name),...pack(LOOK,m.look)])]
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+  return btoa(String.fromCharCode(...bytes,...checksum(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
 }
 export function decode(code) {
   try {
     if (!/^[\w-]{20,9000}$/.test(code)) return null
-    const b=Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+    const all=Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)), b=all.slice(0,-2)
+    if (String(checksum(b))!==String([...all.slice(-2)])) return null
     let i=0
     const take=k=>{ if (i+k>b.length) throw 0; return b.slice(i,i+=k) }, str=()=>new TextDecoder().decode(take(take(1)[0])), block=()=>{ const [h,l]=take(2); return take(h*256+l) }
     if (take(1)[0]!==VERSION) return null
     const group=str(), count=take(1)[0]
     if (count<1||count>MAX_MEMBERS) return null
     const set=unpack(SET,block()), members=[...Array(count)].map(()=>({name:str(),look:unpack(LOOK,block())}))
+    if (i<b.length) return null
     return cleanShow({group,at:0,members,set})
   } catch { return null }
 }
@@ -158,6 +169,8 @@ export function choose(look, key, value) {
   return out
 }
 export const handHidden = (look,key) => skeleton(look)[key==='itemR'?1:-1].hand==='hide'
+export const hides = look => ['itemR','itemL'].some(k=>look[k]&&handHidden(look,k))
+const blocks = look => [['itemR',1],['itemL',-1]].some(([k,s])=>{ const e=skeleton(look)[s].strip.at(1); return ITEMS[look[k]].tall&&Math.abs(e.x-300)<100&&e.y<430 })
 // Clothes only, for matching stage outfits across members.
 export const OUTFIT=['tuck','top','sleeve','collar','deco','decoColor','topP','topA','topB','bottom','bottomP','bottomA','bottomB','outer','outerP','outerA','outerB','sock','sockA','sockB','shoe','shoeA','shoeB']
 export const wearOutfit = (look,from) => ({...look,...Object.fromEntries(OUTFIT.map(k=>[k,from[k]]))})
@@ -196,12 +209,13 @@ export function shuffle(show, groups, r=Math.random) {
     if (t.dress||t.suit) next.bottom=0; else if (!next.bottom) next.bottom=1+upTo(r,BOTTOMS.length-1)
   }
   if (groups.includes('feet')&&!next.shoe&&r()<.8) next.shoe=1+upTo(r,SHOES.length-1)
-  if (groups.includes('extra')||groups.includes('pose')) {
+  if (groups.includes('extra')) {
     if (next.hat&&next.ears) next.ears=0
     if (next.hat&&next.pin&&r()<.7) next.pin=0
-    if (next.itemL&&handHidden(next,'itemL')||next.itemR&&handHidden(next,'itemR')) { if (groups.includes('pose')) next.arm=0; else next.itemL=next.itemR=0 }
     if (next.wing&&next.bag) next.bag=0
   }
+  // A prop neither behind the back nor over the face. Only what is being shuffled gives way: the arms if they may move, otherwise the props.
+  if (hides(next)||blocks(next)) { if (groups.includes('pose')) next.arm=0; else if (groups.includes('extra')) next.itemL=next.itemR=0 }
   if (groups.includes('stage')) { if (set.scene===SCENES.length-1) set.scene=2; if (!set.frame) set.frame=1 }
   return {...show,set,members:show.members.map((m,i)=>i===show.at?{...m,look:next}:m)}
 }

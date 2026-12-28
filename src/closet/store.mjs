@@ -15,6 +15,8 @@ export function open(box) {
       return v?.show ? {show:cleanShow(v.show),locks:Array.isArray(v.locks)?v.locks.filter(k=>typeof k==='string'):[],concept:v.concept&&known.has(v.concept.id)&&Number.isInteger(v.concept.day)?v.concept:null} : null
     },
     keep:v=>write(box,NOW,v),
+    // The saved text itself, to notice that another tab has written.
+    raw() { try { return box.getItem(NOW) } catch { return null } },
     looks() {
       const v=read(box,LOOKS)
       return (Array.isArray(v)?v:[]).filter(p=>p&&typeof p==='object'&&p.look).slice(0,LOOK_MAX).map(p=>({id:String(p.id),name:cleanName(p.name),look:cleanLook(p.look)}))

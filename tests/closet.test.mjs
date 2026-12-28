@@ -1,14 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,NAME_MAX,freshShow,cleanShow,cleanLook,cleanName,encode,decode,choose,handHidden,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/closet/look.mjs'
+import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,NAME_MAX,freshShow,cleanShow,cleanLook,cleanName,letters,encode,decode,checksum,choose,hides,handHidden,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/closet/look.mjs'
 import {OUTFITS,CONCEPTS,conceptOf,dayNumber,met,worn} from '../src/closet/sets.mjs'
 import {TABS,ZOOMS,colorsOf,matters,hidden} from '../src/closet/menu.mjs'
-import {compose,cardSvg,spots,pieces,pack,FORMATS} from '../src/closet/card.mjs'
+import {compose,cardSvg,footOf,spots,pieces,pack,FORMATS} from '../src/closet/card.mjs'
 import {doll} from '../src/closet/doll.mjs'
-import {family,hsl,contrast,HEX,PALETTE,SKINS,HAIRS,EYES,LIPS} from '../src/closet/color.mjs'
+import {family,hsl,contrast,colorNames,HEX,PALETTE,SKINS,HAIRS,EYES,LIPS} from '../src/closet/color.mjs'
 import {TOPS,BOTTOMS,SHOES,SOCKS,tucked} from '../src/closet/wear.mjs'
-import {ARMS} from '../src/closet/body.mjs'
+import {HATS,PINS,ITEMS} from '../src/closet/extras.mjs'
+import {BACKS,TOPS_HAIR} from '../src/closet/hair.mjs'
+import {FRAMES} from '../src/closet/scene.mjs'
+import {ARMS,skeleton} from '../src/closet/body.mjs'
 import {Strip,untangle} from '../src/closet/shape.mjs'
 import {MOUTHS,mouth} from '../src/closet/face.mjs'
 import {open,LOOK_MAX} from '../src/closet/store.mjs'
@@ -60,6 +63,7 @@ test('closet: shuffles stay dressed, drawable, shareable and leave locked tabs a
     assert.deepEqual(cleanLook(l),l); assert.deepEqual(decode(encode(s)),s)
     assert.ok(l.top&&(l.bottom||TOPS[l.top].dress||TOPS[l.top].suit),'dressed')
     for (const k of ['itemR','itemL']) assert.ok(!l[k]||!handHidden(l,k),'prop in a visible hand')
+    for (const [k,side] of [['itemR',1],['itemL',-1]]) { const e=skeleton(l)[side].strip.at(1); assert.ok(!ITEMS[l[k]].tall||Math.abs(e.x-300)>=100||e.y>=430,'prop beside the face') }
     if (i<120) sound(doll(l,{id:'r'}),'shuffle '+i)
     seen.add(JSON.stringify(l))
   }
@@ -76,7 +80,7 @@ test('closet: shuffles stay dressed, drawable, shareable and leave locked tabs a
 
 test('closet: share codes round-trip, keep their meaning and reject damage', () => {
   // A link somebody already sent. If this fails, a list or field was reordered: append instead.
-  const old=decode('AQbri6jssq0BAAobKioMKioMKioEBu2VmOuKmACe_xI0VgMTCgkfBgkL_xI0VgQQ_xI0VgYfBQkO_xI0VhALGQcH_xI0VgkfEAUDASATEBYfFwkfGxcf_xI0VhMX_xI0VgkP_xI0VgkV_xI0VgkY_xI0VgkX_xI0VgkO_xI0VgkN_xI0VgkN_xI0VgkR_xI0VgkI_xI0Vgkc_xI0Vgkb_xI0VgkL_xI0VgkI_xI0VgkN_xI0VgkH_xI0Vgk'), look=old.members[0].look
+  const old=decode('AQbri6jssq0BAAobKioMKioMKioEBu2VmOuKmACe_xI0VgMTCgkfBgkL_xI0VgQQ_xI0VgYfBQkO_xI0VhALGQcH_xI0VgkfEAUDASATEBYfFwkfGxcf_xI0VhMX_xI0VgkP_xI0VgkV_xI0VgkY_xI0VgkX_xI0VgkO_xI0VgkN_xI0VgkN_xI0VgkR_xI0VgkI_xI0Vgkc_xI0Vgkb_xI0VgkL_xI0VgkI_xI0VgkN_xI0VgkH_xI0VgkO9g'), look=old.members[0].look
   assert.equal([old.group,old.members[0].name].join(),'단청,하늘')
   assert.equal(Object.entries(LOOK).filter(([,[l]])=>l).map(([k,[l]])=>l[look[k]].name[0]).join('|'),'통통 볼살|처진 졸린 눈|달|없음|갈매기|없음|막대사탕|별 볼|그래픽 라인|초승달|히메 뱅|뻗친 옆머리|낮은 포니테일|양쪽 미니 땋기|무지개|춤추기|옆으로 스텝|많이 오른쪽|상의를 안으로|턱시도 드레스|손등 덮는 소매|한복 깃|응원 배지|픽셀 하트|바지 위 치마|픽셀 하트|연미복|픽셀 하트|스포츠 양말|날개 운동화|산타 모자|반짝이 가루|새싹|마스크|나비|이어폰 줄|손목 시계|전자 기타|접는 부채|투명 응원 가방|노리개|공작 깃털|용 꼬리')
   assert.deepEqual([look.skin,look.eyeR,look.blush,old.set.sceneA],['#123456','#e0245e','#7fdcd8','#8a63f0'])
@@ -84,20 +88,30 @@ test('closet: share codes round-trip, keep their meaning and reject damage', () 
   assert.deepEqual(decode(encode(s)),s)
   assert.match(encode(s),/^[\w-]+$/); assert.ok(encode(freshShow()).length<200)
   for (const bad of ['','abc','A'.repeat(40),encode(s).slice(0,60),encode(s).slice(3),'Ag'+encode(s).slice(2),'가나다'.repeat(20),'A'.repeat(99999)]) assert.equal(decode(bad),null)
-  const r=dice(3), code=encode(s)
-  for (let i=0;i<600;i++) { const at=Math.floor(r()*code.length), out=decode(code.slice(0,at)+'AZaz09-_'[Math.floor(r()*8)]+code.slice(at+1)); if (out) assert.deepEqual(cleanShow(out),out) }
+  // One changed, lost or added character is noticed, whatever it was.
+  const code=encode(s), abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', spare=code.length%4
+  for (let at=0;at<code.length;at++) {
+    for (const c of [abc[(abc.indexOf(code[at])+1)%64],abc[(abc.indexOf(code[at])+32)%64]]) if (at<code.length-1||!spare) assert.equal(decode(code.slice(0,at)+c+code.slice(at+1)),null,'changed at '+at)
+    assert.equal(decode(code.slice(0,at)),null)
+  }
+  for (const more of ['AAAA','abcd1234']) assert.equal(decode(code+more),null)
 })
 
 test('closet: links made before a new slot was added still open', () => {
   const s=freshShow(), bytes=[...atob(encode(s).replace(/-/g,'+').replace(/_/g,'/'))].map(c=>c.charCodeAt(0))
   // version, group length, member count, then the length-prefixed set block and the member name.
-  const at=3+2+(bytes[3]<<8|bytes[4])+1, len=bytes[at]<<8|bytes[at+1], cut=[...bytes.slice(0,at),0,len-3,...bytes.slice(at+2,-3)]
-  const out=decode(btoa(String.fromCharCode(...cut)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''))
+  const at=3+2+(bytes[3]<<8|bytes[4])+1, len=bytes[at]<<8|bytes[at+1], cut=[...bytes.slice(0,at),0,len-3,...bytes.slice(at+2,-5)]
+  const out=decode(btoa(String.fromCharCode(...cut,...checksum(cut))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''))
   assert.deepEqual(out,s)
 })
 
 test('closet: names are trimmed by character and never become markup', () => {
   assert.equal(cleanName('  하늘\n\t별 '),'하늘 별'); assert.equal([...cleanName('🌟'.repeat(30))].length,NAME_MAX); assert.equal(cleanName(null),'')
+  // Joined emoji and accents count once and stay whole; a name still fits the one length byte of a share code.
+  const family='👨‍👩‍👧‍👦', singer='👩🏽‍🎤'
+  assert.equal(cleanName(family),family); assert.equal(cleanName(singer+' 하늘'),singer+' 하늘'); assert.equal(letters(cleanName((family+'가').repeat(9))).length<=NAME_MAX,true); assert.equal(cleanName('é'.repeat(20)),'é'.repeat(NAME_MAX))
+  for (const name of [family.repeat(30),'a'+'\u0301'.repeat(3000),'🏴󠁧󠁢󠁥󠁮󠁧󠁿'.repeat(20),'가'.repeat(99)]) { const x=freshShow(); x.group=x.members[0].name=cleanName(name); assert.ok(x.group); assert.equal(cleanName(x.group),x.group); assert.deepEqual(decode(encode(x)),x) }
+  for (const none of ['\u200d\u200d',' \u200c ','\u0000\u202e']) assert.equal(cleanName(none),'')
   const s=freshShow(); s.group='<script>&"'; s.members[0].name=`<img src=x>`
   const svg=cardSvg(s,'card'); assert.doesNotMatch(svg,/<script|<img/); sound(svg,'names')
 })
@@ -112,6 +126,18 @@ test('closet: picking keeps the choice visible', () => {
   LOOK.arm[0].forEach((_,arm)=>{ for (const k of ['itemR','itemL']) assert.ok(!handHidden(choose({...base(),arm},k,1),k)) })
   const l=choose(base(),'hat',3); assert.deepEqual(base(),freshShow().members[0].look); assert.equal(l.hat,3)
   assert.ok(hidden({key:'sleeve',needs:'top'},{...base(),top:0}).go); assert.equal(hidden({key:'sleeve'},{...base(),outer:2}).clear,'outer'); assert.equal(hidden({key:'hat'},base()),null)
+})
+
+test('closet: a hat presses tufts down and hides what is above its brim', () => {
+  const svg=o=>doll({...base(),pin:0,...o},{id:'h'}), tuft=TOPS_HAIR.findIndex(t=>t.up), hint=o=>hidden({key:'hairTop'},{...base(),...o})
+  HATS.forEach((hat,i)=>{
+    const flat=svg({hat:i})===svg({hat:i,hairTop:tuft}); assert.equal(flat,Boolean(hat.cap),hat.name[1])
+    assert.equal(hint({hat:i,hairTop:tuft})?.clear,hat.cap?'hat':undefined); assert.equal(hint({hat:i}),null)
+    BACKS.forEach((b,back)=>sound(svg({hat:i,back,dye:1}),hat.name[1]+' '+b.name[1]))
+  })
+  PINS.forEach((p,pin)=>{ assert.equal(svg({pin})===svg({pin,hairTop:tuft}),Boolean(p.cap),p.name[1]); assert.equal(hint({hat:0,pin,hairTop:tuft})?.clear,p.cap?'pin':undefined) })
+  // Cut-out sheets draw the hair without the hat, so it has to be whole there.
+  assert.equal(doll({...base(),hat:8,hairTop:tuft},{id:'h',parts:['body','hair']}),doll({...base(),hat:0,hairTop:tuft},{id:'h',parts:['body','hair']}))
 })
 
 test('closet: outfits and colorways only touch what they say', () => {
@@ -171,6 +197,8 @@ test('closet: paper doll pieces cover the look and never overlap on the page', (
   assert.ok(s>.5); assert.equal(plan.length,9)
   for (const a of plan) { assert.ok(a.px>=0&&a.py>=0&&a.px+a.w*s<=1654&&a.py+a.h*s<=2339); for (const b of plan) if (a!==b) assert.ok(a.px+a.w*s<=b.px||b.px+b.w*s<=a.px||a.py+a.h*s<=b.py||b.py+b.h*s<=a.py,a.key+' '+b.key) }
   assert.ok(Math.abs(FORMATS.card.vw/FORMATS.card.vh-55/85)<.001)
+  // The lower edge of a polaroid starts at 87% of the height and must not cut the shoes.
+  FRAMES.forEach((f,frame)=>{ if (f.plate) for (const kind of ['card','poster']) assert.ok(footOf({...freshShow(),set:{...freshShow().set,frame}},kind)<.86,f.name[1]) })
 })
 
 test('closet: damaged or blocked storage never stops the studio', () => {
@@ -246,4 +274,21 @@ test('closet: bulky socks stay out of boots', () => {
   const boots=SHOES.findIndex(o=>o.name[1]==='Knee boots'), slouch=SOCKS.findIndex(o=>o.bulk), item=TABS.flatMap(t=>t.items).find(i=>i.key==='sock')
   const drawn=l=>doll({...base(),...l,sockA:'#010203'},{id:'s',parts:['shoes']}); assert.match(drawn({shoe:1,sock:slouch}),/#010203/); assert.doesNotMatch(drawn({shoe:boots,sock:slouch}),/#010203/)
   assert.equal(hidden(item,{...base(),shoe:boots,sock:slouch}).clear,'shoe')
+})
+
+test('closet: a locked tab keeps everything on it, whatever else is shuffled', () => {
+  const r=dice(41), full=base(), S=freshShow()
+  Object.assign(full,{hat:3,ears:2,pin:4,bag:3,wing:1,itemR:2,itemL:5,glove:2,top:TOPS.findIndex(t=>t.dress),bottom:0,sock:0,shoe:0,dye:0,browColor:'#123456'}); S.members[0].look=full
+  for (const g of Object.keys(GROUPS)) for (let i=0;i<120;i++) {
+    const rest=Object.keys(GROUPS).filter(k=>k!==g), out=shuffle(S,i%2?rest:[rest[i%rest.length]],r), from=g==='stage'?[S.set,out.set]:[full,out.members[0].look]
+    for (const k of GROUPS[g]) assert.equal(from[1][k],from[0][k],g+' '+k)
+  }
+  // Props still stay in sight when the pose moves around them.
+  for (let i=0;i<200;i++) assert.ok(!hides(shuffle(S,['pose'],r).members[0].look))
+})
+
+test('closet: every color has its own name in both languages', () => {
+  for (const list of [PALETTE,SKINS,HAIRS,EYES,LIPS,[...new Set([...HAIRS,...PALETTE])]]) for (const i of [0,1]) {
+    const names=colorNames(list).map(x=>x[i]); assert.equal(new Set(names).size,list.length); for (const x of names) assert.match(x,i?/^[a-z ]+\d*$/:/^[가-힣 ]+\d*$/)
+  }
 })

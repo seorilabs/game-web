@@ -1,6 +1,8 @@
 // The parts catalogue: which list each sub-tab shows, its colors, how thumbnails are cropped and what the stage zooms to.
-import {LOOK,SET,EXTRAS} from './look.mjs'
+import {LOOK,SET,EXTRAS,handHidden} from './look.mjs'
 import {TOPS,SHOES,SOCKS,tuckable,layers} from './wear.mjs'
+import {HATS,PINS} from './extras.mjs'
+import {TOPS_HAIR} from './hair.mjs'
 import {doll} from './doll.mjs'
 import {compose} from './card.mjs'
 import {SKINS,HAIRS,EYES,LIPS,PALETTE} from './color.mjs'
@@ -83,10 +85,15 @@ export const ZOOMS = {head:[300,214,350,330],body:[300,470,330,330],wear:[300,57
 export function hidden(item, look) {
   if (item.needs==='top'&&!look.top) return {text:['상의를 먼저 골라 주세요','Pick a top first'],go:'wear/top'}
   if (item.key==='collar'&&(TOPS[look.top].hood||(TOPS[look.top].arm==='tube'&&look.collar&&![5,6,13].includes(look.collar)))) return {text:['이 상의에는 카라가 보이지 않아요','This top hides the collar'],go:'wear/top'}
+  if (item.key==='hairTop'&&TOPS_HAIR[look.hairTop].up) {
+    if (HATS[look.hat].cap) return {text:['모자에 눌려서 보이지 않아요','The hat presses this down'],clear:'hat',action:['모자 벗기','Take the hat off']}
+    if (PINS[look.pin].cap) return {text:['두건에 눌려서 보이지 않아요','The bandana presses this down'],clear:'pin',action:['두건 벗기','Take it off']}
+  }
   if (['top','sleeve','collar','deco'].includes(item.key)&&look.outer) return {text:['겉옷에 가려질 수 있어요','The outerwear may cover this'],clear:'outer',action:['겉옷 벗기','Take it off']}
   if (item.key==='bottom'&&TOPS[look.top].dress) return {text:layers(look.top,19)?['긴 바지는 원피스 밑에 입고, 다른 하의는 티셔츠와 입어요','Long pants go under the dress, other bottoms come with a tee']:['하의를 고르면 원피스를 티셔츠로 갈아입어요','Picking a bottom swaps the dress for a tee'],clear:'top',action:['원피스 벗기','Take it off']}
   if (item.key==='tuck'&&!tuckable(look)) return {text:['지금 옷차림은 넣어 입어도 똑같아요','Tucking in changes nothing with these clothes'],go:'wear/top'}
   if (item.key==='sock'&&look.sock&&SHOES[look.shoe].shaft?.[0]<=SOCKS[look.sock].t0+.05) return {text:['부츠에 가려져요','The boots cover this'],clear:'shoe',value:0,action:['부츠 벗기','Take them off']}
+  if ((item.key==='itemR'||item.key==='itemL')&&look[item.key]&&handHidden(look,item.key)) return {text:['지금 포즈에서는 이 손이 가려져요','This pose hides the hand'],clear:'arm',action:['팔 내리기','Lower the arms']}
   if (item.key==='earring'&&look.side&&look.side!==7) return {text:['옆머리에 가려질 수 있어요','The side hair may cover this'],clear:'side',action:['옆머리 넘기기','Tuck it back'],value:7}
   return null
 }
