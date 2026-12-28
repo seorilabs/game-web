@@ -1460,6 +1460,17 @@ def burrow(browser,name):
         tab('#language').click()
         assert abs(tab('#score').bounding_box()['height']-line)<1,tab('#score').inner_text()
         assert abs(tab('#mini-board').bounding_box()['y']-top)<1
+    # The goal wraps to a different number of lines per language, width and font, and a long round widens the step
+    # badge; the board stays put in all of them.
+    for width in range(320,431,10):
+        p.set_viewport_size({'width':width,'height':844})
+        tops=[]
+        for long in('88 steps · 44 back','88걸음 · 되돌림 44'):
+            tab('#language').click()
+            tab('#score').evaluate('(badge,text)=>{badge.textContent=text}',long)
+            tops.append(tab('#mini-board').bounding_box()['y'])
+        assert abs(tops[0]-tops[1])<1,(width,tops)
+    p.set_viewport_size({'width':390,'height':844})
     # A quick second tap on the last tile must not press the result dialog that opens under the finger.
     tile(plan[-1]).scroll_into_view_if_needed()
     box=tile(plan[-1]).bounding_box()
