@@ -242,6 +242,14 @@ def group(new, name):
     p = new()
     p.goto(URL)
 
+    # Alone, a formation changes nothing, so the list says why and offers a member.
+    go(p, 'stage', 'formation')
+    expect(p.locator('#hint')).to_contain_text('두 명 이상')
+    p.locator('#hint button').tap()
+    expect(p.locator('#hint')).to_be_hidden()
+    assert len(look(p)['members']) == 2
+    p.locator('#undo').tap()
+
     # Members: add to five, name, reorder, dress alike, remove and undo.
     for i in range(4):
         p.locator('#add').tap()
@@ -279,7 +287,11 @@ def group(new, name):
     capture(p, name+'-closet-finish')
     for k, size in (('포토카드', (1080, 1668)), ('단체 포스터', (1920, 1440)), ('종이인형', (1654, 2339)), ('배경 없이', (1280, 1840))):
         p.locator('.kinds button:has-text("%s")' % k).tap()
+        assert p.locator('.preview').get_attribute('src'), k
         p.wait_for_function("()=>{const i=document.querySelector('.preview');return i.complete&&i.naturalWidth>0&&!i.classList.contains('busy')}")
+        # The sheet is drawn in the background: its place shows a message first, then the sheet itself.
+        if k == '종이인형':
+            p.wait_for_function("document.querySelector('.preview').src.startsWith('blob:')", timeout=15000)
         with p.expect_download(timeout=15000) as d:
             p.locator('#save').tap()
         got = png(d.value.path())

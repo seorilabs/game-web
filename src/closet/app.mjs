@@ -207,7 +207,7 @@ function drawColors(fresh) {
 }
 let hintKey='', hintFound=null, hintItem=''
 function drawHint() {
-  const it=item(), known=hidden(it,look()), same=it.key===hintItem, shapes=Object.values(look()).filter(v=>typeof v==='number'), key=known?'':[it.key,...shapes].join()
+  const it=item(), known=it.key==='formation'&&show.members.length<2?{text:['멤버가 두 명 이상일 때 대형이 보여요','A formation shows with two or more members'],add:true}:hidden(it,look()), same=it.key===hintItem, shapes=Object.values(look()).filter(v=>typeof v==='number'), key=known?'':[it.key,...shapes].join()
   if (known||!same) hintFound=null
   showHint(known??hintFound,same); hintItem=it.key
   if (key===hintKey) return
@@ -217,7 +217,7 @@ function drawHint() {
 // steady: the parts stay under the finger while the line above them comes or goes.
 function showHint(w, steady) {
   const p=el('hint'), held=p.contains(document.activeElement), grid=el('grid'), y=grid.offsetTop; p.hidden=!w
-  p.replaceChildren(...(w?[h('span',{textContent:t(...w.text)}),h('button',{type:'button',textContent:w.clear?t(...w.action):n('고르러 가기','Go'),onclick:()=>{ if (w.clear) setLook(choose(look(),w.clear,w.value??(w.clear==='top'?1:0))); else goTo(w.go) }})]:[]))
+  p.replaceChildren(...(w?[h('span',{textContent:t(...w.text)}),h('button',{type:'button',textContent:w.add?n('멤버 추가','Add a member'):w.clear?t(...w.action):n('고르러 가기','Go'),onclick:()=>{ if (w.add) addMember(); else if (w.clear) setLook(choose(look(),w.clear,w.value??(w.clear==='top'?1:0))); else goTo(w.go) }})]:[]))
   if (steady&&grid.offsetTop!==y) grid.scrollTop+=grid.offsetTop-y
   if (held&&lost()) { const b=p.querySelector('button'); if (b) focusOn(b); else focusList() }
 }
@@ -382,7 +382,7 @@ function lookDialog(p) {
   sheetOf(titleOf(p),[h('div',{className:'look-one'},shelf(p)),acts,more],'wide'); focusOn(wear)
 }
 
-const KINDS=[['card','포토카드','Photo card'],['poster','단체 포스터','Group poster'],['paper','종이인형','Paper doll'],['cut','배경 없이','No backdrop']]
+const KINDS=[['card','포토카드','Photo card'],['poster','단체 포스터','Group poster'],['paper','종이인형','Paper doll'],['cut','배경 없이','Cut-out']]
 let kind='card', shot=0
 const words=()=>({title:n('데뷔 옷장 종이인형','Debut Closet paper doll'),how:n('회색 선을 따라 오리고, 옷 위쪽의 흰 탭을 어깨 뒤로 접어 입혀 주세요.','Cut along the gray lines, then fold the white tabs over the shoulders.')})
 let made={key:'',png:null}
@@ -393,7 +393,9 @@ function finishDialog() {
   if (kind==='poster'&&show.members.length<2) kind='card'
   const pickRow=h('div',{className:'kinds'}), pic=h('img',{className:'preview '+kind,alt:n(`${KINDS.find(k=>k[0]===kind)[1]} 미리보기`,`${KINDS.find(k=>k[0]===kind)[2]} preview`)}), my=++shot
   for (const [k,ko,en] of KINDS) { const b=button(n(ko,en),'',()=>{ kind=k; finishDialog() }); b.setAttribute('aria-pressed',k===kind); if (k==='poster'&&show.members.length<2) { b.disabled=true; b.title=n('멤버가 두 명 이상일 때 만들 수 있어요','Needs two or more members') } pickRow.append(b) }
-  const refresh=()=>{ if (kind==='paper') { pic.classList.add('busy'); makePng().then(b=>{ if (my!==shot) return; const u=URL.createObjectURL(b); urls.push(u); pic.src=u; pic.classList.remove('busy') },failed) } else pic.src=src(cardSvg(show,kind)) }
+  // The sheet takes a moment to draw, so its place says so until then.
+  const note=s=>{ pic.src=src(sheet(1654,2339,`<text x="827" y="1180" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="650" font-size="96" fill="#8a4a70">${s}</text>`)) }
+  const refresh=()=>{ if (kind==='paper') { if (pic.src) pic.classList.add('busy'); else note(n('도안을 만드는 중…','Making the sheet…')); makePng().then(b=>{ if (my!==shot) return; const u=URL.createObjectURL(b); urls.push(u); pic.src=u; pic.classList.remove('busy') },()=>{ failed(); if (my===shot&&!pic.classList.contains('busy')) note(n('도안을 만들지 못했어요','Could not make the sheet')) }) } else pic.src=src(cardSvg(show,kind)) }
   const failed=()=>toast(n('이미지를 만들지 못했어요. 다시 눌러 주세요.','Could not make the picture. Please try again.'))
   const busy=async(b,run)=>{ if (isOff(b)) return; off(b,true); try { await run() } catch { failed() } finally { off(b,false) } }
   const save=button(n('이미지 저장','Save picture'),'pop',()=>busy(save,async()=>{ const u=URL.createObjectURL(await makePng()); h('a',{href:u,download:fileName()}).click(); setTimeout(()=>URL.revokeObjectURL(u),8000); toast(n('이미지를 저장했어요.','Picture saved.')) })); save.id='save'

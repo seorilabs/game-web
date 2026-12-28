@@ -46,7 +46,8 @@ const frontPath = b => `M${pt(...b.pts.at(-1))}${CAP} ${pt(...b.pts[0])}${edge(b
 function lock(P, pts, w, {fill=P.front,point=true,lines=2,t0=0,shine=.22,edgeColor=P.edge,round=false}={}) {
   const s=new Strip(pts), f=typeof w==='function'?w:t=>w*(1-t**2.4*.86)*Math.min(1,.55+t*4)
   const d=s.path(f,t0,1,{point,round,steps:22})
-  let out=shape(d,fill,edgeColor,2.6)
+  // Streaks run down the middle of a tail. They follow the lock, so they never hang loose.
+  let out=shape(d,fill,edgeColor,2.6)+(P.streak&&lines===3?shape(s.path(t=>f(t)*.3,Math.max(t0,.04),.86,{point:true,steps:16}),P.streak):'')
   const strand=k=>{ const a=[]; for (let i=0;i<=8;i++) { const t=.06+i/8*.8; a.push(s.side(t,f(t)*k*(1-t*.3))) } return through(a) }
   if (lines) out+=stroke((lines===1?[.1]:lines===2?[-.35,.35]:[-.5,0,.5]).map(strand).join(''),P.crease,1.8,' opacity=".75"')
   if (shine) { const a=s.side(shine,f(shine)*.72), b=s.side(shine,-f(shine)*.72), c=s.side(shine+.09,-f(shine)*.5), m=s.at(shine+.05), e=s.side(shine+.1,f(shine)*.5)
@@ -93,6 +94,8 @@ function mass(P, side, hem, {fill=P.back,strands=1}={}) {
   return P.under(shape(all,fill,P.edge,2.8)+lines)
 }
 const bun = (P,x,y,r,s=1) => shape(blob(x,y,r),P.front,P.edge,2.8)+stroke(`M${pt(x-s*r*.55,y+r*.3)}C${pt(x-s*r*.7,y-r*.7)} ${pt(x+s*r*.7,y-r*.7)} ${pt(x+s*r*.5,y+r*.1)}C${pt(x+s*r*.3,y+r*.6)} ${pt(x-s*r*.3,y+r*.35)} ${pt(x-s*r*.1,y-r*.05)}`,P.crease,2.2)+shape(`M${pt(x-r*.45,y-r*.62)}Q${pt(x,y-r*.92)} ${pt(x+r*.45,y-r*.62)}Q${pt(x,y-r*.6)} ${pt(x-r*.45,y-r*.62)}Z`,P.shine,null,0,' opacity=".6"')
+// A hat that sits over the crown leaves no room for a bun on top.
+const topBun = (P,...at) => P.pressed?'':bun(P,...at)
 const blob = (x,y,r) => { const a=[]; for (let i=0;i<9;i++) { const t=i*40*Math.PI/180, q=r*(1+(i%2?.05:-.03)); a.push([x+Math.cos(t)*q,y+Math.sin(t)*q]) } let d=''; for (let i=0;i<9;i++) { const p=a[i],q=a[(i+1)%9],m=[(p[0]+q[0])/2,(p[1]+q[1])/2]; d+=i?'Q'+pt(...p)+' '+pt(...m):'M'+pt(...m) } const m=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2]; return d+'Q'+pt(...a[0])+' '+pt(...m)+'Z' }
 const puffs = (P,list,fill=P.back) => union(list.map(([x,y,r])=>blob(x,y,r)),fill,P.edge,2.8)
 const tie = (P,x,y,r=9) => oval(x,y,r,r*.8,P.tie,` stroke="${line(P.tie)}" stroke-width="2.2"`)
@@ -116,20 +119,23 @@ export const BACKS = [
   K('땋은 양갈래','Braided pigtails',580,nape,P=>both(braid(P,[[394,332],[410,400],[402,480],[406,560]],19,8))),
   K('높은 포니테일','High ponytail',560,P=>nape(P)+lock(P,[[312,96],[384,48],[466,108],[472,262],[446,420],[476,560]],t=>38*(.62+.5*Math.sin(t*Math.PI*.9))*(1-t**4*.9),{lines:3})+tie(P,322,88,16)),
   K('옆 포니테일','Side ponytail',570,nape,P=>lock(P,[[398,316],[424,390],[404,480],[418,576]],t=>29*(1+.3*Math.sin(t*Math.PI))*(1-t**4*.9),{lines:3})+tie(P,401,322,12)),
-  K('똥머리','Top bun',330,P=>nape(P)+bun(P,300,72,50)+shape('M262 104Q300 118 338 104L336 114Q300 128 264 114Z',P.tie,line(P.tie),2)),
+  K('똥머리','Top bun',330,P=>nape(P)+topBun(P,300,72,50)+(P.pressed?'':shape('M262 104Q300 118 338 104L336 114Q300 128 264 114Z',P.tie,line(P.tie),2))),
   K('양쪽 만두머리','Space buns',330,P=>nape(P)+bun(P,196,112,44,1)+bun(P,404,112,44,-1)),
   K('만두머리와 꼬리','Buns with tails',540,P=>nape(P)+twin(P,[[414,130],[456,220],[448,360],[466,540]],t=>17*(1-t**3*.9),{lines:2})+bun(P,196,112,42,1)+bun(P,404,112,42,-1)),
-  K('반묶음','Half up',640,P=>mass(P,[[190,124],[300,132],[440,140],[570,132]],[[426,640],[404,616],[386,652],[362,622],[342,656],[322,626],[300,650]])+bun(P,300,80,36)),
+  K('반묶음','Half up',640,P=>mass(P,[[190,124],[300,132],[440,140],[570,132]],[[426,640],[404,616],[386,652],[362,622],[342,656],[322,626],[300,650]])+topBun(P,300,80,36)),
   K('울프컷','Wolf cut',440,P=>mass(P,[[180,128],[250,138],[290,126]],[[452,330],[414,318],[440,390],[404,372],[414,446],[386,410],[374,456],[354,420],[336,452],[318,424],[300,448]],{strands:0})),
   K('뽀글머리','Afro',330,P=>puffs(P,[[300,150,124],[188,170,58],[412,170,58],[172,240,56],[428,240,56],[196,304,50],[404,304,50],[222,96,56],[378,96,56],[300,64,58]])+both(stroke('M420 130Q444 144 432 168M446 214Q466 236 446 258M414 290Q434 306 414 328M372 66Q398 72 396 98',P.crease,2.6))),
   K('한쪽 땋은 머리','Side braid',580,nape,P=>braid(P,[[392,322],[412,392],[392,480],[384,566]],25,8)),
   K('버블 양갈래','Bubble tails',560,P=>nape(P)+both([[432,178,30],[456,244,32],[462,316,32],[458,388,31],[462,458,29]].map(([x,y,r],i)=>shape(blob(x,y,r),P.front,P.edge,2.6)+stroke(`M${x-10} ${y-r*.6}Q${x-16} ${y} ${x-8} ${y+r*.6}M${x+10} ${y-r*.6}Q${x+16} ${y} ${x+8} ${y+r*.6}`,P.crease,1.8)+tie(P,x-(i?2:14),y-r-3,9)).reverse().join('')+lock(P,[[462,484],[470,516],[462,556]],16,{lines:1,shine:0}))),
   K('고리 머리','Loops',470,P=>nape(P)+both(`<path d="M404 160C520 130 520 400 410 330" fill="none" stroke="${P.edge}" stroke-width="35" stroke-linecap="round"/><path d="M404 160C520 130 520 400 410 330" fill="none" stroke="${P.a}" stroke-width="29.5" stroke-linecap="round"/>`+stroke('M424 164C500 160 500 350 424 330',P.crease,2)+tie(P,410,166,13))),
-  K('레게 머리','Box braids',600,P=>mass(P,[[190,118],[300,120],[340,112]],[[404,380],[300,384]])+[-128,-104,-80,-54,-28,0,28,54,80,104,128].map((x,i)=>braid(P,[[300+x*.86,300],[300+x*1.02,400],[300+x*1.08,500],[300+x*(1.06+(i%2)*.06),580-(i%3)*18]],8.5,13,{fill:P.back})).join('')),
+  K('레게 머리','Box braids',600,P=>mass(P,[[190,118],[300,120],[340,112]],[[404,380],[300,384]])+[-128,-104,-80,-54,-28,0,28,54,80,104,128].map((x,i)=>braid(P,[[300+x*.86,300],[300+x*1.02,400],[300+x*1.08,500],[300+x*(1.06+(i%2)*.06),580-(i%3)*18]],8.5,13,{fill:P.streak&&i%4===1?P.streak:P.back})).join('')),
   K('뾰족 머리','Spiky',340,P=>shape('M300 84L330 40L344 78L392 44L390 92L446 82L424 130L474 144L432 184L482 214L432 234L472 282L424 280L446 334L414 326L398 354L356 336L300 348L244 336L202 354L186 326L154 334L176 280L128 282L168 234L118 214L168 184L126 144L176 130L154 82L210 92L208 44L256 78L270 40Z',P.back,P.edge,3)),
   K('낮은 포니테일','Low ponytail',610,P=>nape(P)+lock(P,[[318,336],[372,430],[352,520],[384,620]],t=>27*(1+.3*Math.sin(t*Math.PI))*(1-t**4*.9),{lines:3,fill:P.back})),
-  K('꼬불꼬불 라면머리','Ringlets',600,P=>[-122,-92,-60,-28,28,60,92,122].map((x,i)=>lock(P,wave(300+x,300,596-(i%2)*24,9,3.5,x*.08,16),t=>15*(1-t**4*.6),{lines:1,shine:.4,fill:P.back})).join('')+mass(P,[[190,124],[290,132],[340,136]],[[432,352],[410,384],[388,360],[366,390],[344,362],[322,390],[300,366]],{strands:0}))
+  K('꼬불꼬불 라면머리','Ringlets',600,P=>[-122,-92,-60,-28,28,60,92,122].map((x,i)=>lock(P,wave(300+x,300,596-(i%2)*24,9,3.5,x*.08,16),t=>15*(1-t**4*.6),{lines:1,shine:.4,fill:P.streak&&i%5===1?P.streak:P.back})).join('')+mass(P,[[190,124],[290,132],[340,136]],[[432,352],[410,384],[388,360],[366,390],[344,362],[322,390],[300,366]],{strands:0}))
 ]
+// Hair that falls free behind the shoulders, so a streak has something to lie on.
+for (const i of [2,3,4,5,6,7,17,18]) BACKS[i].loose=1
+for (const i of [14,17]) BACKS[i].up=1
 
 const T = (ko,en,f) => ({name:[ko,en],f})
 export const TOPS_HAIR = [
@@ -160,11 +166,12 @@ function paint(look, id) {
   if (k===6) { const s=[[0,b],[.12,b],[.42,a],[1,a]]; use(s,s,0,84,300) }
   if (k===7) { const s=[0,45,110,170,220,280].map((d,i)=>[i/5,spin(a,d)]); use(s,s,0,110,Math.max(end,380)) }
   if (k===8) { const e=Math.max(end,330), s=[[0,a],[.8,a],[.8,b],[1,b]]; use(s,s,0,90,e+10) }
-  return {a,b,front,back,defs,edge:line(a),crease:crease(a),shine:lite(a,lum(a)>.72?.8:.5),tie:look.hairTie}
+  return {a,b,front,back,defs,edge:line(a),crease:crease(a),shine:lite(a,lum(a)>.72?.8:.5),tie:look.hairTie,streak:look.dye===5?shade(b,.1):null}
 }
 
 export function hair(look, id) {
   const P=paint(look,id), b=BANGS[look.bangs], K=BACKS[look.back], d=frontPath(b), u=id+'hc', hat=HATS[look.hat]
+  P.pressed=Boolean(hat.cap)
   const top=TOPS_HAIR[(hat.cap||PINS[look.pin].cap)&&TOPS_HAIR[look.hairTop].up?0:look.hairTop], under=P.under=s=>hat.brim?`<g clip-path="url(#${id}br)">${s}</g>`:s
   const side=k=>SIDES[look.side].f(k)
   // Strand lines climb from each valley toward the crown.
@@ -174,7 +181,7 @@ export function hair(look, id) {
   const back=b.open?'M232 150Q240 112 286 94M368 150Q360 112 314 94M262 142Q268 114 294 94M338 142Q332 114 306 94M206 188Q206 140 250 104M394 188Q394 140 350 104':strands
   const ring='M210 192C218 146 256 124 300 124C344 124 382 146 390 192L381 178L377 190L366 163L358 176L345 151L334 164L319 143L307 157L300 141L293 157L281 143L266 164L255 151L242 176L234 163L223 190L219 178Z'
   const streaks=look.dye===5?`<g clip-path="url(#${u})">${stroke('M318 88C352 130 368 190 366 270M282 88C248 130 232 190 234 270',P.b,13)}</g>`:''
-  const streakBack=look.dye===5&&K.end>380?both(stroke(`M392 250C410 330 410 430 ${n(400)} ${K.end-30}`,shade(P.b,.1),13)):''
+  const streakBack=P.streak&&K.loose?both(stroke(`M392 250C410 330 410 430 ${n(400)} ${K.end-30}`,P.streak,13)):''
   const front=top.f(P)+`<defs><clipPath id="${u}"><path d="${d}"/></clipPath><linearGradient id="${id}hs" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="270"><stop offset="0" stop-color="${shade(P.a,.5)}" stop-opacity="0"/><stop offset="1" stop-color="${shade(P.a,.5)}" stop-opacity=".34"/></linearGradient></defs>`
     +shape(d,P.front,P.edge,2.8)+streaks+`<g clip-path="url(#${u})"><path d="${d}" fill="url(#${id}hs)"/>${shape(ring,P.shine,null,0,' opacity=".42"')}</g>`+stroke(back,P.crease,2,' opacity=".75"')
   return {

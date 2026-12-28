@@ -171,6 +171,16 @@ test('closet: a hat presses tufts down and hides what is above its brim', () => 
   assert.equal(doll({...base(),hat:8,hairTop:tuft},{id:'h',parts:['body','hair']}),doll({...base(),hat:0,hairTop:tuft},{id:'h',parts:['body','hair']}))
 })
 
+test('closet: streaks stay inside the hair and a hat presses a bun down', () => {
+  const svg=o=>doll({...base(),pin:0,...o},{id:'s'}), at=en=>BACKS.findIndex(b=>b.name[1]===en), loose='M392 250C410 330'
+  // The long strand behind the shoulders needs hair hanging there; tied hair has its streak in the tail.
+  for (const en of ['Long straight','Half up','Wolf cut']) assert.ok(svg({back:at(en),dye:5}).includes(loose),en)
+  for (const en of ['High twin tails','High ponytail','Curly twin tails','Side braid','Loops','Low ponytail','Top bun']) assert.ok(!svg({back:at(en),dye:5}).includes(loose),en)
+  for (const en of ['Top bun','Half up']) for (const [i,hat] of HATS.entries()) {
+    const l={...base(),pin:0,back:at(en),hat:i}, w=hidden({key:'back'},l); assert.equal(w?.clear,hat.cap?'hat':undefined,en+' '+hat.name[1]) }
+  assert.notEqual(svg({back:at('Top bun'),hat:7}).length,svg({back:at('Top bun'),hat:0}).length)
+})
+
 test('closet: outfits and colorways only touch what they say', () => {
   assert.ok(OUTFITS.length>=24&&SCHEMES.length>=24)
   for (const o of OUTFITS) { assert.deepEqual(Object.keys(o.look).sort(),[...OUTFIT].sort(),o.name[0]); const l={...base(),...o.look}; assert.deepEqual(cleanLook(l),l,o.name[0]); assert.ok(l.top&&(l.bottom||TOPS[l.top].dress||TOPS[l.top].suit),o.name[0]) }

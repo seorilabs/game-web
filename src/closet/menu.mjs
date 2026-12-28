@@ -2,7 +2,7 @@
 import {LOOK,SET,EXTRAS,handHidden,inFace} from './look.mjs'
 import {TOPS,SHOES,SOCKS,tuckable,layers} from './wear.mjs'
 import {HATS,PINS} from './extras.mjs'
-import {TOPS_HAIR} from './hair.mjs'
+import {BACKS,TOPS_HAIR} from './hair.mjs'
 import {doll} from './doll.mjs'
 import {compose} from './card.mjs'
 import {SKINS,HAIRS,EYES,LIPS,PALETTE} from './color.mjs'
@@ -89,6 +89,7 @@ export function hidden(item, look) {
     if (HATS[look.hat].cap) return {text:['모자에 눌려서 보이지 않아요','The hat presses this down'],clear:'hat',action:['모자 벗기','Take the hat off']}
     if (PINS[look.pin].cap) return {text:['두건에 눌려서 보이지 않아요','The bandana presses this down'],clear:'pin',action:['두건 벗기','Take it off']}
   }
+  if (item.key==='back'&&BACKS[look.back].up&&HATS[look.hat].cap) return {text:['묶은 머리가 모자에 눌려서 보이지 않아요','The hat presses the bun down'],clear:'hat',action:['모자 벗기','Take the hat off']}
   if (['top','sleeve','collar','deco'].includes(item.key)&&look.outer) return {text:['겉옷에 가려질 수 있어요','The outerwear may cover this'],clear:'outer',action:['겉옷 벗기','Take it off']}
   if (item.key==='bottom'&&TOPS[look.top].dress) return {text:layers(look.top,19)?['긴 바지는 원피스 밑에 입고, 다른 하의는 티셔츠와 입어요','Long pants go under the dress, other bottoms come with a tee']:['하의를 고르면 원피스를 티셔츠로 갈아입어요','Picking a bottom swaps the dress for a tee'],clear:'top',action:['원피스 벗기','Take it off']}
   if (item.key==='tuck'&&!tuckable(look)) return {text:['지금 옷차림은 넣어 입어도 똑같아요','Tucking in changes nothing with these clothes'],go:'wear/top'}
