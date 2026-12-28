@@ -98,6 +98,8 @@ dialog a,#inspect { padding:0 12px }
   [data-game="solitaire"] #mini-board { padding:10px 4px }
   [data-game="mines"] #mini-board { gap:3px;padding:5px 5px 8px }
 }
+/* The title and the longest score still share one line on the narrowest phones. */
+@media(max-width:340px) { .mini h1 { font-size:1.08rem } }
 @media(prefers-reduced-motion:reduce) { *,*::after { animation:none!important } }
 
 /* Keep the playfield and controls in view together on short screens. */

@@ -45,7 +45,7 @@ def steady(p,texts=((),())):
 LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 pairs · 28 tries','7 / 8쌍 · 28회'),
   'solitaire':('48 / 52 · 288 moves','48 / 52 · 288수'),'bricks':('3 lives · 31 / 32','기회 3번 · 31 / 32'),
   'acorn-peek':('38 squirrels fed','다람쥐 38마리'),'grove-slide':('288 moves','288번 이동'),
-  'meadow-bloom':('Moves 22 / 25','이동 22 / 25'),'treetop-planks':('Floor 28 · 128 pts','28층 · 128점'),
+  'meadow-bloom':('Moves 22 / 25','이동 22 / 25'),'treetop-planks':('Floor 30 · 60 pts','30층 · 60점'),
   'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44')}
 
 
