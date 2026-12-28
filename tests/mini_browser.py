@@ -1465,11 +1465,13 @@ def burrow(browser,name):
     for width in range(320,431,10):
         p.set_viewport_size({'width':width,'height':844})
         tops=[]
-        for long in('88 steps · 44 back','88걸음 · 되돌림 44'):
+        for texts in(('88 steps · 44 back','31 steps · perfect'),('88걸음 · 되돌림 44','31걸음 · 한 번에 성공')):
             tab('#language').click()
-            tab('#score').evaluate('(badge,text)=>{badge.textContent=text}',long)
             tops.append(tab('#mini-board').bounding_box()['y'])
-        assert abs(tops[0]-tops[1])<1,(width,tops)
+            for text in texts:
+                tab('#score').evaluate('(badge,text)=>{badge.textContent=text}',text)
+                tops.append(tab('#mini-board').bounding_box()['y'])
+        assert max(tops)-min(tops)<1,(width,tops)
     p.set_viewport_size({'width':390,'height':844})
     # A quick second tap on the last tile must not press the result dialog that opens under the finger.
     tile(plan[-1]).scroll_into_view_if_needed()
@@ -1511,7 +1513,9 @@ def burrow(browser,name):
     p.keyboard.press('Enter')
     p.wait_for_timeout(200)
     expect(tab('dialog')).to_be_visible()
-    expect(tab('#result')).to_contain_text('되돌림 0 · 한 번에 성공')
+    expect(tab('#result')).to_contain_text('걸음 · 한 번에 성공')
+    # A win without a step back keeps the badge on one line too, so the finished board stays where it was.
+    assert abs(tab('#score').bounding_box()['height']-line)<1,tab('#score').inner_text()
     layout(p)
     p.wait_for_timeout(600)
     p.set_viewport_size({'width':390,'height':844})

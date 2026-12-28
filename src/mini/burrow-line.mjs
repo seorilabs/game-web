@@ -118,8 +118,7 @@ export default {
   display(s,t){
     // The record counts steps back, not steps, so boards with more or fewer rocks compare fairly (review 1).
     // Short enough to stay on one line beside the title, so the board never moves during a round (review 3).
-    const text=steps(s.steps,t)+t(` · 되돌림 ${s.score}`,` · ${s.score} back`)
-    return s.phase==='won'&&!s.score?text+t(' · 한 번에 성공',' · no steps back'):text
+    return steps(s.steps,t)+(s.phase==='won'&&!s.score?t(' · 한 번에 성공',' · perfect'):t(` · 되돌림 ${s.score}`,` · ${s.score} back`))
   },
   units:backs,
   message(s,t){
