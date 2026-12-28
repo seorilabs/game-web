@@ -34,6 +34,10 @@ function allowed(s,from,to){
   if(to[0]==='h') return cards.length===1 && suit(cards[0])===+to[1] && rank(cards[0])===pile(s,to).length
   return legal(cards[0],pile(s,to).at(-1))
 }
+function draw(s){
+  if(s.stock.length) s.waste.push(s.stock.pop())
+  else { s.stock=s.waste.reverse(); s.waste=[] }
+}
 function remember(s){
   const {stock,waste,hidden,columns,homes,score}=s
   s.history.push(structuredClone({stock,waste,hidden,columns,homes,score}))
@@ -63,7 +67,15 @@ export function hint(s){
       if(allowed(s,from,to)) return [from,to]
     }
   }
-  return s.stock.length||s.waste.length ? ['draw'] : []
+  // Suggest the deck only when one full turn, recycle included, brings up a
+  // card that fits. Otherwise the hint would ask for draws forever.
+  const spots=[...s.homes.map((_,i)=>'h'+i),...s.columns.map((_,i)=>'c'+i)]
+  const turn={...s,stock:[...s.stock],waste:[...s.waste]}
+  for(let left=s.stock.length+s.waste.length+1;left>0;left--){
+    draw(turn)
+    if(spots.some(to=>allowed(turn,'w',to))) return ['draw']
+  }
+  return []
 }
 
 function move(s,action,id){
@@ -78,8 +90,7 @@ function move(s,action,id){
     s.choice=null
     if(!s.stock.length&&!s.waste.length) return
     remember(s)
-    if(s.stock.length) s.waste.push(s.stock.pop())
-    else { s.stock=s.waste.reverse(); s.waste=[] }
+    draw(s)
     return
   }
   if(id===s.choice){ s.choice=null; return }
