@@ -185,8 +185,32 @@ def menus(new, name):
         for sub in p.locator('#subs button').evaluate_all('l=>l.map(b=>b.dataset.sub)'):
             go(p, tab, sub)
             drawn(p)
-            assert p.locator('#grid .part').count() >= 5, sub
+            assert p.locator('#grid .part').count() >= (2 if sub == 'tuck' else 5), sub
             layout(p, tab+'/'+sub)
+
+    # A bottom never covers a dress: a skirt swaps it for a tee and says so, long pants go under it.
+    dress = p.evaluate("import('/src/closet/wear.mjs').then(W=>W.TOPS.findIndex(t=>t.name[1]==='A-line dress'))")
+    go(p, 'wear', 'top'); part(p, dress)
+    go(p, 'wear', 'bottom')
+    expect(p.locator('#hint')).to_be_visible()
+    part(p, 19)
+    assert (me(p)['top'], me(p)['bottom']) == (dress, 19)
+    part(p, 1)
+    assert (me(p)['top'], me(p)['bottom']) == (1, 1)
+    expect(p.locator('#toast')).to_contain_text('티셔츠')
+    # Tucking in is a switch of its own.
+    go(p, 'wear', 'tuck')
+    for k in (0, 1):
+        part(p, k)
+        assert me(p)['tuck'] == k
+        expect(p.locator('#grid [data-k="%d"]' % k)).to_have_attribute('aria-pressed', 'true')
+    # Only colors that show are offered, and the row keeps its height when there are none.
+    go(p, 'extra', 'earring'); part(p, 3)
+    height = p.locator('#colors').bounding_box()['height']
+    expect(p.locator('.targets button')).to_have_count(1)
+    part(p, 1)
+    expect(p.locator('.targets')).to_have_count(0)
+    assert abs(p.locator('#colors').bounding_box()['height']-height) < 1.5
 
 
 def group(new, name):
@@ -201,6 +225,7 @@ def group(new, name):
     p.locator('.avatar').first.tap()
     p.locator('.avatar[aria-current]').tap()
     p.locator('.field input').nth(0).fill('  하늘하늘하늘하늘하늘하늘하늘  ')
+    expect(p.locator('.field em').nth(0)).to_have_text('12/12')
     p.locator('.field input').nth(1).fill('별빛 <b>&')
     p.locator('.field input').nth(1).blur()
     show = look(p)
@@ -363,10 +388,29 @@ def screens(new, name):
         capture(s, '%s-closet-%dx%d' % (name, w, h))
         for b in ('#finish', '#closet', '#concept'):
             s.locator(b).click(); layout(s, '%dx%d %s' % (w, h, b)); s.locator('#dialog-close').click()
-    s = new(390, 844)
-    s.goto(URL); s.add_style_tag(content='html{font-size:24px}'); drawn(s)
-    assert s.evaluate('document.documentElement.scrollWidth<=innerWidth')
-    expect(s.locator('#finish')).to_be_in_viewport()
+    # Header words stay on one line in both languages, down to the smallest phone.
+    s = new(320, 568)
+    s.goto(URL)
+    for lang in ('ko', 'en'):
+        for w in (320, 344, 360, 375, 390, 430):
+            s.set_viewport_size({'width': w, 'height': 700})
+            broken = s.evaluate('''[...document.querySelectorAll('.bar button')].filter(b=>{const r=document.createRange();r.selectNodeContents(b);return b.textContent&&r.getClientRects().length>1}).map(b=>b.textContent)''')
+            assert not broken, (lang, w, broken)
+            assert s.evaluate("document.querySelector('.bar').offsetHeight") < 60, (lang, w)
+            layout(s, '%s %d' % (lang, w))
+        capture(s, name+'-closet-bar-'+lang)
+        s.set_viewport_size({'width': 320, 'height': 700}); capture(s, name+'-closet-bar320-'+lang)
+        s.locator('#language').click()
+    for w, size in ((390, 24), (320, 22), (390, 32)):
+        s = new(w, 844)
+        s.goto(URL); s.locator('#language').click(); s.add_style_tag(content=':root:root{font-size:%dpx}' % size); drawn(s)
+        assert s.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)") == size
+        for tab in ('face', 'wear', 'stage'):
+            go(s, tab); layout(s, 'large text '+tab)
+        assert s.evaluate('''[...document.querySelectorAll('.bar>*')].every((a,i,l)=>l.slice(i+1).every(b=>{const r=document.createRange();r.selectNodeContents(a);const x=r.getBoundingClientRect(),y=b.getBoundingClientRect();return x.right<=y.left+1||x.bottom<=y.top+1}))'''), (w, size)
+        expect(s.locator('#finish')).to_be_in_viewport()
+        s.locator('#finish').click(); layout(s, 'large text finish')
+        capture(s, '%s-closet-text%d-%d' % (name, size, w))
 
     # Blocked or damaged storage: play goes on and one notice says so.
     b = new(script=DICE+";Object.defineProperty(window,'localStorage',{get(){throw new DOMException('x','SecurityError')}})")

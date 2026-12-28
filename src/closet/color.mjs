@@ -1,11 +1,13 @@
-// Colour helpers. Every part derives its outline, shadow and highlight from one or two base colours,
-// so any colour a player picks still looks drawn by the same hand.
+// Color helpers. Every part derives its outline, shadow and highlight from one or two base colors,
+// so any color a player picks still looks drawn by the same hand.
 export const HEX = /^#[0-9a-f]{6}$/
 const parts = c => [1,3,5].map(i=>parseInt(c.slice(i,i+2),16))
 const join = v => '#'+v.map(n=>Math.round(Math.max(0,Math.min(255,n))).toString(16).padStart(2,'0')).join('')
 
 export const mix = (a,b,t) => { const x=parts(a),y=parts(b); return join(x.map((n,i)=>n+(y[i]-n)*t)) }
 export const lum = c => { const [r,g,b]=parts(c); return (r*.3+g*.59+b*.11)/255 }
+const bright = c => parts(c).map(v=>v/255).map(v=>v<.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)
+export const contrast = (a,b) => { const [x,y]=[bright(a),bright(b)]; return (Math.max(x,y)+.05)/(Math.min(x,y)+.05) }
 export const line = c => mix(c,'#2b1536',lum(c)<.2 ? .5 : .64)
 export const shade = (c,t=.2) => mix(c,'#40206a',t)
 export const lite = (c,t=.4) => mix(c,'#ffffff',t)
@@ -19,7 +21,7 @@ export function hsl(c) {
   return [h*60, d/(1-Math.abs(2*l-1)), l]
 }
 
-// Colour families for concept wishes: what a person would call the colour, not its code.
+// Color families for concept wishes: what a person would call the color, not its code.
 export function family(c) {
   const [h,s,l]=hsl(c)
   if (l>.9 || (s<.14 && l>.78)) return 'white'

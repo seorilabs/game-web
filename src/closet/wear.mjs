@@ -54,15 +54,17 @@ export const SLEEVES = [
   V('퍼프 긴팔','Juliet',1,u=>u<.42?15+17*Math.sin(Math.PI*(u/.42*.9+.06)):16.5-3*u,{cuff:[14,8]}),
   V('분리 소매','Detached',1,u=>15+9*u,{t0:.36,top:1,open:1}),
   V('오프숄더 퍼프','Off-shoulder puff',.52,u=>14+18*Math.sin(Math.PI*Math.min(1,u*.86+.1)),{t0:.12,cuff:[14,7]}),
-  V('접어 올린 소매','Rolled',.56,u=>18.5,{roll:1}),
+  V('접어 올린 소매','Rolled',.46,u=>18.5+u,{roll:1}),
   V('시스루 긴팔','Sheer long',1,u=>17-3*u,{sheer:1,cuff:[13.5,6]}),
   V('배색 래글런','Raglan',1,u=>18-4*u,{contrast:1,cuff:[14.5,8]}),
   V('줄무늬 소매','Striped long',1,u=>18-4*u,{stripes:1}),
   V('한복 소매','Hanbok sleeve',.98,u=>17+17*Math.sin(Math.PI*Math.min(1,u*.86))**1.2,{cuff:[15,12],white:1}),
   V('손등 덮는 소매','Sweater paws',1.16,u=>20-1.5*u,{fold:1,cuff:[18,12]})
 ]
-function drawSleeve(g, arm, v, fill, a, b) {
-  if (!v.t1) return ''
+function drawSleeve(g, arm, style, fill, a, b, fore=false) {
+  if (!style.t1) return ''
+  // Short sleeves stop above a bent elbow. Longer ones are drawn as two parts when the forearm folds back over the upper arm.
+  const short=style.t1<.6, v=short&&arm.bend<-.3?{...style,t1:Math.min(style.t1,arm.elbow*.86)}:style, fold=!short&&arm.bend<-.6
   const s=arm.strip, main=v.contrast?b:a, f=v.contrast?b:fill, wide=u=>v.w(u)
   const t=u=>v.t0+(v.t1-v.t0)*u
   let extra='', out=''
@@ -70,12 +72,18 @@ function drawSleeve(g, arm, v, fill, a, b) {
   let folds=''
   if (v.fold||v.w(.5)>22) folds=[.34,.52,.7].map((u,i)=>{ const p=s.side(t(u),arm.s*wide(u)*.95), q=s.side(t(u+.06),arm.s*wide(u)*.2); return `M${pt(...p)}Q${pt((p[0]+q[0])/2,(p[1]+q[1])/2+4)} ${pt(...q)}` }).join('')
   if (v.open) { const e=s.at(v.t1), r=wide(1); out+=place(oval(0,0,4.5,r-1,shade(main,.5),` stroke="${line(main)}" stroke-width="2.2"`),e.x,e.y,e.angle) }
-  const seam=v.t0<.1?s.setIn(arm.s,wide,v.t1,[CX+arm.s*(v.outer?57:54),v.outer?384:387],[CX+arm.s*(v.outer?55:52),v.outer?432:427]):null
-  const d=v.frill?frillSleeve(s,v,wide,seam,arm.s):seam?.d??s.path(wide,v.t0,v.t1)
-  out+=v.sheer?`<g opacity=".55">${cloth(g,d,f,main,{folds,extra})}</g>`+stroke(d,line(main),1.8):cloth(g,d,f,main,{folds,extra})
+  const cut=fold?arm.elbow+.12:v.t1, upper=fold?u=>wide(u*cut/v.t1):wide
+  const seam=v.t0<.1?s.setIn(arm.s,upper,cut,[CX+arm.s*(v.outer?57:54),v.outer?384:387],[CX+arm.s*(v.outer?55:52),v.outer?432:427]):null
+  const d=v.frill?frillSleeve(s,v,wide,seam,arm.s):seam?.d??s.path(fold?u=>wide(u*(cut-v.t0)/(v.t1-v.t0)):wide,v.t0,cut)
+  const cover=(d,edge)=>v.sheer?`<g opacity=".55">${cloth(g,d,f,main,{folds,extra,w:edge===d?2.6:0})}</g>`+stroke(edge,line(main),1.8):cloth(g,d,f,main,{folds,extra,w:edge===d?2.6:0})+(edge===d?'':stroke(edge,line(main),2.6))
+  if (fore) out=''; else out+=cover(d,d)
+  if (fold) {
+    const from=arm.elbow+.02, side=(k,t0)=>[...Array(9).keys()].map(i=>{ const t=t0+(v.t1-t0)*i/8; return s.side(t,k*wide((t-Math.max(0,v.t0))/(v.t1-Math.max(0,v.t0)))) }), ring=t=>through(side(1,t))+'L'+through(side(-1,t).reverse()).slice(1)
+    out+=cover(ring(from)+'Z',ring(from+.05))
+  }
   if (v.cuff) { const c=v.white?'#ffffff':b; out+=shape(s.band(v.cuff[0]+1,v.t1-v.cuff[1]/s.total,v.cuff[1]),c,line(c),2.3) }
-  if (v.roll) out+=shape(s.band(20,v.t1-13/s.total,13),lite(main,.3),line(main),2.3)
-  if (v.top) { const p=s.at(v.t0); out+=shape(s.band(v.w(0)+1.5,v.t0-2/s.total,9),b,line(b),2.2)+place(bow(0,0,9,b,line(b),crease(b),false),...s.side(v.t0+.03,-arm.s*10)) }
+  if (v.roll) out+=shape(s.band(21,v.t1-14/s.total,14),lite(main,.3),line(main),2.3)
+  if (v.top&&!fore) { const p=s.at(v.t0); out+=shape(s.band(v.w(0)+1.5,v.t0-2/s.total,9),b,line(b),2.2)+place(bow(0,0,9,b,line(b),crease(b),false),...s.side(v.t0+.03,-arm.s*10)) }
   return out
 }
 function frillSleeve(s, v, w, {out:a,inn:b}) {
@@ -88,7 +96,7 @@ function frillSleeve(s, v, w, {out:a,inn:b}) {
 // ---------- bodices ----------
 const WIDTH=[[384,54],[416,53],[446,46],[476,42.5],[500,46],[530,55],[560,58],[600,60]]
 const wAt=y=>{ let i=1; while(i<WIDTH.length-1&&WIDTH[i][0]<y)i++; const [a,p]=WIDTH[i-1],[b,q]=WIDTH[i]; return p+(q-p)*Math.max(0,Math.min(1,(y-a)/(b-a))) }
-function bodice(neck, y1, e, {arm='full',hem='flat',waist=1,flare=0}={}) {
+function bodice(neck, y1, e, {arm='full',hem='flat',waist=1,flare=0,inside=false}={}) {
   const top=neck.at(-1).slice(-2), out=[]
   if (arm==='tube') out.push(['M',0,408],['C',14,402,32,402,47,411])
   else {
@@ -97,6 +105,8 @@ function bodice(neck, y1, e, {arm='full',hem='flat',waist=1,flare=0}={}) {
     else if (arm==='halter') out.push(['C',24,390,32,410,48,424])
     else out.push(['L',55+e*.35,388],['C',60+e*.5,398,58+e*.6,412,52+e*.8,424])
   }
+  // Tucked in: the cloth blouses a little, then closes at the waistband.
+  if (inside) return half([...out,['C',50+e*.9,446,48+e*.8,474,44,492],['Q',22,500,0,500]])
   const mid=480, wy=Math.min(y1,mid), hw=wAt(y1)+e+flare
   if (y1>mid) out.push(['C',49+e,444,(42.5+e)*(waist===1?1:1.05),456,42.5+e*(waist===1?.75:1.1),mid],['C',44+e,(mid+y1)/2,hw-2,y1-16,hw,y1])
   else out.push(['C',49+e,440,wAt(wy)+e,wy-12,wAt(wy)+e+flare,wy])
@@ -154,7 +164,7 @@ export function skirt(g, o, fill, a, b) {
 }
 const band=(y,w,h,c)=>shape(`M${CX-w} ${y}Q300 ${y+8} ${CX+w} ${y}L${CX+w+1} ${y+h}Q300 ${y+h+8} ${CX-w-1} ${y+h}Z`,c,line(c),2.2)
 
-// ---------- trousers ----------
+// ---------- pants ----------
 function pants(g, o, fill, a, b) {
   const {t1=1,w,cuff}=o, sk=g.sk, legs=[1,-1].map(s=>sk[s].leg.path(w,-.04,t1,{steps:14}))
   const hip=half([['M',0,489],['L',44,486],['C',52,504,59,528,60,552],['L',Math.max(58,w(0)+27),572],['Q',30,590,3,584],['L',0,578]])
@@ -175,34 +185,34 @@ const Bt = (ko,en,f,o={}) => ({name:[ko,en],f,...o})
 const buckle=(y=490,c=GOLD)=>shape(rect(290,y-2,20,16,4),'none',c,3.4)
 export const BOTTOMS = [
   Bt('없음','None',()=>''),
-  Bt('테니스 스커트','Tennis skirt',(g,f,a,b)=>skirt(g,{y1:604,w1:98,style:'pleat'},f,a,b)+band(484,45,11,a),{skirt:1}),
-  Bt('줄 플리츠','Trimmed pleats',(g,f,a,b)=>skirt(g,{y1:612,w1:102,style:'pleat',count:11,trim:1},f,a,b)+band(484,45,11,b),{skirt:1}),
-  Bt('A라인 미니','A-line mini',(g,f,a,b)=>skirt(g,{y1:606,w1:92},f,a,b)+band(484,45,12,b),{skirt:1}),
-  Bt('H라인 미니','Pencil mini',(g,f,a,b)=>skirt(g,{y1:606,w1:66,style:'tight'},f,a,b)+band(484,45,12,b)+buckle(),{skirt:1}),
-  Bt('프릴 층층','Tiered frills',(g,f,a,b)=>skirt(g,{y1:614,w1:112,style:'tier'},f,a,b)+band(484,45,10,b),{skirt:1}),
-  Bt('튀튀','Tutu',(g,f,a,b)=>skirt(g,{y1:600,w1:122,style:'tutu'},f,a,b)+band(484,45,12,b),{skirt:1}),
-  Bt('벌룬 스커트','Bubble',(g,f,a,b)=>skirt(g,{y1:608,w1:86,style:'bubble'},f,a,b)+band(484,45,11,b),{skirt:1}),
-  Bt('랩 스커트','Wrap',(g,f,a,b)=>skirt(g,{y1:622,w1:94,style:'wrap'},f,a,b)+band(484,45,10,a)+bow(268,494,13,b,line(b),crease(b)),{skirt:1}),
-  Bt('데님 스커트','Denim skirt',(g,f,a,b)=>skirt(g,{y1:610,w1:82},f,a,b)+stroke('M300 498V622',crease(a),2)+[508,532,556,580,604].map(y=>dot(300,y,3.4,GOLD,' stroke="#8a6420" stroke-width="1.4"')).join('')+both(stroke('M318 500Q322 520 350 518',lite(b,.2),2,' stroke-dasharray="5 4"'))+band(484,45,12,a),{skirt:1}),
-  Bt('언밸런스','Asymmetric',(g,f,a,b)=>skirt(g,{y1:606,w1:98,style:'drape'},f,a,b)+band(484,45,11,b),{skirt:1}),
-  Bt('미디 플리츠','Midi pleats',(g,f,a,b)=>skirt(g,{y1:700,w1:108,style:'pleat',count:13},f,a,b)+band(484,45,11,a),{skirt:1}),
-  Bt('롱 스커트','Maxi',(g,f,a,b)=>skirt(g,{y1:766,w1:122,sag:12},f,a,b)+band(484,45,12,b),{skirt:1}),
-  Bt('허리치마','Hanbok wrap skirt',(g,f,a,b)=>skirt(g,{y0:470,w0:44,y1:668,w1:116,style:'pleat',count:15},f,a,b)+band(464,43,20,b)+stroke('M328 476C336 510 330 560 336 600M334 478C346 520 342 560 350 610',line(b),8)+stroke('M328 476C336 510 330 560 336 600M334 478C346 520 342 560 350 610',b,4.6)+norigae(328,480),{skirt:1}),
+  Bt('테니스 스커트','Tennis skirt',(g,f,a,b)=>skirt(g,{y1:604,w1:98,style:'pleat'},f,a,b)+band(484,45,11,a),{skirt:1,wide:{y1:604,w1:98,style:'pleat'}}),
+  Bt('줄 플리츠','Trimmed pleats',(g,f,a,b)=>skirt(g,{y1:612,w1:102,style:'pleat',count:11,trim:1},f,a,b)+band(484,45,11,b),{skirt:1,wide:{y1:612,w1:102,style:'pleat',count:11,trim:1}}),
+  Bt('A라인 미니','A-line mini',(g,f,a,b)=>skirt(g,{y1:606,w1:92},f,a,b)+band(484,45,12,b),{skirt:1,wide:{y1:606,w1:92}}),
+  Bt('H라인 미니','Pencil mini',(g,f,a,b)=>skirt(g,{y1:606,w1:66,style:'tight'},f,a,b)+band(484,45,12,b)+buckle(),{skirt:1,wide:{y1:606,w1:66,style:'tight'}}),
+  Bt('프릴 층층','Tiered frills',(g,f,a,b)=>skirt(g,{y1:614,w1:112,style:'tier'},f,a,b)+band(484,45,10,b),{skirt:1,wide:{y1:614,w1:112,style:'tier'}}),
+  Bt('튀튀','Tutu',(g,f,a,b)=>skirt(g,{y1:600,w1:122,style:'tutu'},f,a,b)+band(484,45,12,b),{skirt:1,wide:{y1:600,w1:122,style:'tutu'}}),
+  Bt('벌룬 스커트','Bubble',(g,f,a,b)=>skirt(g,{y1:608,w1:86,style:'bubble'},f,a,b)+band(484,45,11,b),{skirt:1,wide:{y1:608,w1:86,style:'bubble'}}),
+  Bt('랩 스커트','Wrap',(g,f,a,b)=>skirt(g,{y1:622,w1:94,style:'wrap'},f,a,b)+band(484,45,10,a)+bow(268,494,13,b,line(b),crease(b)),{skirt:1,wide:{y1:622,w1:94,style:'wrap'}}),
+  Bt('데님 스커트','Denim skirt',(g,f,a,b)=>skirt(g,{y1:610,w1:82},f,a,b)+stroke('M300 498V622',crease(a),2)+[508,532,556,580,604].map(y=>dot(300,y,3.4,GOLD,' stroke="#8a6420" stroke-width="1.4"')).join('')+both(stroke('M318 500Q322 520 350 518',lite(b,.2),2,' stroke-dasharray="5 4"'))+band(484,45,12,a),{skirt:1,wide:{y1:610,w1:82}}),
+  Bt('언밸런스','Asymmetric',(g,f,a,b)=>skirt(g,{y1:606,w1:98,style:'drape'},f,a,b)+band(484,45,11,b),{skirt:1,wide:{y1:606,w1:98,style:'drape'}}),
+  Bt('미디 플리츠','Midi pleats',(g,f,a,b)=>skirt(g,{y1:700,w1:108,style:'pleat',count:13},f,a,b)+band(484,45,11,a),{skirt:1,wide:{y1:700,w1:108,style:'pleat',count:13}}),
+  Bt('롱 스커트','Maxi',(g,f,a,b)=>skirt(g,{y1:766,w1:122,sag:12},f,a,b)+band(484,45,12,b),{skirt:1,wide:{y1:766,w1:122,sag:12}}),
+  Bt('허리치마','Hanbok wrap skirt',(g,f,a,b)=>skirt(g,{y0:470,w0:44,y1:668,w1:116,style:'pleat',count:15},f,a,b)+band(464,43,20,b)+stroke('M328 476C336 510 330 560 336 600M334 478C346 520 342 560 350 610',line(b),8)+stroke('M328 476C336 510 330 560 336 600M334 478C346 520 342 560 350 610',b,4.6)+norigae(328,480),{skirt:1,wide:{y0:470,w0:44,y1:668,w1:116,style:'pleat',count:15}}),
   Bt('핫팬츠','Hot pants',(g,f,a,b)=>pants(g,{t1:.17,w:legW(29,30),belt:b},f,a,b)+buckle()),
   Bt('반바지','Shorts',(g,f,a,b)=>pants(g,{t1:.36,w:legW(29,31),open:1},f,a,b)),
   Bt('농구 반바지','Basketball shorts',(g,f,a,b)=>pants(g,{t1:.47,w:legW(31,35),each:(s,k)=>stroke(through([.02,.16,.3,.45].map(t=>k.side(t,-s*(27+t*8)))),b,5)},f,a,b)),
-  Bt('슬랙스','Slacks',(g,f,a,b)=>pants(g,{t1:.97,w:legW(28,21),each:(s,k)=>stroke(through([.1,.4,.7,.95].map(t=>k.side(t,0))),crease(a),1.6,' opacity=".7"'),belt:b},f,a,b)+buckle(490,SILVER)),
-  Bt('와이드 팬츠','Wide leg',(g,f,a,b)=>pants(g,{t1:1.02,w:legW(30,35),open:1},f,a,b)),
-  Bt('스키니','Skinny',(g,f,a,b)=>pants(g,{t1:.95,w:legW(27,16.5)},f,a,b)),
-  Bt('조거 팬츠','Joggers',(g,f,a,b)=>pants(g,{t1:.95,w:t=>30-4*t+4*Math.sin(t*Math.PI),cuff:[17,12]},f,a,b)+stroke('M292 498Q288 516 290 524M308 498Q312 518 309 528',lite(b,.4),3)),
-  Bt('카고 팬츠','Cargo pants',(g,f,a,b)=>pants(g,{t1:.97,w:t=>30-3*t,cuff:[24,9],each:(s,k)=>{ const p=k.at(.42); return place(shape(rect(-13,-17,26,34,4),a,line(a),2.3)+shape(rect(-15,-19,30,11,3),shade(a,.12),line(a),2.1)+dot(0,-13,2.2,b),p.x+s*15,p.y,p.angle-90) }},f,a,b)),
-  Bt('나팔바지','Bell bottoms',(g,f,a,b)=>pants(g,{t1:1.03,w:t=>28-15*Math.sin(Math.min(1,t*1.55)*Math.PI/2)+30*Math.max(0,t-.45)**1.15,open:1},f,a,b)),
+  Bt('슬랙스','Slacks',(g,f,a,b)=>pants(g,{t1:.97,w:legW(28,21),each:(s,k)=>stroke(through([.1,.4,.7,.95].map(t=>k.side(t,0))),crease(a),1.6,' opacity=".7"'),belt:b},f,a,b)+buckle(490,SILVER),{long:1}),
+  Bt('와이드 팬츠','Wide leg',(g,f,a,b)=>pants(g,{t1:1.02,w:legW(30,35),open:1},f,a,b),{long:1}),
+  Bt('스키니','Skinny',(g,f,a,b)=>pants(g,{t1:.95,w:legW(27,16.5)},f,a,b),{long:1}),
+  Bt('조거 팬츠','Joggers',(g,f,a,b)=>pants(g,{t1:.95,w:t=>30-4*t+4*Math.sin(t*Math.PI),cuff:[17,12]},f,a,b)+stroke('M292 498Q288 516 290 524M308 498Q312 518 309 528',lite(b,.4),3),{long:1}),
+  Bt('카고 팬츠','Cargo pants',(g,f,a,b)=>pants(g,{t1:.97,w:t=>30-3*t,cuff:[24,9],each:(s,k)=>{ const p=k.at(.42); return place(shape(rect(-13,-17,26,34,4),a,line(a),2.3)+shape(rect(-15,-19,30,11,3),shade(a,.12),line(a),2.1)+dot(0,-13,2.2,b),p.x+s*15,p.y,p.angle-90) }},f,a,b),{long:1}),
+  Bt('나팔바지','Bell bottoms',(g,f,a,b)=>pants(g,{t1:1.03,w:t=>28-15*Math.sin(Math.min(1,t*1.55)*Math.PI/2)+30*Math.max(0,t-.45)**1.15,open:1},f,a,b),{long:1}),
   Bt('멜빵바지','Overalls',(g,f,a,b)=>pants(g,{t1:.9,w:legW(30,25),cuff:[26,12],waist:0,after:()=>both(stroke('M332 446L340 384',line(a),12)+stroke('M332 446L340 384',a,8))+cloth(g,'M264 436Q300 444 336 436L340 500Q300 508 260 500Z',f,a)+shape(rect(282,452,36,30,6),a,line(a),2.1)+both(dot(330,444,4.4,GOLD,' stroke="#8a6420" stroke-width="1.6"'))},f,a,b),{bib:1}),
-  Bt('가죽 지퍼 바지','Leather zips',(g,f,a,b)=>pants(g,{t1:.95,w:legW(28,18),belt:b,each:(s,k)=>stroke(through([.5,.62,.74].map(t=>k.side(t,-s*6))),SILVER,3.4,' stroke-dasharray="2 2"')+stroke(through([.06,.3,.6,.9].map(t=>k.side(t,-s*(22-t*9)))),lite(a,.45),3,' opacity=".55"')},f,a,b)+buckle(490,SILVER)),
-  Bt('찢어진 청바지','Ripped jeans',(g,f,a,b)=>pants(g,{t1:.96,w:legW(30,25),cuff:[26,10],each:(s,k)=>[.34,.52].map((t,i)=>{ const p=k.at(t); return place(shape('M-13 -5L12 -7L14 4L-11 7Z',g.look.skin,line(a),1.6)+stroke('M-12 -1L13 -3M-11 3L13 1','#fff',1.8),p.x+(i?3:-3)*s,p.y,s*4) }).join('')},f,a,b)),
-  Bt('레깅스','Leggings',(g,f,a,b)=>pants(g,{t1:.93,w:legW(26.5,15.5),folds:0,each:(s,k)=>stroke(through([.02,.25,.5,.75,.92].map(t=>k.side(t,-s*(22-t*10)))),b,5)},f,a,b)),
-  Bt('바지 위 치마','Skirt over pants',(g,f,a,b)=>pants(g,{t1:1,w:legW(28,30),open:1},b,b,a)+skirt(g,{y1:584,w1:88,style:'pleat'},f,a,b)+band(484,45,11,a),{skirt:1}),
-  Bt('시스루 오버 스커트','Sheer overskirt',(g,f,a,b)=>pants(g,{t1:.17,w:legW(29,29)},f,a,b)+`<g opacity=".5">${skirt(g,{y1:758,w1:128,sag:12},lite(b,.2),b,b)}</g>`+band(484,45,12,b)+buckle(490,GOLD),{skirt:1})
+  Bt('가죽 지퍼 바지','Leather zips',(g,f,a,b)=>pants(g,{t1:.95,w:legW(28,18),belt:b,each:(s,k)=>stroke(through([.5,.62,.74].map(t=>k.side(t,-s*6))),SILVER,3.4,' stroke-dasharray="2 2"')+stroke(through([.06,.3,.6,.9].map(t=>k.side(t,-s*(22-t*9)))),lite(a,.45),3,' opacity=".55"')},f,a,b)+buckle(490,SILVER),{long:1}),
+  Bt('찢어진 청바지','Ripped jeans',(g,f,a,b)=>pants(g,{t1:.96,w:legW(30,25),cuff:[26,10],each:(s,k)=>[.34,.52].map((t,i)=>{ const p=k.at(t); return place(shape('M-13 -5L12 -7L14 4L-11 7Z',g.look.skin,line(a),1.6)+stroke('M-12 -1L13 -3M-11 3L13 1','#fff',1.8),p.x+(i?3:-3)*s,p.y,s*4) }).join('')},f,a,b),{long:1}),
+  Bt('레깅스','Leggings',(g,f,a,b)=>pants(g,{t1:.93,w:legW(26.5,15.5),folds:0,each:(s,k)=>stroke(through([.02,.25,.5,.75,.92].map(t=>k.side(t,-s*(22-t*10)))),b,5)},f,a,b),{long:1}),
+  Bt('바지 위 치마','Skirt over pants',(g,f,a,b)=>pants(g,{t1:1,w:legW(28,30),open:1},b,b,a)+skirt(g,{y1:584,w1:88,style:'pleat'},f,a,b)+band(484,45,11,a),{skirt:1,wide:{y1:584,w1:88,style:'pleat'}}),
+  Bt('시스루 오버 스커트','Sheer overskirt',(g,f,a,b)=>pants(g,{t1:.17,w:legW(29,29)},f,a,b)+`<g opacity=".5">${skirt(g,{y1:758,w1:128,sag:12},lite(b,.2),b,b)}</g>`+band(484,45,12,b)+buckle(490,GOLD),{skirt:1,wide:{y1:758,w1:128,sag:12}})
 ]
 function norigae(x,y) { return stroke(`M${x} ${y}v16`,'#b3123c',2.4)+shape(flowerRing(x,y+22,8),'#7fd0b0','#2d7a63',2)+stroke(`M${x-4} ${y+32}v32M${x} ${y+32}v36M${x+4} ${y+32}v32`,'#e0245e',3) }
 const flowerRing=(x,y,r)=>star(x,y,r,.8,6)
@@ -220,15 +230,15 @@ export const TOPS = [
   Tp('크롭 나시','Crop tank',{y1:460,e:2,arm:'tank'}),
   Tp('튜브톱','Tube top',{y1:470,e:2,arm:'tube',over:(g,a,b)=>band(404,46,8,b)}),
   Tp('셔츠','Shirt',{y1:546,e:8,hem:'curve',waist:0,over:(g,a,b)=>stroke('M294 432V556M306 432V556',crease(a),1.6)+[446,472,498,524].map(y=>dot(300,y,2.8,b,` stroke="${line(b)}" stroke-width="1.2"`)).join('')}),
-  Tp('니트','Knit',{y1:532,e:11,waist:0,folds:knit,over:(g,a,b,o)=>hemBand(526,wAt(530)+11,10,a)+ribs(526,wAt(530)+10,10,a)}),
-  Tp('후드티','Hoodie',{y1:540,e:15,waist:0,hood:1,over:(g,a,b)=>shape('M262 496H338L350 530Q300 540 250 530Z',a,line(a),2.3)+hemBand(534,wAt(540)+14,9,a)+hoodFront(a,b)}),
-  Tp('코르셋','Corset',{y1:492,e:0,arm:'tube',hem:'point',over:(g,a,b)=>stroke('M272 412Q276 460 272 500M328 412Q324 460 328 500M286 408V508M314 408V508',crease(a),1.9)+lacing(b)+stroke('M253 411C268 402 286 402 300 408C314 402 332 402 347 411',b,4)}),
+  Tp('니트','Knit',{y1:532,e:11,waist:0,folds:knit,low:(g,a)=>hemBand(526,wAt(530)+11,10,a)+ribs(526,wAt(530)+10,10,a)}),
+  Tp('후드티','Hoodie',{y1:540,e:15,waist:0,hood:1,low:(g,a)=>shape('M262 496H338L350 530Q300 540 250 530Z',a,line(a),2.3)+hemBand(534,wAt(540)+14,9,a),over:(g,a,b)=>hoodFront(a,b)}),
+  Tp('코르셋','Corset',{loose:1,y1:492,e:0,arm:'tube',hem:'point',over:(g,a,b)=>stroke('M272 412Q276 460 272 500M328 412Q324 460 328 500M286 408V508M314 408V508',crease(a),1.9)+lacing(b)+stroke('M253 411C268 402 286 402 300 408C314 402 332 402 347 411',b,4)}),
   Tp('뷔스티에','Bustier',{y1:472,e:1,arm:'tank',over:(g,a,b)=>shape(`M255 468Q300 480 345 468L348 476${frill(348,252,476,5,9,8)}Z`,b,line(b),2)+stroke('M284 420Q282 446 284 472M316 420Q318 446 316 472',crease(a),1.8)+lacing(b)}),
-  Tp('페플럼','Peplum',{y1:490,e:2,over:(g,a,b,o,f)=>skirt(g,{y0:484,w0:46,y1:548,w1:84},f,a,b)+band(480,45,9,b)}),
-  Tp('랩 블라우스','Wrap blouse',{y1:506,e:5,over:(g,a,b)=>stroke('M326 380Q320 430 256 486M286 420Q310 440 340 446M284 440Q312 458 342 462',crease(a),2.2)+bow(262,488,14,b,line(b),crease(b))}),
-  Tp('저고리','Jeogori',{y1:458,e:7,over:(g,a,b)=>shape('M300 442C294 470 296 510 288 556L306 560C312 512 310 474 312 446Z',b,line(b),2.3)+shape('M306 444C318 470 316 504 328 536L342 528C332 496 330 466 316 442Z',b,line(b),2.3)+shape('M292 436Q306 430 322 440Q318 452 304 452Q292 448 292 436Z',b,line(b),2.3)}),
-  Tp('축구 저지','Jersey',{y1:542,e:12,waist:0,over:(g,a,b)=>both(stroke('M356 430Q350 480 366 538M348 428Q342 480 356 540',b,4.4))+hemBand(536,wAt(542)+11,7,b)}),
-  Tp('니트 조끼','Knit vest',{y1:520,e:7,arm:'tank',folds:knit,shirt:1,over:(g,a,b)=>stroke('M264 386C266 404 258 418 250 426M336 386C334 404 342 418 350 426',b,5)+hemBand(514,wAt(520)+7,9,b)}),
+  Tp('페플럼','Peplum',{loose:1,y1:490,e:2,over:(g,a,b,o,f)=>skirt(g,{y0:484,w0:46,y1:548,w1:84},f,a,b)+band(480,45,9,b)}),
+  Tp('랩 블라우스','Wrap blouse',{y1:506,e:5,low:(g,a,b)=>bow(262,488,14,b,line(b),crease(b)),over:(g,a,b)=>stroke('M326 380Q320 430 256 486M286 420Q310 440 340 446M284 440Q312 458 342 462',crease(a),2.2)}),
+  Tp('저고리','Jeogori',{loose:1,y1:458,e:7,over:(g,a,b)=>shape('M300 442C294 470 296 510 288 556L306 560C312 512 310 474 312 446Z',b,line(b),2.3)+shape('M306 444C318 470 316 504 328 536L342 528C332 496 330 466 316 442Z',b,line(b),2.3)+shape('M292 436Q306 430 322 440Q318 452 304 452Q292 448 292 436Z',b,line(b),2.3)}),
+  Tp('축구 저지','Jersey',{y1:542,e:12,waist:0,low:(g,a,b)=>both(stroke('M351 476Q355 508 366 538M343 476Q346 510 356 540',b,4.4))+hemBand(536,wAt(542)+11,7,b),over:(g,a,b)=>both(stroke('M356 430Q351 452 351 476M348 428Q343 452 343 476',b,4.4))}),
+  Tp('니트 조끼','Knit vest',{y1:520,e:7,arm:'tank',folds:knit,shirt:1,low:(g,a,b)=>hemBand(514,wAt(520)+7,9,b),over:(g,a,b)=>stroke('M264 386C266 404 258 418 250 426M336 386C334 404 342 418 350 426',b,5)}),
   Tp('시스루 레이어드','Sheer layer',{y1:520,e:6,sheer:1}),
   Tp('스포츠 브라톱','Sports crop',{y1:452,e:0,arm:'tank',over:(g,a,b)=>band(444,47,11,b)}),
   Tp('A라인 원피스','A-line dress',{y1:490,e:3,dress:{y0:484,w0:46,y1:648,w1:100},over:(g,a,b)=>band(480,45,9,b)}),
@@ -279,26 +289,40 @@ export const DECOS = [
   D('응원 배지','Pin badges',b=>dot(272,428,8,b,` stroke="${line(b)}" stroke-width="1.8"`)+shape(heart(272,428,4),'#fff')+dot(284,444,6,'#ffd34d',' stroke="#8a6420" stroke-width="1.6"')+shape(star(284,444,3.8),'#fff'))
 ]
 
+// Overalls always go over the top; a peplum, a corset or a jeogori always stays outside.
+export const tucked = look => { const t=TOPS[look.top], b=BOTTOMS[look.bottom]; return !!look.bottom&&!t.dress&&!t.suit&&(!!b.bib||(!!look.tuck&&!t.loose)) }
+// Whether tucking changes anything on these clothes.
+export const tuckable = look => { const t=TOPS[look.top]; return !!look.top&&!!look.bottom&&!t.dress&&!t.suit&&!t.loose&&!BOTTOMS[look.bottom].bib&&t.y1>495 }
+// Long pants can be worn under a short dress. Any other bottom would vanish below it.
+export const layers = (top,bottom) => { const d=TOPS[top].dress; return !!(d&&d.y1<660&&BOTTOMS[bottom].long) }
+// Half width of the clothes at the hips, where a tail peeks out.
+export const hipOf = look => { const d=TOPS[look.top].dress??BOTTOMS[look.bottom].wide; if (!d) return 60
+  const {y0=486,w0=46,y1,w1,style}=d; return style==='mermaid'?64:style==='bubble'?w1*1.08:w0+(w1-w0)*Math.min(1,(566-y0)/(y1-y0))**.72 }
+
 export function topBack(g) { const t=TOPS[g.look.top]; return t.hood?hoodBack(g.look.topA):'' }
 // The body of a top or dress; sleeves are drawn with the arms.
 export function top(g) {
-  const L=g.look, t=TOPS[L.top], c=COLLARS[L.collar], a=L.topA, b=L.topB, f=g.fill.top
+  const L=g.look, t=TOPS[L.top], c=COLLARS[L.collar], a=L.topA, b=L.topB, f=g.fill.top, inside=tucked(L)&&t.y1>495
   if (t.none) return ''
   let out=''
   if (t.shirt) out+=shape(bodice(deep,474,4),'#fffdfb','#a89db0',2.2)+wings('#ffffff')
   if (t.dress) out+=t.dress.swap?skirt(g,t.dress,b,b,a):skirt(g,t.dress,f,a,b)
   if (t.suit) out+=pants(g,{t1:1,w:legW(28,26),waist:0,open:1},f,a,b)
-  const neck=c.halter&&t.arm!=='tube'?c.neck:t.arm==='tube'?crew:t.shirt&&!c.halter?vee:c.neck
-  const d=bodice(neck,t.y1,t.e,{arm:c.halter&&t.arm==='tank'?'halter':t.arm,hem:t.hem,waist:t.waist})
-  const folds=t.folds?t.folds(t.y1,t.e,a):foldsOf(t.y1,t.e)
+  // A hood closes the neckline, whatever collar was picked before it.
+  const neck=t.arm==='tube'||t.hood?crew:c.halter?c.neck:t.shirt&&!c.halter?vee:c.neck
+  const d=bodice(neck,t.y1,t.e,{arm:c.halter&&t.arm==='tank'?'halter':t.arm,hem:t.hem,waist:t.waist,inside})
+  const folds=t.folds?t.folds(inside?490:t.y1,t.e,a):foldsOf(inside?490:t.y1,t.e)
   const body=cloth(g,d,f,a,{folds})
   out+=t.sheer?shape(half([['M',0,412],['L',30,408],['L',47,418],['L',44,466],['L',0,470]]),shade(a,.35),line(a),2)+`<g opacity=".5">${body}</g>`+stroke(d,line(a),2):body
   if (t.scales) out+=[430,448,466].map((y,i)=>stroke([...Array(6).keys()].map(k=>`M${262+k*13+(i%2)*6} ${y}q6.5 9 13 0`).join(''),crease(a),1.7,' opacity=".6"')).join('')
+  if (!inside) out+=t.low?.(g,a,b)??''
   out+=t.over?.(g,a,b,t,f)??''
   if (!(t.hood||(t.arm==='tube'&&![5,6,13].includes(L.collar)))) out+=c.over(g,a,b)
   return out+DECOS[L.deco].f(L.decoColor)
 }
-export const topSleeve=(g,arm)=>{ const L=g.look,t=TOPS[L.top]; return t.none?'':drawSleeve(g,arm,SLEEVES[L.sleeve],t.shirt?'#fffdfb':g.fill.top,t.shirt?'#fffdfb':L.topA,L.topB) }
+export const topSleeve=(g,arm,fore)=>{ const L=g.look,t=TOPS[L.top]; return t.none?'':drawSleeve(g,arm,SLEEVES[L.sleeve],t.shirt?'#fffdfb':g.fill.top,t.shirt?'#fffdfb':L.topA,L.topB,fore) }
+// A folded forearm in a long sleeve also passes in front of a short-sleeved jacket.
+export const foreSleeve=(g,arm)=>{ const o=OUTERS[g.look.outer].sleeve; return o&&o.t1<.6&&arm.bend<-.6&&SLEEVES[g.look.sleeve].t1>=.6?topSleeve(g,arm,true):'' }
 export const bottom=g=>{ const L=g.look; return BOTTOMS[L.bottom].f(g,g.fill.bottom,L.bottomA,L.bottomB) }
 
 // ---------- outerwear ----------
@@ -365,6 +389,7 @@ export function outerSleeve(g, arm) {
   return out
 }
 export const coversSleeve = look => (OUTERS[look.outer].sleeve?.t1??0)>.8
+export const sleeveEnd = look => Math.max(OUTERS[look.outer].sleeve?.t1??0,look.top?SLEEVES[look.sleeve].t1:0)
 
 // ---------- socks and shoes ----------
 const K = (ko,en,t0,o={}) => ({name:[ko,en],t0,...o})
@@ -378,7 +403,10 @@ const skinLeg=t=>25-10*t-3*Math.sin(Math.max(0,Math.min(1,t))*Math.PI)
 export function sock(g, leg) {
   const L=g.look, k=SOCKS[L.sock], a=L.sockA, b=L.sockB, s=leg.leg
   if (k.none) return ''
-  const t0=k.odd&&leg.s<0?.74:k.t0, c=k.odd&&leg.s<0?b:a, w=u=>skinLeg(t0+(1.03-t0)*u)+1.2+(k.bulk?6*Math.sin(u*Math.PI*.9)+4:k.warm?5+7*u:0), t1=k.warm?.97:1.03
+  // Slouch socks and leg warmers would burst out of a boot, so they stop at its top.
+  const boot=(k.bulk||k.warm)&&SHOES[L.shoe].shaft?.[0]
+  if (boot<=k.t0+.05) return ''
+  const t0=k.odd&&leg.s<0?.74:k.t0, c=k.odd&&leg.s<0?b:a, w=u=>skinLeg(t0+(1.03-t0)*u)+1.2+(k.bulk?5*Math.sin(u*Math.PI*.9)+3:k.warm?5+3.5*u:0), t1=boot?boot+.02:k.warm?.97:1.03
   const d=s.path(w,t0,t1)
   let out=k.net?stroke(d,c,2):k.alpha?`<g opacity="${k.alpha}">${cloth(g,d,c,c)}</g>`:cloth(g,d,c,c,{dim:.2})
   if (k.net) { const id=g.id+'k'+(g.n++); let m=''; for (let y=520;y<820;y+=11) m+=`M180 ${y}l240 150M420 ${y}l-240 150M180 ${y-150}l240 150M420 ${y-150}l-240 150`; out=`<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${stroke(m,c,1.5)}</g>`+out }

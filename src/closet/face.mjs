@@ -1,6 +1,6 @@
-// Face parts. The eye is built from numbers, so every shape takes every iris, lash and colour.
+// Face parts. The eye is built from numbers, so every shape takes every iris, lash and color.
 import {CX,shape,stroke,dot,oval,half,star,heart,sparkle,flower,place,both,mirror,pt} from './shape.mjs'
-import {line,shade,lite,mix,skinShade,lum} from './color.mjs'
+import {line,shade,lite,mix,skinShade,lum,contrast} from './color.mjs'
 
 export const EYE_Y = 248
 const EX = 50
@@ -122,28 +122,29 @@ export const NOSES = [
 
 const M = (ko,en,f) => ({name:[ko,en],f})
 const inside='#8d2440', tongue='#ff8b95'
-const lipLine=c=>mix(c,'#4a1030',.45)
+// A mouth that is one line has to read on every skin: the first tone that stands out enough, or the one that does so best.
+const lipLine=(c,skin)=>{ const tones=[mix(c,'#4a1030',.45),mix(c,'#2a0818',.7),lite(c,.2),lite(c,.5)], far=t=>contrast(t,skin); return tones.find(t=>far(t)>=2.8)??tones.reduce((a,b)=>far(b)>far(a)?b:a) }
 export const MOUTHS = [
-  M('살짝 미소','Soft smile',c=>stroke('M-13 -2Q0 9 13 -2',lipLine(c),3.2)),
-  M('활짝 웃음','Big smile',c=>shape('M-18 -5Q0 1 18 -5Q17 19 0 19Q-17 19 -18 -5Z',inside,lipLine(c),2.8)+shape('M-9 14Q0 6 9 14Q4 18 0 18Q-4 18 -9 14Z',tongue)+shape('M-14 -3Q0 2 14 -3L12 2Q0 6 -12 2Z','#fff')),
-  M('송곳니 미소','Fang',c=>shape('M-16 -4Q0 1 16 -4Q14 14 0 14Q-14 14 -16 -4Z',inside,lipLine(c),2.8)+shape('M5 -2L12 -3L9 5Z','#fff')+shape('M-7 11Q0 5 7 11Q0 14 -7 11Z',tongue)),
-  M('도톰 입술','Full lips',c=>shape('M-14 0Q-7 -8 0 -4Q7 -8 14 0Q7 10 0 10Q-7 10 -14 0Z',c,lipLine(c),1.8)+stroke('M-13 0Q0 5 13 0',lipLine(c),2)+oval(-3,5,4,1.7,'#fff',' opacity=".6"')),
-  M('작은 입술','Small lips',c=>shape('M-9 0Q-4 -6 0 -3Q4 -6 9 0Q4 7 0 7Q-4 7 -9 0Z',c,lipLine(c),1.6)+stroke('M-8 0Q0 3 8 0',lipLine(c),1.7)),
-  M('시크하게','Cool',c=>stroke('M-12 1Q2 0 12 -3',lipLine(c),3.2)),
-  M('무표정','Neutral',c=>stroke('M-10 0H10',lipLine(c),3.2)),
-  M('뾰로통','Pout',c=>stroke('M-10 4Q0 -6 10 4',lipLine(c),3.2)),
-  M('오물오물','Cat mouth',c=>stroke('M-14 -3Q-12 6 -6 5Q0 4 0 -2Q0 4 6 5Q12 6 14 -3',lipLine(c),3)),
-  M('놀람','Surprised',c=>oval(0,4,7,9,inside,` stroke="${lipLine(c)}" stroke-width="2.8"`)+oval(0,9,4,3,tongue)),
-  M('노래하는 입','Singing',c=>oval(0,4,12,13,inside,` stroke="${lipLine(c)}" stroke-width="2.8"`)+shape('M-8 -5Q0 -9 8 -5L7 -1Q0 -3 -7 -1Z','#fff')+oval(0,12,7,4,tongue)),
-  M('메롱','Tongue out',c=>stroke('M-13 -3Q0 6 13 -3',lipLine(c),3)+shape('M-1 3Q-2 15 5 15Q12 14 10 0Z',tongue,'#c4475c',2)+stroke('M5 5V10','#c4475c',1.5)),
-  M('쪽','Kiss',c=>shape('M-5 -6Q3 -7 1 -1Q7 -1 5 4Q3 8 -5 7Q-1 3 -3 1Q-1 -2 -5 -6Z',c,lipLine(c),2)+shape(heart(20,-8,6),'#ff6f96')),
-  M('이 보이며 씩','Grin',c=>shape('M-17 -4Q0 2 17 -4Q14 11 0 11Q-14 11 -17 -4Z','#fff',lipLine(c),2.8)+stroke('M-14 3Q0 7 14 3M-6 0V9M6 0V9','#c9b7c9',1.3)),
-  M('한쪽 미소','Smirk',c=>stroke('M-11 3Q2 5 13 -5M13 -5Q16 -5 16 -2',lipLine(c),3.2)),
-  M('울먹울먹','Wobbly',c=>stroke('M-13 2Q-9 -4 -4 1Q0 5 4 1Q9 -4 13 2',lipLine(c),3)),
-  M('막대사탕','Lollipop',c=>stroke('M-8 0Q0 5 8 0',lipLine(c),3)+stroke('M7 2L30 14','#fff',4)+stroke('M7 2L30 14','#cbb7cf',1.2)+dot(5,1,8,'#ff7fa6',' stroke="#b3123c" stroke-width="2"')+stroke('M1 -1Q5 -5 9 0','#fff',2)),
-  M('딸기 냠','Berry bite',c=>shape('M-9 0Q-12 13 0 19Q12 13 9 0Q0 -5 -9 0Z','#f0405f','#96173a',2.2)+stroke('M-8 0L-3 4L0 -1L4 4L8 0','#4fae5a',3.4)+dot(-4,8,1.1,'#ffe9a8')+dot(3,9,1.1,'#ffe9a8')+dot(0,14,1.1,'#ffe9a8'))
+  M('살짝 미소','Soft smile',(c,l)=>stroke('M-13 -2Q0 9 13 -2',l,3.2)),
+  M('활짝 웃음','Big smile',(c,l)=>shape('M-18 -5Q0 1 18 -5Q17 19 0 19Q-17 19 -18 -5Z',inside,l,2.8)+shape('M-9 14Q0 6 9 14Q4 18 0 18Q-4 18 -9 14Z',tongue)+shape('M-14 -3Q0 2 14 -3L12 2Q0 6 -12 2Z','#fff')),
+  M('송곳니 미소','Fang',(c,l)=>shape('M-16 -4Q0 1 16 -4Q14 14 0 14Q-14 14 -16 -4Z',inside,l,2.8)+shape('M5 -2L12 -3L9 5Z','#fff')+shape('M-7 11Q0 5 7 11Q0 14 -7 11Z',tongue)),
+  M('도톰 입술','Full lips',(c,l)=>shape('M-14 0Q-7 -8 0 -4Q7 -8 14 0Q7 10 0 10Q-7 10 -14 0Z',c,l,1.8)+stroke('M-13 0Q0 5 13 0',l,2)+oval(-3,5,4,1.7,'#fff',' opacity=".6"')),
+  M('작은 입술','Small lips',(c,l)=>shape('M-9 0Q-4 -6 0 -3Q4 -6 9 0Q4 7 0 7Q-4 7 -9 0Z',c,l,1.6)+stroke('M-8 0Q0 3 8 0',l,1.7)),
+  M('시크하게','Cool',(c,l)=>stroke('M-12 1Q2 0 12 -3',l,3.2)),
+  M('무표정','Neutral',(c,l)=>stroke('M-10 0H10',l,3.2)),
+  M('뾰로통','Pout',(c,l)=>stroke('M-10 4Q0 -6 10 4',l,3.2)),
+  M('오물오물','Cat mouth',(c,l)=>stroke('M-14 -3Q-12 6 -6 5Q0 4 0 -2Q0 4 6 5Q12 6 14 -3',l,3)),
+  M('놀람','Surprised',(c,l)=>oval(0,4,7,9,inside,` stroke="${l}" stroke-width="2.8"`)+oval(0,9,4,3,tongue)),
+  M('노래하는 입','Singing',(c,l)=>oval(0,4,12,13,inside,` stroke="${l}" stroke-width="2.8"`)+shape('M-8 -5Q0 -9 8 -5L7 -1Q0 -3 -7 -1Z','#fff')+oval(0,12,7,4,tongue)),
+  M('메롱','Tongue out',(c,l)=>stroke('M-13 -3Q0 6 13 -3',l,3)+shape('M-1 3Q-2 15 5 15Q12 14 10 0Z',tongue,'#c4475c',2)+stroke('M5 5V10','#c4475c',1.5)),
+  M('쪽','Kiss',(c,l)=>shape('M-5 -6Q3 -7 1 -1Q7 -1 5 4Q3 8 -5 7Q-1 3 -3 1Q-1 -2 -5 -6Z',c,l,2)+shape(heart(20,-8,6),'#ff6f96')),
+  M('이 보이며 씩','Grin',(c,l)=>shape('M-17 -4Q0 2 17 -4Q14 11 0 11Q-14 11 -17 -4Z','#fff',l,2.8)+stroke('M-14 3Q0 7 14 3M-6 0V9M6 0V9','#c9b7c9',1.3)),
+  M('한쪽 미소','Smirk',(c,l)=>stroke('M-11 3Q2 5 13 -5M13 -5Q16 -5 16 -2',l,3.2)),
+  M('울먹울먹','Wobbly',(c,l)=>stroke('M-13 2Q-9 -4 -4 1Q0 5 4 1Q9 -4 13 2',l,3)),
+  M('막대사탕','Lollipop',(c,l)=>stroke('M-8 0Q0 5 8 0',l,3)+stroke('M7 2L30 14','#fff',4)+stroke('M7 2L30 14','#cbb7cf',1.2)+dot(5,1,8,'#ff7fa6',' stroke="#b3123c" stroke-width="2"')+stroke('M1 -1Q5 -5 9 0','#fff',2)),
+  M('딸기 냠','Berry bite',(c,l)=>shape('M-9 0Q-12 13 0 19Q12 13 9 0Q0 -5 -9 0Z','#f0405f','#96173a',2.2)+stroke('M-8 0L-3 4L0 -1L4 4L8 0','#4fae5a',3.4)+dot(-4,8,1.1,'#ffe9a8')+dot(3,9,1.1,'#ffe9a8')+dot(0,14,1.1,'#ffe9a8'))
 ]
-export const mouth = look => place(MOUTHS[look.mouth].f(look.lip),CX,303)
+export const mouth = look => place(MOUTHS[look.mouth].f(look.lip,lipLine(look.lip,look.skin)),CX,303)
 
 export const CHEEKS = [
   {name:['발그레','Soft blush'],f:c=>both(oval(CX+72,284,22,14,`url(#ID)`))},

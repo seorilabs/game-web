@@ -1,11 +1,11 @@
-// The state of a look: which part and colour sits in every slot, how it is checked, packed into a link and shuffled.
+// The state of a look: which part and color sits in every slot, how it is checked, packed into a link and shuffled.
 // Lists and fields are append-only. Reordering or removing an entry would change looks people already shared.
 import {HEX,PALETTE,SKINS,HAIRS,EYES,LIPS} from './color.mjs'
 import {ARMS,LEGS,TILTS,skeleton} from './body.mjs'
 import {FACES,EYESHAPES,IRISES,LASHES,BROWS,NOSES,MOUTHS,CHEEKS,SHADOWS,MARKS} from './face.mjs'
 import {BANGS,SIDES,BACKS,TOPS_HAIR,DYES} from './hair.mjs'
 import {PATTERNS} from './fabric.mjs'
-import {TOPS,SLEEVES,COLLARS,DECOS,BOTTOMS,OUTERS,SOCKS,SHOES} from './wear.mjs'
+import {TOPS,SLEEVES,COLLARS,DECOS,BOTTOMS,OUTERS,SOCKS,SHOES,layers} from './wear.mjs'
 import {HATS,PINS,EARS,GLASSES,EARRINGS,NECKS,GLOVES,ITEMS,BAGS,WINGS,TAILS,BELTS} from './extras.mjs'
 import {SCENES,EFFECTS,FRAMES} from './scene.mjs'
 
@@ -13,7 +13,24 @@ export const EXTRAS = {hat:HATS,pin:PINS,ears:EARS,glasses:GLASSES,earring:EARRI
 export const TUCKS = [{name:['상의를 밖으로','Top out']},{name:['상의를 안으로','Tucked in']}]
 export const FORMATIONS = ['지그재그|Zigzag','한 줄|One line','센터 앞으로|Center front','두 줄|Two rows','꼭 붙어서|Close together'].map(s=>({name:s.split('|')}))
 
-// slot: [option list or null for a colour, default]
+// Accessories start in these colors, and the parts below in the ones people expect of them.
+const PLAIN={glasses:['#24202c','#ff5f94'],glove:['#ffffff','#ff9fbe']}
+const held={1:'#24202c #ffc21f',7:'#e0245e #ffffff',12:'#a9762f #ffd8c2',13:'#565062 #ff5f94',14:'#24202c #ff9fbe',22:'#ffc21f #ff5f94',25:'#ffffff #ff5f94',26:'#ff7a45 #ffffff',28:'#e0245e #24202c'}
+const OWN={
+  hat:{8:'#371f7a #ff7a45',9:'#24202c #e0245e',10:'#24202c #ff5f94',11:'#ffffff #17307d',12:'#17307d #101d4a',13:'#ffc21f #e0245e',14:'#ffc21f #ff5f94',15:'#f0d293 #ff5f94',16:'#ffffff #ff9fbe',17:'#a9762f #ffd8c2',20:'#24202c #ffc21f',21:'#24202c #e0245e',23:'#ffffff #ff9fbe',24:'#e0245e #ffffff'},
+  pin:{6:'#ffc21f #ff5f94',14:'#e0245e #ffffff',15:'#ffc21f #e0245e',17:'#24202c #565062',20:'#ffc21f #ffffff',21:'#ffdf6b #ffffff',22:'#24202c #ffffff',23:'#ffdf6b #ffffff'},
+  ears:{1:'#565062 #ff9fbe',2:'#ffffff #ff9fbe',3:'#ffffff #ff9fbe',4:'#a9762f #6f4a26',5:'#ff7a45 #24202c',6:'#a9762f #ffd8c2',7:'#9a94a6 #ff9fbe',8:'#b3123c #ff5f94',9:'#f7efe4 #a9762f',10:'#a9762f #ffffff',11:'#ffdf6b #ff9fbe',12:'#ffdf6b #ffffff',13:'#9fdf8a #1f8f58',14:'#9fdf8a #4fbf6b',15:'#9fdf8a #ffdf6b'},
+  glasses:{12:'#8a63f0 #ffc21f'},
+  earring:{2:'#ffc21f #ffffff',3:'#ffc21f #ffffff',5:'#d9d5de #ffffff',6:'#d9d5de #ffffff',8:'#d9d5de #ffffff',9:'#d9d5de #ffffff',10:'#ffdf6b #8fc1ff',11:'#e0245e #ffffff',14:'#ffffff #ffffff'},
+  neck:{1:'#24202c #ffffff',2:'#24202c #ff5f94',4:'#24202c #ffffff',6:'#ffc21f #4a90f0',7:'#ffc21f #ffdf6b',8:'#d9d5de #ffffff',11:'#17307d #ffffff',13:'#2358c8 #ffffff',17:'#ffffff #d9d5de'},
+  glove:{4:'#24202c #ffffff',5:'#ffc21f #ffffff',6:'#ff9fbe #ffffff',7:'#ff5f94 #ffffff',8:'#24202c #ff5f94'},
+  itemR:held,itemL:held,
+  bag:{5:'#a9762f #ffffff',6:'#ffffff #ff9fbe',7:'#24202c #ff5f94',10:'#e0245e #ffffff'},
+  belt:{1:'#24202c #ffc21f',2:'#24202c #d9d5de',3:'#d9d5de #ffffff',5:'#24202c #ffffff',7:'#a9762f #6f4a26'},
+  wing:{1:'#ffffff #ffd9e4',2:'#ffffff #ffd9e4',3:'#24202c #e0245e',4:'#ff9fbe #b9a2ff',5:'#9fdf8a #cfe6ff',6:'#0f5f46 #9fdf8a',7:'#d9d5de #2fb7c4',9:'#ffdf6b #ffffff',10:'#ff9fbe #ffd9e4',11:'#e0245e #ffc21f',12:'#e0245e #ffc21f',13:'#1f8f58 #2358c8'},
+  tail:{1:'#565062 #ffffff',2:'#ff7a45 #ffffff',3:'#ffffff #ff9fbe',4:'#ffffff #ffffff',5:'#b3123c #b3123c',6:'#a9762f #ffffff',7:'#1f8f58 #ffdf6b',8:'#2fb7c4 #b9a2ff'}
+}
+// slot: [option list or null for a color, default]
 export const LOOK = {
   skin:[null,SKINS[1]],face:[FACES,0],eye:[EYESHAPES,0],iris:[IRISES,0],eyeR:[null,EYES[1]],eyeL:[null,EYES[1]],
   lash:[LASHES,1],lashColor:[null,'#24202c'],brow:[BROWS,0],browColor:[null,HAIRS[1]],nose:[NOSES,0],mouth:[MOUTHS,1],lip:[null,LIPS[0]],
@@ -24,7 +41,7 @@ export const LOOK = {
   bottom:[BOTTOMS,2],bottomP:[PATTERNS,5],bottomA:[null,'#ff9fbe'],bottomB:[null,'#ffffff'],
   outer:[OUTERS,0],outerP:[PATTERNS,0],outerA:[null,'#8fc1ff'],outerB:[null,'#ffffff'],
   sock:[SOCKS,11],sockA:[null,'#ffffff'],sockB:[null,'#ff9fbe'],shoe:[SHOES,4],shoeA:[null,'#24202c'],shoeB:[null,'#ff9fbe'],
-  ...Object.fromEntries(Object.entries(EXTRAS).flatMap(([k,list])=>[[k,[list,k==='pin'?2:0]],[k+'A',[null,'#ff5f94']],[k+'B',[null,'#ffffff']]]))
+  ...Object.fromEntries(Object.entries(EXTRAS).flatMap(([k,list])=>{ const [a,b]=PLAIN[k]??['#ff5f94','#ffffff']; return [[k,[list,k==='pin'?2:0]],[k+'A',[null,a]],[k+'B',[null,b]]] }))
 }
 export const SET = {scene:[SCENES,4],sceneA:[null,'#ffd9e4'],sceneB:[null,'#b9a2ff'],effect:[EFFECTS,0],effectA:[null,'#ff9fbe'],effectB:[null,'#ffffff'],
   frame:[FRAMES,1],frameA:[null,'#ff9fbe'],frameB:[null,'#8a63f0'],formation:[FORMATIONS,0]}
@@ -45,7 +62,7 @@ export function cleanShow(v) {
 }
 
 // ---------- share code ----------
-// One byte per option, one per known colour, four for a custom colour. Each block carries its length,
+// One byte per option, one per known color, four for a custom color. Each block carries its length,
 // so a link made before a new slot existed still opens and the new slot takes its default.
 const KNOWN=[...new Set([...PALETTE,...SKINS,...HAIRS,...EYES,...LIPS])], VERSION=1
 function pack(schema, v) {
@@ -89,11 +106,11 @@ export function decode(code) {
 
 // ---------- counting ----------
 export const partCount = [...new Set(Object.values({...LOOK,...SET}).map(([l])=>l).filter(Boolean))].reduce((s,l)=>s+l.filter(o=>!o.none).length,0)
-// Shapes only for one member: every colour choice multiplies this further.
+// Shapes only for one member: every color choice multiplies this further.
 export const shapeCount = Object.values(LOOK).reduce((s,[l])=>l?s*BigInt(l.length):s,1n)
 export const digits = String(shapeCount).length-1
 
-// ---------- colour schemes ----------
+// ---------- color schemes ----------
 const C = (ko,en,...c) => ({name:[ko,en],c})
 export const SCHEMES = [
   C('딸기 우유','Strawberry milk','#ff9fbe','#ffffff','#e0245e','#ffd9e4'),
@@ -121,7 +138,7 @@ export const SCHEMES = [
   C('바다 유리','Sea glass','#2fb7c4','#c9f4ef','#127f9c','#ffffff'),
   C('핑크 블랙 체크','Pink and ink','#ff5f94','#24202c','#ffffff','#565062')
 ]
-// Recolours every garment and accessory at once. Skin, eyes, make-up and hair stay as they are.
+// Recolors every garment and accessory at once. Skin, eyes, make-up and hair stay as they are.
 export function tint(look, c) {
   const [a,b,d,e]=c, out={...look,topA:a,topB:b,decoColor:d,bottomA:d,bottomB:b,outerA:e,outerB:a,sockA:b,sockB:a,shoeA:d,shoeB:b,hairTie:a}
   Object.keys(EXTRAS).forEach((k,i)=>{ out[k+'A']=i%2?a:d; out[k+'B']=b })
@@ -129,11 +146,14 @@ export function tint(look, c) {
 }
 
 // ---------- choosing ----------
-// One place for the rules that keep a pick visible: a dress replaces the skirt, a prop needs an open hand.
+// One place for the rules that keep a pick visible: a dress and a skirt replace each other, a prop needs an open hand.
+const ownColors = (key,value) => OWN[key]?.[value]?.split(' ')??[LOOK[key+'A'][1],LOOK[key+'B'][1]]
 export function choose(look, key, value) {
   const out={...look,[key]:value}
   if (key==='top'&&(TOPS[value].dress||TOPS[value].suit)) out.bottom=0
-  if (key==='bottom'&&value&&TOPS[look.top].suit) out.top=1
+  if (key==='bottom'&&value&&(TOPS[look.top].suit||(TOPS[look.top].dress&&!layers(look.top,value)))) out.top=1
+  // Colors nobody has touched follow the part: a straw hat is straw, a Santa hat is red.
+  if (key in EXTRAS) { const was=ownColors(key,look[key]); if (look[key+'A']===was[0]&&look[key+'B']===was[1]) [out[key+'A'],out[key+'B']]=ownColors(key,value) }
   if ((key==='itemR'||key==='itemL')&&value&&handHidden(out,key)) out.arm=0
   return out
 }
@@ -168,7 +188,7 @@ export function shuffle(show, groups, r=Math.random) {
     next.eyeL=r()<.12?from(r,EYES):next.eyeR
     if (next.eye===13&&r()<.7) next.eye=0
   }
-  if (groups.includes('hair')) { next.hairA=from(r,HAIRS); next.hairB=from(r,HAIRS); if (r()<.45) next.dye=0; if (!groups.includes('face')) next.browColor=next.hairA }
+  if (groups.includes('hair')) { next.hairA=from(r,HAIRS); next.hairB=from(r,HAIRS); if (r()<.45) next.dye=0 }
   if (groups.includes('face')) next.browColor=next.hairA
   if (groups.includes('wear')) {
     const t=TOPS[next.top]

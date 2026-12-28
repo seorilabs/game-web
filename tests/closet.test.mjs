@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,NAME_MAX,freshShow,cleanShow,cleanLook,cleanName,encode,decode,choose,handHidden,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/closet/look.mjs'
 import {OUTFITS,CONCEPTS,conceptOf,dayNumber,met,worn} from '../src/closet/sets.mjs'
-import {TABS,ZOOMS,colorsOf,hidden} from '../src/closet/menu.mjs'
+import {TABS,ZOOMS,colorsOf,matters,hidden} from '../src/closet/menu.mjs'
 import {compose,cardSvg,spots,pieces,pack,FORMATS} from '../src/closet/card.mjs'
 import {doll} from '../src/closet/doll.mjs'
-import {family,hsl,HEX,PALETTE,SKINS,HAIRS,EYES,LIPS} from '../src/closet/color.mjs'
-import {TOPS,BOTTOMS} from '../src/closet/wear.mjs'
+import {family,hsl,contrast,HEX,PALETTE,SKINS,HAIRS,EYES,LIPS} from '../src/closet/color.mjs'
+import {TOPS,BOTTOMS,SHOES,SOCKS,tucked} from '../src/closet/wear.mjs'
+import {ARMS} from '../src/closet/body.mjs'
+import {Strip,untangle} from '../src/closet/shape.mjs'
+import {MOUTHS,mouth} from '../src/closet/face.mjs'
 import {open,LOOK_MAX} from '../src/closet/store.mjs'
 
 const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -28,7 +31,7 @@ function sound(svg, note) {
   for (const [,id] of svg.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(id),note+' missing '+id)
 }
 
-test('closet: far more parts and combinations than colour-baked dress-up sheets', () => {
+test('closet: far more parts and combinations than color-baked dress-up sheets', () => {
   assert.ok(partCount>=600,String(partCount))
   assert.ok(shapeCount>10n**40n)
   for (const l of lists) {
@@ -38,7 +41,7 @@ test('closet: far more parts and combinations than colour-baked dress-up sheets'
   for (const c of [...PALETTE,...SKINS,...HAIRS,...EYES,...LIPS,...SCHEMES.flatMap(s=>s.c)]) assert.match(c,HEX)
 })
 
-test('closet: every part draws in every slot, on light and dark colours', () => {
+test('closet: every part draws in every slot, on light and dark colors', () => {
   for (const [k,[list]] of Object.entries(LOOK)) if (list) list.forEach((o,i)=>{
     for (const c of ['#ffffff','#24202c']) sound(doll({...choose({...base(),arm:0},k,i),[k+'A']:c,[k+'B']:c},{id:'t'}),`${k} ${o.name[0]} ${c}`)
   })
@@ -64,8 +67,8 @@ test('closet: shuffles stay dressed, drawable, shareable and leave locked tabs a
   assert.deepEqual([...Object.values(GROUPS).flat()].sort(),[...Object.keys(LOOK),...Object.keys(SET).filter(k=>k!=='formation')].sort())
   for (const only of Object.keys(GROUPS)) {
     const next=shuffle(s,[only],r), old=s.members[0].look, now=next.members[0].look
-    // Brows follow the hair colour, and a prop may lower the arms or leave with a pose that hides the hand.
-    const free=new Set([...GROUPS[only],...(only==='hair'?['browColor']:[]),...(only==='pose'?['itemR','itemL','hat','ears','pin','bag']:[]),...(only==='extra'?['arm']:[])])
+    // A prop may lower the arms or leave with a pose that hides the hand. Nothing else crosses tabs.
+    const free=new Set([...GROUPS[only],...(only==='pose'?['itemR','itemL','hat','ears','pin','bag']:[]),...(only==='extra'?['arm']:[])])
     for (const k of Object.keys(LOOK)) if (!free.has(k)) assert.equal(now[k],old[k],only+' kept '+k)
     if (only!=='stage') assert.deepEqual(next.set,s.set)
   }
@@ -102,12 +105,16 @@ test('closet: names are trimmed by character and never become markup', () => {
 test('closet: picking keeps the choice visible', () => {
   const dress=TOPS.findIndex(t=>t.dress), suit=TOPS.findIndex(t=>t.suit)
   assert.equal(choose(base(),'top',dress).bottom,0); assert.equal(choose(choose(base(),'top',suit),'bottom',1).top,1)
+  // A bottom is never drawn over a dress: long pants go under a short one, anything else swaps it for a tee.
+  TOPS.forEach((t,top)=>{ if (t.dress) BOTTOMS.forEach((b,bottom)=>{ if (!bottom) return
+    const l=choose(choose(base(),'top',top),'bottom',bottom); assert.equal(l.bottom,bottom); assert.ok(l.top===1||(l.top===top&&b.long&&t.dress.y1<660),t.name[0]+' '+b.name[0])
+    const drawn=doll({...base(),top,bottom,topA:'#010203',bottomA:'#a0b0c0',tuck:1},{id:'d'}); assert.ok(drawn.lastIndexOf('fill="#a0b0c0"')<drawn.lastIndexOf('fill="#010203"'),t.name[0]+' over '+b.name[0]) }) })
   LOOK.arm[0].forEach((_,arm)=>{ for (const k of ['itemR','itemL']) assert.ok(!handHidden(choose({...base(),arm},k,1),k)) })
   const l=choose(base(),'hat',3); assert.deepEqual(base(),freshShow().members[0].look); assert.equal(l.hat,3)
   assert.ok(hidden({key:'sleeve',needs:'top'},{...base(),top:0}).go); assert.equal(hidden({key:'sleeve'},{...base(),outer:2}).clear,'outer'); assert.equal(hidden({key:'hat'},base()),null)
 })
 
-test('closet: outfits and colourways only touch what they say', () => {
+test('closet: outfits and colorways only touch what they say', () => {
   assert.ok(OUTFITS.length>=24&&SCHEMES.length>=24)
   for (const o of OUTFITS) { assert.deepEqual(Object.keys(o.look).sort(),[...OUTFIT].sort(),o.name[0]); const l={...base(),...o.look}; assert.deepEqual(cleanLook(l),l,o.name[0]); assert.ok(l.top&&(l.bottom||TOPS[l.top].dress||TOPS[l.top].suit),o.name[0]) }
   for (const s of SCHEMES) { const l=tint(base(),s.c); assert.deepEqual(cleanLook(l),l); for (const k of ['skin','eyeR','hairA','lip','top','bottomP']) assert.equal(l[k],base()[k]); assert.deepEqual(tint(l,s.c),l) }
@@ -130,7 +137,7 @@ test('closet: each concept can be met, is not met by accident, and comes round',
   }
 })
 
-test('closet: colours carry the names people use', () => {
+test('closet: colors carry the names people use', () => {
   const want={'#ffffff':'white','#24202c':'black','#9a94a6':'gray','#e0245e':'red','#ff9fbe':'pink','#ff5f94':'pink','#ffdf6b':'yellow','#ff7a45':'orange','#4fbf6b':'green','#5f6b34':'green','#4a90f0':'blue','#17307d':'blue','#8a63f0':'purple','#6f4a26':'brown'}
   for (const [c,f] of Object.entries(want)) assert.equal(family(c),f,c+' '+hsl(c))
   assert.deepEqual(worn({...base(),top:TOPS.findIndex(t=>t.dress),topA:'#ff9fbe',bottom:1,outer:0,shoe:1,shoeA:'#24202c'}),['pink','black'])
@@ -138,7 +145,7 @@ test('closet: colours carry the names people use', () => {
 
 test('closet: every slot is reachable from a menu and every zoom exists', () => {
   const items=TABS.flatMap(t=>t.items), slots=new Set(items.flatMap(i=>[i.key,i.pattern,...colorsOf(i).flatMap(c=>[c[0],...(c[3]??[])])]))
-  for (const k of [...Object.keys(LOOK),...Object.keys(SET)]) if (k!=='tuck') assert.ok(slots.has(k),k)
+  for (const k of [...Object.keys(LOOK),...Object.keys(SET)]) assert.ok(slots.has(k),k)
   for (const t of TABS) { assert.ok(t.id in GROUPS); assert.ok(t.zoom in ZOOMS); for (const i of t.items) assert.ok(!i.zoom||i.zoom in ZOOMS) }
   assert.ok(BOTTOMS.length&&Object.keys(EXTRAS).length===13)
 })
@@ -155,6 +162,8 @@ test('closet: members never leave the frame in any formation', () => {
 test('closet: paper doll pieces cover the look and never overlap on the page', () => {
   const bare=pieces({...base(),top:0,bottom:0,outer:0,sock:0,shoe:0,pin:0}); assert.deepEqual(bare.map(p=>p.key),['body'])
   const all=pieces({...base(),outer:2,hat:1,wing:1,itemR:1,neck:1}); assert.deepEqual(all.map(p=>p.key),['body','top','bottom','outer','shoes','head','back','hand','neck'])
+  // Earrings and gloves are too small to cut out, so they print on the body.
+  assert.deepEqual(pieces({...base(),top:0,bottom:0,outer:0,sock:0,shoe:0,pin:0,earring:3,glove:6}).map(p=>[p.key,p.look.earring,p.look.glove]),[['body',3,6]])
   assert.equal(all.every(p=>p.look.arm===0&&p.look.tilt===0),true)
   assert.match(doll(bare[0].look,{id:'b',parts:bare[0].parts}),/#f4f0f6/)
   const size=[[300,740],[330,460],[250,320],[300,400],[160,230],[300,300],[560,560],[260,300],[200,240]], list=all.map((p,i)=>({...p,w:size[i][0],h:size[i][1]}))
@@ -179,4 +188,62 @@ test('closet: page, home card and files', () => {
   assert.match(file('index.html'),/href="play\/debut-closet\/"/)
   const png=readFileSync(new URL('../assets/debut-closet.png',import.meta.url)); assert.equal(png.readUInt32BE(16),1200); assert.equal(png.readUInt32BE(20),630)
   for (const f of ['app','body','card','color','doll','extras','fabric','face','hair','icons','look','menu','scene','sets','shape','store','wear']) assert.doesNotMatch(file(`src/closet/${f}.mjs`).replaceAll('http://www.w3.org/2000/svg',''),/https?:|fetch\(|XMLHttp|import\(/,f)
+})
+
+test('closet: tucking in is a choice and hides the whole hem', () => {
+  // Widest point below the waistband: nothing of a tucked top may stick out beside slim pants.
+  const reach=l=>Math.max(0,...[...doll({...l,shoe:0,sock:0},{id:'t',parts:['top']}).matchAll(/ d="([^"]+)"/g)].filter(m=>!m[1].includes('H')).flatMap(([,d])=>[...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(([,x,y])=>+y>505&&+y<570?Math.abs(x-300):0)))
+  const slim=BOTTOMS.findIndex(b=>b.name[1]==='Skinny')
+  for (const top of [3,7,8,9,15,16]) {
+    const l={...base(),top,bottom:slim,sleeve:0,deco:0}
+    assert.ok(tucked({...l,tuck:1})&&!tucked({...l,tuck:0}),TOPS[top].name[0])
+    assert.ok(reach({...l,tuck:0})>58,TOPS[top].name[0]+' hangs out'); assert.ok(reach({...l,tuck:1})<=46,TOPS[top].name[0]+' '+reach({...l,tuck:1}))
+  }
+  for (const [name,tuck] of [['Peplum',1],['Jeogori',1],['Corset',1]]) assert.ok(!tucked({...base(),top:TOPS.findIndex(t=>t.name[1]===name),bottom:slim,tuck}),name)
+})
+
+test('closet: sleeves never fold over themselves in a bent elbow', () => {
+  const cross=p=>{ for (let i=0;i<p.length-1;i++) for (let j=i+2;j<p.length-1;j++) { const [[a,b],[c,d],[e,f],[g,h]]=[p[i],p[i+1],p[j],p[j+1]], o=(x1,y1,x2,y2,x3,y3)=>Math.sign((x2-x1)*(y3-y1)-(y2-y1)*(x3-x1))
+    if (o(a,b,c,d,e,f)*o(a,b,c,d,g,h)<0&&o(e,f,g,h,a,b)*o(e,f,g,h,c,d)<0) return true } return false }
+  assert.deepEqual(untangle([[0,0],[10,0],[10,10],[5,10],[5,-10]]).length,3)
+  ARMS.forEach(o=>{ for (const a of [o.r,o.l]) for (const w of [11,15,18,21,25,30]) {
+    const k=new Strip([[349,398],[300+a.p[0][0],a.p[0][1]],[300+a.p[1][0],a.p[1][1]]]), {out,inn}=k.setIn(1,w,1,[356,391],[353,427])
+    assert.ok(!cross(out)&&!cross(inn),o.name[0]+' '+w)
+  } })
+})
+
+test('closet: mouths stay readable on every skin', () => {
+  // The berry is a prop with its own colors, so only mouths that take the line tone count.
+  for (const skin of SKINS) for (const lip of LIPS) MOUTHS.forEach((m,i)=>{
+    if (m.f(lip,'#000000')===m.f(lip,'#ffffff')) return
+    const lines=[...mouth({mouth:i,lip,skin}).matchAll(/ stroke="(#[0-9a-f]{6})"/g)].map(x=>contrast(x[1],skin))
+    assert.ok(Math.max(...lines)>=2.6,[m.name[0],lip,skin,Math.max(...lines)].join())
+  })
+})
+
+test('closet: concepts accept every part their words describe', () => {
+  const wish=(id,n)=>CONCEPTS.find(c=>c.id===id).wishes[n], all=(id,n,k,...ids)=>{ for (const v of ids) assert.ok(wish(id,n).test({...base(),[k]:v},freshShow().set),[id,k,LOOK[k][0][v].name[0]].join()) }
+  const sneakers=[1,2,3,21], range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i)
+  all('cheer-up',2,'itemR',3,4,5,15,16,18,20,23); all('cheer-up',2,'itemL',5); all('cheer-up',3,'shoe',...sneakers)
+  all('sports-day',3,'shoe',...sneakers); all('picnic',2,'shoe',14,15,...sneakers)
+  all('airport',0,'glasses',4,5,6,13); all('airport',2,'bag',...range(1,11)); all('airport',3,'hat',1,2,3,4,5,6,7,15,18,19)
+  all('dark-star',2,'neck',1,2,3,4,8,16)
+})
+
+test('closet: a color control always changes the drawing', () => {
+  const s=(o)=>({...freshShow(),members:[{name:'',look:{...base(),...o}}]}), on=(key,o)=>{ const it=TABS.flatMap(t=>t.items).find(i=>i.key===key); return colorsOf(it,s(o)).map(c=>c[0]) }
+  assert.deepEqual(on('earring',{earring:1}),[]); assert.deepEqual(on('earring',{earring:3}),['earringA']); assert.deepEqual(on('hat',{hat:0}),[]); assert.deepEqual(on('hat',{hat:1}),['hatA','hatB'])
+  assert.ok(matters(s({}),['topA'])); assert.ok(!matters(s({top:0}),['topA'])); assert.ok(matters(freshShow(),['sceneA']))
+})
+
+test('closet: untouched accessories arrive in their own colors, chosen colors stay', () => {
+  const straw=choose(base(),'hat',15), santa=choose(straw,'hat',24); assert.notEqual(straw.hatA,base().hatA); assert.deepEqual([santa.hatA,santa.hatB],['#e0245e','#ffffff'])
+  const mine=choose({...straw,hatA:'#4a90f0'},'hat',24); assert.equal(mine.hatA,'#4a90f0'); assert.deepEqual(choose(straw,'hat',0).hatA,base().hatA)
+  assert.equal(family(choose(base(),'glove',1).gloveA),'white'); assert.equal(family(choose(base(),'glasses',4).glassesA),'black')
+})
+
+test('closet: bulky socks stay out of boots', () => {
+  const boots=SHOES.findIndex(o=>o.name[1]==='Knee boots'), slouch=SOCKS.findIndex(o=>o.bulk), item=TABS.flatMap(t=>t.items).find(i=>i.key==='sock')
+  const drawn=l=>doll({...base(),...l,sockA:'#010203'},{id:'s',parts:['shoes']}); assert.match(drawn({shoe:1,sock:slouch}),/#010203/); assert.doesNotMatch(drawn({shoe:boots,sock:slouch}),/#010203/)
+  assert.equal(hidden(item,{...base(),shoe:boots,sock:slouch}).clear,'shoe')
 })

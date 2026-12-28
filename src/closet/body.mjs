@@ -44,9 +44,11 @@ export function skeleton(look) {
   const pose=ARMS[look.arm], legs=LEGS[look.leg], limb={}
   for (const s of [1,-1]) {
     const a=s>0?pose.r:pose.l, l=s>0?legs.r:legs.l
-    const x=o=>CX+s*o
+    const x=o=>CX+s*o, [[ex,ey],[wx,wy]]=a.p, up=Math.hypot(ex-49,ey-398), low=Math.hypot(wx-ex,wy-ey)
     limb[s]={
       ...a,s,
+      // Where the elbow sits along the arm, and how far it is bent: 1 is straight, -1 folded flat.
+      elbow:up/(up+low),bend:((ex-49)*(wx-ex)+(ey-398)*(wy-ey))/(up*low),
       strip:new Strip([[x(49),398],[x(a.p[0][0]),a.p[0][1]],[x(a.p[1][0]),a.p[1][1]]]),
       leg:new Strip([[x(27),548],[x(l[0][0]),l[0][1]],[x(l[1][0]),l[1][1]]]),
       foot:{x:x(l[1][0]),y:l[1][1],turn:s*l[2]}
@@ -85,6 +87,19 @@ export function armSkin(arm, skin) {
   const {strip:k,s}=arm, edge=line(skin), a=k.setIn(s,t=>15-4.6*t,1,[CX+s*56,391],[CX+s*53,427])
   return shape(a.d,skin)+stroke(through(a.out),edge,2.4)+stroke(through(a.inn),edge,2.4)
     +stroke(through([.5,.65,.8,.95].map(t=>k.side(t,s*6.5))),skinShade(skin),5,' opacity=".4"')
+}
+
+// Repainted over a short sleeve when the arm folds up in front of it, so the hand never floats.
+export function forearm(arm, skin) {
+  const k=arm.strip, edge=line(skin), at=s=>[.56,.67,.78,.89,1].map(t=>k.side(t,s*(15-4.6*t))), a=at(1), b=at(-1)
+  return shape(through(a)+'L'+through(b.slice().reverse()).slice(1)+'Z',skin)+stroke(through(a),edge,2.4)+stroke(through(b),edge,2.4)
+}
+
+// Two hands meeting in a heart, with the gap between them filled.
+export function heartHands(skin, glove) {
+  const c=glove??skin, e=glove?line(c):skinShade(skin)
+  return shape(heart(CX,432,34),c,line(c),2.4)+shape(heart(CX,431,18),'#ff4f7d','#b3123c',2)+stroke('M300 409V419M300 449V461',line(c),2)
+    +stroke('M275 414Q280 407 287 408M325 414Q320 407 313 408M284 450Q279 446 276 440M316 450Q321 446 324 440',e,1.6)
 }
 
 export function legSkin(leg, skin) {

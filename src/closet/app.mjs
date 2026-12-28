@@ -3,7 +3,7 @@ import {el,t,lang,language} from '../../assets/language.mjs'
 import {doll} from './doll.mjs'
 import {fabric,PATTERNS} from './fabric.mjs'
 import {SCENES} from './scene.mjs'
-import {TABS,ZOOMS,colorsOf,swatches,hidden} from './menu.mjs'
+import {TABS,ZOOMS,colorsOf,matters,swatches,hidden} from './menu.mjs'
 import {GROUPS,SCHEMES,MAX_MEMBERS,NAME_MAX,choose,tint,wearOutfit,shuffle,freshShow,cleanName,encode,decode} from './look.mjs'
 import {OUTFITS,CONCEPTS,conceptOf,dayNumber,met} from './sets.mjs'
 import {compose,sheet,cardSvg,cardPng,paperPng,footOf} from './card.mjs'
@@ -56,7 +56,7 @@ function commit(next, key='') {
   // Choosing what is already on is not a step to undo.
   if (JSON.stringify(next)===JSON.stringify(show)) return
   const now=Date.now()
-  // Dragging inside the colour picker is one step, not a hundred.
+  // Dragging inside the color picker is one step, not a hundred.
   if (!key||key!==lastEdit.key||now-lastEdit.at>900) { past.push(show); if (past.length>80) past.shift() }
   lastEdit={key,at:now}; future=[]; show=next; paintAll()
 }
@@ -154,10 +154,12 @@ const valueOf=k=>k in show.set?show.set[k]:look()[k]
 const put=(keys,v,key)=>keys[0] in show.set?commit({...show,set:{...show.set,...Object.fromEntries(keys.map(k=>[k,v]))}},key):setLook({...look(),...Object.fromEntries(keys.map(k=>[k,v]))},key)
 let colorShape='', dragging=false
 function drawColors(fresh) {
-  const it=item(), row=el('colors'), list=colorsOf(it), targets=[...list.map(c=>({c,key:c[0],keys:c[3]??[c[0]],name:c[1]})),...(it.pattern?[{key:it.pattern,name:['무늬','Pattern'],print:true}]:[])]
-  row.hidden=!targets.length; if (!targets.length) return
+  const it=item(), row=el('colors'), list=colorsOf(it,show), targets=[...list.map(c=>({c,key:c[0],keys:c[3]??[c[0]],name:c[1]})),...(it.pattern&&matters(show,[it.pattern],[1,2])?[{key:it.pattern,name:['무늬','Pattern'],print:true}]:[])]
+  // The row keeps its place when there is nothing to color, so the parts below never jump.
+  row.hidden=!colorsOf(it).length
+  if (!targets.length) { colorShape=''; return row.replaceChildren(h('p',{textContent:n('색을 바꿀 수 있는 파츠를 고르면 여기에 색이 나와요.','Colors show up here once a part can be recolored.')})) }
   const id=tab+'/'+it.key, chosen=targets.find(x=>x.key===paint[id])??targets[0], [a,b]=['A','B'].map(x=>it.pattern?look()[it.pattern.slice(0,-1)+x]:'')
-  // Replacing the input would shut the browser's open colour picker, so only the paint around it follows.
+  // Replacing the input would shut the browser's open color picker, so only the paint around it follows.
   if (dragging) { for (const x of targets) if (!x.print) row.querySelector(`[data-f="t${x.key}"] .drop`).style.background=valueOf(x.key); for (const b of row.querySelectorAll('.swatches button')) b.setAttribute('aria-pressed',b.dataset.f===valueOf(chosen.key)); return }
   const shape=[id,chosen.key,lang].join(), keepScroll=!fresh&&shape===colorShape?row.querySelector('.swatches')?.scrollLeft:0
   colorShape=shape
@@ -169,10 +171,10 @@ function drawColors(fresh) {
   }
   if (chosen.print) PATTERNS.forEach((p,k)=>{ const btn=h('button',{type:'button',className:'swatch print',ariaLabel:name(p),title:name(p),onclick:()=>setLook({...look(),[chosen.key]:k})},print(k,'w'+(++uid))); btn.dataset.f='p'+k; btn.setAttribute('aria-pressed',look()[chosen.key]===k); sw.append(btn) })
   else {
-    const now=valueOf(chosen.key), own=h('label',{className:'swatch own',title:n('직접 고르기','Pick any colour')},ICONS.plus), input=h('input',{type:'color',value:now,ariaLabel:n('직접 고르기','Pick any colour')})
+    const now=valueOf(chosen.key), own=h('label',{className:'swatch own',title:n('직접 고르기','Pick any color')},ICONS.plus), input=h('input',{type:'color',value:now,ariaLabel:n('직접 고르기','Pick any color')})
     input.dataset.f='own'; input.oninput=()=>{ dragging=true; try { put(chosen.keys,input.value.toLowerCase(),'color:'+chosen.key) } finally { dragging=false } }; input.onchange=()=>drawColors(); own.append(input); sw.append(own)
     const full=[...new Set([...swatches(chosen.c),...swatches([])])]
-    full.forEach((c,k)=>{ const btn=h('button',{type:'button',className:'swatch',ariaLabel:n(`${t(...chosen.name)} ${k+1}번 색`,`${t(...chosen.name)} colour ${k+1}`),onclick:()=>put(chosen.keys,c)}); btn.style.background=c; btn.dataset.f=c; btn.setAttribute('aria-pressed',c===now); sw.append(btn) })
+    full.forEach((c,k)=>{ const btn=h('button',{type:'button',className:'swatch',ariaLabel:n(`${t(...chosen.name)} ${k+1}번 색`,`${t(...chosen.name)} color ${k+1}`),onclick:()=>put(chosen.keys,c)}); btn.style.background=c; btn.dataset.f=c; btn.setAttribute('aria-pressed',c===now); sw.append(btn) })
   }
   redraw(row,[pick,sw])
   if (keepScroll) sw.scrollLeft=keepScroll
@@ -207,6 +209,7 @@ function pick(it,k) {
   if (it.custom==='scheme') return setLook(tint(look(),SCHEMES[k].c))
   if (it.key in show.set) { if (it.key==='formation'&&show.members.length>1&&!together) { together=true; viewNow=null } return commit({...show,set:{...show.set,[it.key]:k}}) }
   const next=choose(look(),it.key,k)
+  if (it.key==='bottom'&&next.top!==look().top) toast(n('하의가 보이게 티셔츠로 갈아입었어요.','Changed into a tee so the bottom shows.'))
   if (next.arm!==look().arm&&it.key!=='arm') toast(n('물건이 보이게 팔을 내렸어요.','Lowered the arms so the prop shows.'))
   setLook(next)
 }
@@ -246,8 +249,8 @@ function drawTools() {
 // ---------- concept ----------
 function drawConcept() {
   const c=goal(), ok=met(c,look(),show.set), count=ok.filter(Boolean).length, b=el('concept')
-  b.innerHTML=`${ICONS.star}<span><small>${picked?n('고른 컨셉','Your pick'):n('오늘의 컨셉','Today’s concept')}</small>${name(c)}</span><b>${count}/4</b>`; b.dataset.done=count===4
-  b.setAttribute('aria-label',n(`오늘의 컨셉 ${name(c)}, 소원 4개 중 ${count}개 완료`,`Today’s concept ${name(c)}, ${count} of 4 wishes done`))
+  const kind=c===conceptOf(dayNumber())?n('오늘의 컨셉','Today’s concept'):n('고른 컨셉','Your pick')
+  b.innerHTML=`${ICONS.star}<span><small>${kind}</small> ${name(c)}</span> <b>${count}/4</b>`; b.dataset.done=count===4
   if (count===4&&!(c.id in stamps)) {
     stamps={...store.stamps(),[c.id]:dayNumber()}; if (!store.keepStamps(stamps)) warnStorage()
     cheer(); toast(n(`‘${name(c)}’ 스탬프를 받았어요!`,`You earned the “${name(c)}” stamp!`),n('보기','See'),conceptDialog)
@@ -271,7 +274,14 @@ el('dialog').onclick=e=>{ if (e.target===el('dialog')) { const r=el('dialog').ge
 el('dialog').onclose=()=>{ el('studio').append(toastBox); reopen=null; for (const u of urls) URL.revokeObjectURL(u); urls=[] }
 let reopen=null, urls=[]
 const button=(text,cls,onclick)=>h('button',{type:'button',className:cls,textContent:text,onclick})
-const field=(ko,en,value,change)=>{ const l=h('label',{className:'field'}), i=h('input',{type:'text',value,maxLength:40,autocomplete:'off',spellcheck:false}); i.onchange=()=>{ i.value=cleanName(i.value); change(i.value) }; l.append(h('span',{textContent:n(ko,en)}),i); return l }
+// Counts characters as a person does, so an emoji is one. Text still being composed is left alone until it settles.
+// Safari sends no change event after a script shortens the text, so a cut name is saved right away.
+const field=(ko,en,value,change)=>{
+  const l=h('label',{className:'field'}), i=h('input',{type:'text',value,autocomplete:'off',spellcheck:false}), left=h('em')
+  const typed=()=>[...i.value.trimStart()], count=()=>{ left.textContent=`${Math.min(NAME_MAX,typed().length)}/${NAME_MAX}` }, cut=()=>{ if (typed().length>NAME_MAX) { i.value=typed().slice(0,NAME_MAX).join(''); change(cleanName(i.value)) } count() }
+  i.oninput=e=>e.isComposing?count():cut(); i.addEventListener('compositionend',cut); i.onchange=()=>{ i.value=cleanName(i.value); count(); change(i.value) }
+  count(); const top=h('span',{textContent:n(ko,en)}); top.append(left); l.append(top,i); return l
+}
 
 function conceptDialog() {
   reopen=conceptDialog
@@ -312,7 +322,7 @@ function closetDialog() {
 
 const KINDS=[['card','포토카드','Photo card'],['poster','단체 포스터','Group poster'],['paper','종이인형','Paper doll'],['cut','배경 없이','No backdrop']]
 let kind='card', shot=0
-const words=()=>({title:n('데뷔 옷장 종이인형','Debut Closet paper doll'),how:n('회색 선을 따라 오리고, 옷 위쪽의 흰 탭을 어깨 뒤로 접어 입혀 주세요.','Cut along the grey lines, then fold the white tabs over the shoulders.')})
+const words=()=>({title:n('데뷔 옷장 종이인형','Debut Closet paper doll'),how:n('회색 선을 따라 오리고, 옷 위쪽의 흰 탭을 어깨 뒤로 접어 입혀 주세요.','Cut along the gray lines, then fold the white tabs over the shoulders.')})
 const makePng=()=>kind==='paper'?paperPng(show,words()):cardPng(show,kind)
 const fileName=()=>`debut-closet-${kind}-${(kind==='poster'?show.group:me().name).replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'look'}.png`
 function finishDialog() {

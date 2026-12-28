@@ -1,4 +1,4 @@
-// Cloth patterns. One tile in two colours, reused by every garment.
+// Cloth patterns. One tile in two colors, reused by every garment.
 import {star,heart,flower,sparkle,dot,shape,stroke,rect} from './shape.mjs'
 import {mix,lite,shade} from './color.mjs'
 

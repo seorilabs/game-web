@@ -1,9 +1,9 @@
-// Path builders shared by every part. Coordinates live in one 600×900 doll space centred on x=300.
+// Path builders shared by every part. Coordinates live in one 600×900 doll space centered on x=300.
 export const CX = 300
 export const n = v => Math.round(v*10)/10
 export const pt = (x,y) => n(x)+' '+n(y)
 
-// Right-half outline → closed symmetric path. Commands use offsets from the centre line.
+// Right-half outline → closed symmetric path. Commands use offsets from the center line.
 export function half(cmds) {
   const out=[], back=[]
   let prev=null
@@ -41,6 +41,16 @@ function spline(p, steps=30) {
 }
 
 // A limb, sleeve or lock of hair: a curve with a width that changes along it.
+// The inner edge of a sharply bent limb runs back over itself. This cuts each such loop off at the crossing.
+export function untangle(points) {
+  const p=points.slice(), side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+  for (let i=0;i<p.length-3;i++) for (let j=p.length-2;j>i+1;j--) {
+    const a=p[i],b=p[i+1],c=p[j],d=p[j+1], u=side(c,d,a), v=side(c,d,b)
+    if (u*v<0&&side(a,b,c)*side(a,b,d)<0) { const k=u/(u-v); p.splice(i+1,j-i,[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]); break }
+  }
+  return p
+}
+
 export class Strip {
   constructor(points, steps=36) {
     const raw=spline(points,steps), len=[0]
@@ -73,21 +83,27 @@ export class Strip {
     const e=this.at(t1), r=w(1)
     const cap = point ? 'L'+pt(e.x,e.y)+'L' : round ? 'Q'+pt(e.x+e.dx*r*1.5-e.dy*r*.7,e.y+e.dy*r*1.5+e.dx*r*.7)+' '+pt(e.x+e.dx*r*1.15,e.y+e.dy*r*1.15)
       +'Q'+pt(e.x+e.dx*r*1.5+e.dy*r*.7,e.y+e.dy*r*1.5-e.dx*r*.7)+' ' : 'L'
-    return through(a)+cap+through(b.reverse()).slice(1)+'Z'
+    return through(untangle(a))+cap+through(untangle(b).reverse()).slice(1)+'Z'
   }
   // Set-in limb: starts on the armhole seam instead of a square end, so shoulders stay round.
-  setIn(s, w, t1, tip, pit, steps=14) {
-    const f=typeof w==='function'?w:()=>w, i0=Math.min(.24,t1*.62), o0=Math.min(.12,t1*.4), out=[tip], inn=[pit]
+  setIn(s, w, t1, tip, pit, steps=20) {
+    const f=typeof w==='function'?w:()=>w, i0=Math.min(.24,t1*.62), o0=Math.min(.12,t1*.4)
+    let out=[tip], inn=[pit]
     for (let i=0;i<=steps;i++) {
       const u=i/steps, a=o0+(t1-o0)*u, b=i0+(t1-i0)*u
       out.push(this.side(a,-s*f(a/t1)))
       inn.push(this.side(b,s*f(b/t1)))
     }
+    out=untangle(out); inn=untangle(inn)
     return {out,inn,d:through(out)+'L'+through(inn.slice().reverse()).slice(1)+`Q${pt((tip[0]+pit[0])/2-s*8,(tip[1]+pit[1])/2+2)} ${pt(...tip)}Z`}
   }
   // A band across the strip, e.g. a cuff or a stripe.
   band(w, t, size, bow=.3) {
-    const t1=t+size/this.total, a=this.side(t,w), b=this.side(t,-w), c=this.side(t1,-w), d=this.side(t1,w)
+    const t1=t+size/this.total, e=this.at((t+t1)/2)
+    let a=this.side(t,w), b=this.side(t,-w), c=this.side(t1,-w), d=this.side(t1,w)
+    // In a tight bend the two corners on the inside swap places, so they meet halfway instead.
+    const meet=(p,q)=>(q[0]-p[0])*e.dx+(q[1]-p[1])*e.dy>0?[p,q]:[[(p[0]+q[0])/2,(p[1]+q[1])/2],[(p[0]+q[0])/2,(p[1]+q[1])/2]]
+    ;[a,d]=meet(a,d); [b,c]=meet(b,c)
     const m=this.at(t+bow*size*2/this.total), k=this.at(t1+bow*size*2/this.total)
     return 'M'+pt(...a)+'Q'+pt(m.x,m.y)+' '+pt(...b)+'L'+pt(...c)+'Q'+pt(k.x,k.y)+' '+pt(...d)+'Z'
   }
