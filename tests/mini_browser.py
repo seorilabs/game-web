@@ -1,4 +1,4 @@
-"""Sixteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Seventeen games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -49,7 +49,7 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'acorn-peek':('38 squirrels fed','다람쥐 38마리'),'grove-slide':('288 moves','288번 이동'),
   'meadow-bloom':('Moves 22 / 25','이동 22 / 25'),'treetop-planks':('Floor 30 · 60 pts','30층 · 60점'),
   'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44'),
-  'brook-cairns':('188 moves','188번 옮김')}
+  'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점')}
 
 
 def still(browser,name):
@@ -105,7 +105,9 @@ def fixtures():
                # One fixed meadow of soil and rocks; the test reads it from the board and digs it.
                'burrow-line':[.5]+[.3,.7,.1,.9,.5,.2,.8]*120,
                # One fixed riverbank; the test reads the cairns from the board and sorts them.
-               'brook-cairns':[.3,.7,.1,.9,.5,.2,.8,.6,.4]*60}
+               'brook-cairns':[.3,.7,.1,.9,.5,.2,.8,.6,.4]*60,
+               # The first two tiles are cells in one row; the rest land in fixed spots.
+               'life-ladder':[.05,.5,.1,.5]+[.3,.5,.7,.2,.95,.6,.5,.4]*40}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/').at(-2)]
         if(!seq)return
@@ -150,6 +152,8 @@ def run(browser,name):
         assert tab('html').get_attribute('lang')=='en'
         tab('.tools a').click()
         assert p.url==ORIGIN+'/#games'
+        # The button works once the page's script has run.
+        p.wait_for_load_state()
         tab('#language').click()
         p.wait_for_url(BASE+'/#games')
 
@@ -277,7 +281,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all sixteen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all seventeen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -1755,6 +1759,253 @@ def cairns(browser,name):
     p.close()
     print(name,'PASS brook cairns first lift, wrong cairn, undo, keys, language, win, new round, record and blocked storage',flush=True)
 
+def slid(grid,way):
+    """The board after one slide, before the new tile lands, and the points it earns. Ways: left, up, right, down."""
+    out,points=[0]*16,0
+    for k in range(4):
+        spots=[(k*4+j,j*4+k,k*4+3-j,(3-j)*4+k)[way] for j in range(4)]
+        row=[grid[at] for at in spots if grid[at]]
+        packed=[]
+        while row:
+            n=row.pop(0)
+            if row and row[0]==n:
+                row.pop(0)
+                n+=1
+                points+=2**n
+            packed.append(n)
+        for at,n in zip(spots,packed):
+            out[at]=n
+    return out,points
+
+
+# Serves the game with a chosen first board, for endings that take hundreds of slides to reach.
+LAID="""import game from './life-ladder.mjs?plain'
+const make=game.create
+game.create=()=>{
+  const s=make(),laid=window.LAID
+  window.LAID=null
+  if(!laid) return s
+  const tiles=laid.grid.flatMap((n,at)=>n?[{id:-at-1,at,n}]:[])
+  return Object.assign(s,{tiles,top:Math.max(...laid.grid),score:laid.score,moves:laid.moves})
+}
+export default game"""
+
+
+def ladder(browser,name):
+    context=browser.new_context(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p=context.new_page()
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    way=lambda i:tab('[data-pick="'+str(i)+'"]')
+    KEYS=['ArrowLeft','ArrowUp','ArrowRight','ArrowDown']
+    def grid():
+        cells=[0]*16
+        for at,n in tab('.being:not(.gone)').evaluate_all('l=>l.map(b=>[Number(b.dataset.at),Number(b.dataset.n)])'):
+            assert not cells[at],'two tiles on one spot'
+            cells[at]=n
+        return cells
+    def stroke(dx,dy,steps=6):
+        box=tab('.field').bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        p.mouse.move(x,y)
+        p.mouse.down()
+        p.mouse.move(x+dx,y+dy,steps=steps)
+        p.mouse.up()
+    score=lambda:int(re.sub(r'\D','',tab('#score').inner_text()))
+    def check(before,points,i):
+        """Exactly one slide happened: the tiles went where the rules say and one new tile landed."""
+        after,earned=slid(before,i)
+        now=grid()
+        added=[at for at in range(16) if now[at]!=after[at]]
+        assert len(added)==1 and not after[added[0]] and now[added[0]] in (1,2),(before,i,now)
+        assert score()==points+earned,(before,i,score())
+        return now
+    def movable(cells,but=()):
+        return next(i for i in (0,3,2,1) if i not in but and slid(cells,i)[0]!=cells)
+
+    p.goto(BASE+'/play/life-ladder/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    first=grid()
+    assert len([n for n in first if n])==2
+    expect(tab('#help')).to_contain_text('같은 그림 둘')
+    expect(tab('#score')).to_have_text('0점')
+    p.wait_for_timeout(600)
+    assert grid()==first,'nothing moves before the first press'
+    capture(p,name+'-ladder-ready')
+    # A stroke slides the board once, however far it goes; a slip of a few pixels does nothing.
+    stroke(6,4)
+    assert grid()==first
+    cells,points=first,0
+    for i,(dx,dy) in ((2,(150,12)),(3,(-8,140)),(0,(-150,-10)),(1,(9,-140))):
+        if slid(cells,i)[0]==cells: continue
+        stroke(dx,dy,20)
+        cells=check(cells,points,i)
+        points=score()
+    # A stroke that starts on an arrow button is left to the button.
+    box=way(1).bounding_box()
+    p.mouse.move(box['x']+8,box['y']+8)
+    p.mouse.down()
+    p.mouse.move(box['x']+8,box['y']-120,steps=5)
+    p.mouse.up()
+    assert grid()==cells
+    # The arrow buttons, keys and WASD do the same; focus stays on the button.
+    i=movable(cells)
+    way(i).tap()
+    cells=check(cells,points,i)
+    points=score()
+    i=movable(cells)
+    way(i).focus()
+    p.keyboard.press('Enter')
+    cells=check(cells,points,i)
+    points=score()
+    assert p.evaluate('document.activeElement.dataset.pick')==str(i)
+    # A held key slides once.
+    i=movable(cells)
+    p.keyboard.down(KEYS[i])
+    p.keyboard.down(KEYS[i])
+    p.keyboard.down(KEYS[i])
+    p.keyboard.up(KEYS[i])
+    cells=check(cells,points,i)
+    points=score()
+    i=movable(cells)
+    p.keyboard.press('Key'+'AWDS'[i])
+    cells=check(cells,points,i)
+    points=score()
+    # The language changes the words, not the round.
+    tab('#language').click()
+    assert grid()==cells
+    expect(tab('#score')).to_have_text(re.compile('pts?$'))
+    expect(tab('.rows li').first).to_have_text(re.compile('^Row 1: '))
+    assert way(0).get_attribute('aria-label')=='Slide left'
+    tab('#language').click()
+    expect(tab('.rows li').first).to_have_text(re.compile('^1줄: '))
+    # Play on: every slide follows the rules, and a blocked direction says so without a new tile.
+    blocked=False
+    for turn in range(60):
+        stop=[i for i in range(4) if slid(cells,i)[0]==cells]
+        if stop and not blocked:
+            blocked=True
+            p.keyboard.press(KEYS[stop[0]])
+            assert grid()==cells
+            assert score()==points
+            expect(tab('#help')).to_contain_text(('왼쪽으로는','위로는','오른쪽으로는','아래로는')[stop[0]])
+            expect(tab('.field')).to_have_class(re.compile('stuck'))
+        i=movable(cells)
+        p.keyboard.press(KEYS[i])
+        if tab('dialog').is_visible(): break
+        cells=check(cells,points,i)
+        points=score()
+        expect(tab('.field')).not_to_have_class(re.compile('stuck'))
+    assert blocked
+    top=max(cells)
+    expect(tab('.rung svg')).to_have_count(top+1)
+    capture(p,name+'-ladder-running')
+    # A round this long asks before it is thrown away.
+    asked=[]
+    def answer(yes):
+        def reply(box):
+            asked.append(box.message)
+            box.accept() if yes else box.dismiss()
+        return reply
+    if not tab('dialog').is_visible():
+        p.once('dialog',answer(False))
+        tab('.bottom [data-act="new"]').click()
+        assert grid()==cells
+        p.once('dialog',answer(True))
+        tab('.bottom [data-act="new"]').click()
+        assert len(asked)==2
+        assert len([n for n in grid() if n])==2
+        expect(tab('.being.gone')).to_have_count(0)
+        expect(tab('#score')).to_have_text('0점')
+    if name=='chromium':
+        # A real finger on the board slides the tiles and leaves the page where it was.
+        p.set_viewport_size({'width':390,'height':600})
+        tab('.field').scroll_into_view_if_needed()
+        cells,at=grid(),p.evaluate('scrollY')
+        i=next(i for i in (1,3) if slid(cells,i)[0]!=cells)
+        box=tab('.field').bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        finger=context.new_cdp_session(p)
+        touch=lambda kind,dy=0:finger.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind=='touchEnd' else [{'x':x,'y':y+dy}]})
+        touch('touchStart')
+        for k in range(1,9): touch('touchMove',k*(-15 if i==1 else 15))
+        touch('touchEnd')
+        p.wait_for_timeout(200)
+        check(cells,0,i)
+        assert p.evaluate('scrollY')==at
+        p.set_viewport_size({'width':390,'height':844})
+    p.close()
+
+    # Endings, from boards laid out for them. The first page's rounds were never finished, so there is no record yet.
+    p=context.new_page()
+    p.set_default_timeout(5500)
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.route('**/src/mini/life-ladder.mjs',lambda r:r.fulfill(body=LAID,content_type='text/javascript'))
+    tab=p.locator
+    def lay(cells,points):
+        p.add_init_script('window.LAID='+json.dumps({'grid':cells,'score':points,'moves':200}))
+        p.goto(BASE+'/play/life-ladder/')
+        tab('#mini-board').wait_for()
+    # Losing keeps the points, and a quick second press where the result opens is ignored.
+    lay([3,4,3,4, 4,3,4,3, 3,4,3,4, 6,7,8,0],4820)
+    expect(tab('#best')).to_contain_text('—')
+    tab('[data-pick="2"]').focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(120)
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(200)
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#outcome')).to_contain_text('이번 판 끝')
+    expect(tab('#result')).to_have_text('원숭이까지 · 4,820점')
+    expect(tab('#summary')).to_contain_text('4,820점')
+    capture(p,name+'-ladder-lost')
+    p.wait_for_timeout(600)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    assert len([n for n in grid() if n])==16
+    # A finished board ignores strokes and keys.
+    ended=grid()
+    stroke(150,0)
+    p.keyboard.press('ArrowUp')
+    assert grid()==ended
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#best')).to_contain_text('4,820점')
+    assert len([n for n in grid() if n])==2
+    # The astronaut wins and raises the record.
+    lay([10,9,8,7, 10,1,0,0, 0,0,0,0, 0,0,0,0],18000)
+    expect(tab('#help')).to_contain_text('사람 둘을 합치면 우주인')
+    expect(tab('.rung svg')).to_have_count(11)
+    capture(p,name+'-ladder-nearly')
+    p.keyboard.press('ArrowUp')
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_have_text('우주인까지 · 20,048점')
+    capture(p,name+'-ladder-won')
+    p.wait_for_timeout(700)
+    tab('dialog .primary').click()
+    expect(tab('#best')).to_contain_text('20,048점')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('20,048 pts')
+    p.wait_for_url(ORIGIN+'/play/life-ladder/')
+    tab('#language').click()
+    # A lower score later leaves the record alone.
+    lay([3,4,3,4, 4,3,4,3, 3,4,3,4, 6,7,8,0],100)
+    p.keyboard.press('ArrowRight')
+    expect(tab('#result')).to_contain_text('100점')
+    expect(tab('#summary')).to_contain_text('20,048점')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    lay([1,1,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],0)
+    tab('#warning').wait_for()
+    p.keyboard.press('ArrowLeft')
+    expect(tab('#score')).to_have_text('4점')
+    assert not errors,errors
+    context.close()
+    print(name,'PASS life ladder strokes, buttons, keys, blocked way, language, loss, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -1772,5 +2023,6 @@ if __name__=='__main__':
                 firefly(browser,engine.name)
                 burrow(browser,engine.name)
                 cairns(browser,engine.name)
+                ladder(browser,engine.name)
             finally:
                 browser.close()

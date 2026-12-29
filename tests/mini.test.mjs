@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 sixteen direct entry points and daily challenge',()=>{
+test('AC-1 seventeen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1418,7 +1418,7 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
-  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns'].includes(id))) assert.equal((await load(id)).hold,undefined)
+  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder'].includes(id))) assert.equal((await load(id)).hold,undefined)
 })
 
 test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
@@ -2131,4 +2131,210 @@ test('brook cairns AC-1 review fix: stone marks and the lifted cairn ring stand 
   }
   const ring=/\.cairn\.held \{[^}]*inset 0 0 0 3px (#\w{6})/.exec(files('play/brook-cairns/index.html'))[1]
   for(const back of ['#fff4c8','#d4ecee','#e9dcb5']) assert.ok(ratio(ring,back)>=3,ring+' on '+back)
+})
+
+const ladder=()=>load('life-ladder')
+// Lay tiles by step number, row by row; 0 is an empty spot.
+const tray=(s,grid,over={})=>{ s.tiles=grid.flatMap((n,at)=>n?[{id:9000+at,at,n}]:[]); s.top=Math.max(...grid); return Object.assign(s,{gone:[],stuck:null,fresh:false},over) }
+const spots=s=>{ const grid=Array(16).fill(0); for(const x of s.tiles) grid[x.at]=x.n; return grid }
+const [LEFT,UP,RIGHT,DOWN]=[0,1,2,3]
+// Every new tile lands on the first empty spot and is a cell.
+const calmly=f=>fixed(Array(4000).fill(0),f)
+
+test('life ladder AC-1 starts still with two low tiles and nothing merged',async()=>{
+  const g=await ladder()
+  assert.equal(g.lower,undefined)
+  assert.equal(g.action,undefined)
+  assert.equal(g.tick,undefined)
+  for(let k=0;k<200;k++){
+    const s=g.create()
+    assert.equal(s.tiles.length,2)
+    assert.equal(new Set(s.tiles.map(x=>x.at)).size,2)
+    assert.ok(s.tiles.every(x=>x.at>=0&&x.at<16&&[1,2].includes(x.n)))
+    assert.equal(s.top,Math.max(...s.tiles.map(x=>x.n)))
+    assert.deepEqual([s.score,s.moves,s.phase],[0,0,'running'])
+  }
+  const s=g.create()
+  assert.match(g.message(s,ko=>ko),/같은 그림 둘/)
+  assert.match(g.message(s,(_,en)=>en),/two of the same/i)
+})
+
+test('life ladder AC-2 a slide packs every row to the wall and joins each pair once',async()=>{
+  const g=await ladder()
+  const row=(cells,dir)=>calmly(()=>{ const s=tray(g.create(),[...cells,...Array(12).fill(0)]); g.move(s,'pick',dir); return s })
+  // The new tile lands on the first empty spot, so it is taken off before the row is compared.
+  const packed=(cells,dir)=>{ const s=row(cells,dir),fresh=s.tiles.at(-1); return spots({tiles:s.tiles.filter(x=>x!==fresh)}).slice(0,4) }
+  assert.deepEqual(packed([0,1,0,2],LEFT),[1,2,0,0])
+  assert.deepEqual(packed([1,0,0,1],LEFT),[2,0,0,0])
+  assert.deepEqual(packed([1,1,1,1],LEFT),[2,2,0,0])
+  assert.deepEqual(packed([1,1,2,0],LEFT),[2,2,0,0])
+  assert.deepEqual(packed([2,1,1,0],LEFT),[2,2,0,0])
+  // Three in a row join on the side the tiles move to.
+  assert.deepEqual(packed([1,1,1,0],LEFT),[2,1,0,0])
+  assert.deepEqual(packed([0,1,1,1],RIGHT),[0,0,1,2])
+  assert.equal(row([1,1,1,1],LEFT).score,8)
+  assert.equal(row([3,3,0,0],LEFT).score,16)
+  assert.equal(row([1,2,0,3],LEFT).score,0)
+  const col=calmly(()=>{ const s=tray(g.create(),[1,0,0,0, 1,0,0,0, 2,0,0,0, 0,0,0,0]); g.move(s,'pick',DOWN); return s })
+  assert.deepEqual([spots(col)[12],spots(col)[8]],[2,2])
+  const up=calmly(()=>{ const s=tray(g.create(),[0,0,0,0, 0,0,0,3, 0,0,0,0, 0,0,0,3]); g.move(s,'pick',UP); return s })
+  assert.equal(spots(up)[3],4)
+})
+
+test('life ladder AC-2 each slide that moves something adds one tile, a cell nine times in ten',async()=>{
+  const g=await ladder(),count={1:0,2:0}
+  for(let k=0;k<4000;k++){
+    const s=tray(g.create(),[0,3,0,0, 0,0,0,0, 0,0,4,0, 0,0,0,0])
+    g.move(s,'pick',LEFT)
+    assert.equal(s.tiles.length,3)
+    assert.equal(s.moves,1)
+    count[s.tiles.at(-1).n]++
+  }
+  assert.ok(count[2]>280&&count[2]<530,JSON.stringify(count))
+  // The two pictures that joined slide together: the one behind is remembered until the next slide.
+  const s=tray(g.create(),[1,0,1,0,...Array(12).fill(0)])
+  g.move(s,'pick',LEFT)
+  assert.deepEqual(s.gone,[{id:9002,at:0}])
+  assert.ok(s.tiles.some(x=>x.id===9000&&x.n===2))
+})
+
+test('life ladder AC-2 a direction with nothing to move changes nothing and says so',async()=>{
+  const g=await ladder(),s=tray(g.create(),[1,2,0,0, 3,0,0,0, 0,0,0,0, 0,0,0,0]),before=spots(s)
+  g.move(s,'pick',LEFT)
+  assert.deepEqual(spots(s),before)
+  assert.deepEqual([s.moves,s.score,s.stuck],[0,0,LEFT])
+  const first=g.message(s,ko=>ko)
+  assert.match(first,/왼쪽/)
+  assert.match(g.message(s,(_,en)=>en),/left/)
+  g.move(s,'pick',LEFT)
+  assert.notEqual(g.message(s,ko=>ko),first,'a repeated hint is read again')
+  for(const bad of [-1,4,1.5,'0',undefined,null]) g.move(s,'pick',bad)
+  g.move(s,'start',0)
+  assert.deepEqual(spots(s),before)
+  g.move(s,'pick',RIGHT)
+  assert.equal(s.stuck,null)
+  assert.equal(s.moves,1)
+})
+
+test('life ladder AC-2 two humans make the astronaut, win once and end the round',async()=>{
+  const g=await ladder(),s=tray(g.create(),[10,10,0,0,...Array(12).fill(0)],{score:100})
+  g.move(s,'pick',LEFT)
+  assert.equal(s.phase,'won')
+  assert.equal(s.score,100+2048)
+  assert.equal(s.top,11)
+  assert.equal(s.tiles.length,1,'no new tile lands after the win')
+  const after=JSON.stringify(s)
+  g.move(s,'pick',RIGHT)
+  assert.equal(JSON.stringify(s),after)
+  assert.match(g.result(s,ko=>ko),/우주인까지 · 2,148점/)
+  assert.match(g.result(s,(_,en)=>en),/astronaut · 2,148 pts/i)
+})
+
+test('life ladder AC-2 the round ends only when the board is full and no two neighbors match',async()=>{
+  const g=await ladder()
+  const last=[3,4,3,4, 4,3,4,3, 3,4,3,4, 3,4,5,0]
+  const lost=calmly(()=>{ const s=tray(g.create(),last); g.move(s,'pick',RIGHT); return s })
+  assert.equal(spots(lost)[12],1)
+  assert.equal(lost.phase,'lost')
+  const after=JSON.stringify(lost)
+  g.move(lost,'pick',UP)
+  assert.equal(JSON.stringify(lost),after)
+  assert.match(g.result(lost,ko=>ko),/도마뱀까지/)
+  // The same board with a pair left in one column goes on.
+  const open=calmly(()=>{ const s=tray(g.create(),[3,4,3,4, 4,3,4,3, 1,4,3,4, 3,4,5,0]); g.move(s,'pick',RIGHT); return s })
+  assert.equal(open.tiles.length,16)
+  assert.equal(open.phase,'running')
+})
+
+test('life ladder AC-2 whole rounds keep every rule until they end',async()=>{
+  const g=await ladder()
+  for(let k=0;k<40;k++){
+    const s=g.create()
+    let turns=0
+    while(s.phase==='running'&&turns++<4000){
+      const sum=s.tiles.reduce((n,x)=>n+2**x.n,0),moves=s.moves,score=s.score
+      g.move(s,'pick',turns%7===0?UP:turns%3===0?RIGHT:turns%2?LEFT:DOWN)
+      const now=s.tiles.reduce((n,x)=>n+2**x.n,0)
+      assert.equal(new Set(s.tiles.map(x=>x.at)).size,s.tiles.length)
+      assert.equal(new Set(s.tiles.map(x=>x.id)).size,s.tiles.length)
+      if(s.moves===moves) assert.deepEqual([now,s.score],[sum,score])
+      else assert.ok([2,4].includes(now-sum)||s.phase==='won')
+      assert.ok(s.top>=Math.max(...s.tiles.map(x=>x.n)))
+    }
+    assert.notEqual(s.phase,'running')
+  }
+})
+
+test('life ladder AC-3 arrow keys and WASD slide, other keys are free',async()=>{
+  const g=await ladder(),press=code=>g.key({code})
+  assert.equal(g.slide,true)
+  assert.deepEqual(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].map(press),[0,1,2,3])
+  assert.deepEqual(['KeyA','KeyW','KeyD','KeyS'].map(press),[0,1,2,3])
+  for(const code of ['Enter','Space','Tab','Digit1','Escape','toString']) assert.equal(press(code),undefined)
+})
+
+test('life ladder AC-1 labels, display, units and hints in both languages',async()=>{
+  const g=await ladder(),ko=k=>k,en=(_,e)=>e
+  const s=tray(g.create(),[1,0,0,4, ...Array(12).fill(0)],{score:1234,moves:9})
+  assert.equal(g.display(s,ko),'1,234점')
+  assert.equal(g.display(s,en),'1,234 pts')
+  assert.equal(g.units(20480,ko),'20,480점')
+  assert.equal(g.units(1,en),'1 pt')
+  assert.match(g.message(s,ko),/개구리 둘/)
+  assert.match(g.message(s,ko),/빈칸 14개/)
+  assert.match(g.message(s,en),/two frogs/)
+  assert.match(g.message(s,en),/14 empty spots/)
+  s.fresh=true
+  assert.match(g.message(s,ko),/새 단계: 개구리!/)
+  assert.match(g.message(s,en),/New step: frog!/)
+  s.top=10
+  assert.match(g.message(s,ko),/우주인/)
+  s.top=4
+  const html=g.paint(s,ko)
+  // Pictures are for the eye; the rows are read as words.
+  assert.equal((html.match(/class="being/g)||[]).length,2)
+  assert.match(html,/1줄: 세포, 빈칸, 빈칸, 개구리/)
+  assert.match(g.paint(s,en),/Row 1: cell, empty, empty, frog/)
+  assert.match(html,/aria-label="11단계 중 4단계 개구리까지 열었어요/)
+  assert.deepEqual([...html.matchAll(/data-pick="(\d)"[^>]*aria-label="([^"]*)"/g)].map(m=>m.slice(1)),[['0','왼쪽으로 밀기'],['1','위로 밀기'],['3','아래로 밀기'],['2','오른쪽으로 밀기']])
+  // The ladder keeps unreached steps secret except the goal.
+  assert.equal((html.match(/class="rung[^"]*"/g)||[]).length,11)
+  assert.equal((html.match(/>\?</g)||[]).length,6)
+  assert.doesNotMatch(html,/https?:/)
+  assert.doesNotMatch(html,/undefined|NaN/)
+  assert.doesNotMatch(g.paint(s,en),/[가-힣]/)
+})
+
+test('life ladder AC-1 every step has its own picture, color and name',async()=>{
+  const {kinds}=await import('../src/mini/life-ladder-art.mjs')
+  assert.equal(kinds.length,11)
+  for(const key of ['ko','en','many','color','art']) assert.equal(new Set(kinds.map(k=>k[key])).size,11,key)
+})
+
+test('life ladder AC-3 a long round asks before it is thrown away, a new one does not',async()=>{
+  const g=await ladder(),s=g.create()
+  assert.equal(g.keep(s),false)
+  s.moves=30
+  assert.equal(g.keep(s),true)
+})
+
+test('life ladder AC-3 swipes, points on a loss and merge notes are only for games that opt in',async()=>{
+  const common=files('src/mini/common.mjs'),g=await ladder()
+  assert.match(common,/if\(game\.swipe\)/)
+  assert.match(common,/win\|\|game\.action\|\|game\.points/)
+  assert.match(common,/game\.note\?\.\(state\)/)
+  assert.deepEqual([g.swipe,g.points],[true,true])
+  for(const id of ids.filter(id=>id!=='life-ladder')){
+    const other=await load(id)
+    assert.deepEqual([other.swipe,other.points,other.note],[undefined,undefined,undefined],id)
+  }
+  const s=tray(g.create(),[1,1,0,0,...Array(12).fill(0)])
+  g.move(s,'pick',LEFT)
+  const low=g.note(s)
+  tray(s,[8,8,0,0,...Array(12).fill(0)])
+  g.move(s,'pick',LEFT)
+  assert.ok(g.note(s)>low,'higher steps ring higher')
+  tray(s,[0,8,0,0,...Array(12).fill(0)])
+  g.move(s,'pick',LEFT)
+  assert.ok(!g.note(s),'a slide without a merge is quiet')
 })

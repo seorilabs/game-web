@@ -63,7 +63,7 @@ function end(){
   const win=state.phase==='won'
   const first=!recorded
   if(first){
-    if(win||game.action) stat.update(state.score)
+    if(win||game.action||game.points) stat.update(state.score)
     recorded=true
     tone(win?990:218)
     if(win&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -187,6 +187,8 @@ function input(action,arg){
   }
   const before=state.phase
   game.move(state,action,arg)
+  const note=game.note?.(state)
+  if(note) tone(note)
   render()
   if(before!==state.phase&&!done()&&!(game.press&&action==='pick'))
     board.focus({preventScroll:true})
@@ -296,6 +298,23 @@ board.addEventListener('pointermove',e=>{
   input(Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down')
   swipe=[e.clientX,e.clientY]
 })
+
+// Games with swipe take one move from each stroke on the board, however long it is; buttons on the board keep their taps.
+if(game.swipe){
+  let from=null
+  board.addEventListener('pointerdown',e=>{
+    from=e.isPrimary&&e.button===0&&!e.target.closest('button')?[e.clientX,e.clientY]:null
+  })
+  window.addEventListener('pointermove',e=>{
+    if(!from||!e.isPrimary) return
+    const dx=e.clientX-from[0],dy=e.clientY-from[1]
+    if(Math.max(Math.abs(dx),Math.abs(dy))<20) return
+    from=null
+    // Left, up, right and down are 0 to 3.
+    input('pick',Math.abs(dx)>Math.abs(dy)?dx<0?0:2:dy<0?1:3)
+  })
+  for(const end of ['pointerup','pointercancel']) window.addEventListener(end,()=>{ from=null })
+}
 
 window.addEventListener('keydown',e=>{
   // A held Enter on a focused bush must not keep pressing it.
