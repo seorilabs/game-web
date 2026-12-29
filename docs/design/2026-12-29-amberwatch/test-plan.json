@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "a1301383437573e728c894ff934d643ee7a8750c",
+  "changedFeatures": ["home", "amberwatch"],
+  "environments": ["dev"],
+  "redesign": true,
+  "foundationRerun": true,
+  "floorOverrides": [],
+  "release": {"markets": ["web"], "until": "public"}
+}
