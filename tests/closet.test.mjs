@@ -243,10 +243,10 @@ test('closet: paper doll pieces cover the look and never overlap on the page', (
 })
 
 test('closet: damaged or blocked storage never stops the studio', () => {
-  for (const bad of ['{','null','[]','{"show":5}','{"show":{"members":[{"look":{"top":999,"topA":"red"}}],"at":7}}']) { const v=open(memory({'seori:closet:now:v1':bad})).now(); if (v) assert.deepEqual(cleanShow(v.show),v.show) }
+  for (const bad of ['{','null','[]','{"show":5}','{"show":{"members":[{"look":{"top":999,"topA":"red"}}],"at":7}}']) { const v=open(memory({'seori:closet:now:v1':bad})).start(); if (v) assert.deepEqual(cleanShow(v.show),v.show) }
   const blocked=open({getItem(){ throw new Error() },setItem(){ throw new Error() }})
-  assert.equal(blocked.now(),null); assert.equal(blocked.keep({}),false); assert.deepEqual(blocked.looks(),[]); assert.deepEqual(blocked.stamps(),{})
-  const box=memory(), st=open(box); assert.ok(st.keep({show:freshShow(),locks:['face'],concept:null})); assert.deepEqual(st.now(),{show:freshShow(),locks:['face'],concept:null})
+  assert.deepEqual(blocked.start().show,freshShow()); assert.equal(blocked.save(blocked.start()),false); assert.deepEqual(blocked.looks(),[]); assert.deepEqual(blocked.stamps(),{})
+  const box=memory(), st=open(box); assert.ok(st.save({...st.start(),locks:['face']})); assert.deepEqual(st.start().locks,['face'])
   st.keepLooks(Array.from({length:60},(_,i)=>({id:i,name:'<b>',look:base()}))); assert.equal(st.looks().length,LOOK_MAX)
   box.m['seori:closet:stamps:v1']='{"rock-band":20815,"nope":1,"picnic":"x"}'; assert.deepEqual(st.stamps(),{'rock-band':20815})
 })
@@ -332,4 +332,61 @@ test('closet: every color has its own name in both languages', () => {
   for (const list of [PALETTE,SKINS,HAIRS,EYES,LIPS,[...new Set([...HAIRS,...PALETTE])]]) for (const i of [0,1]) {
     const names=colorNames(list).map(x=>x[i]); assert.equal(new Set(names).size,list.length); for (const x of names) assert.match(x,i?/^[a-z ]+\d*$/:/^[가-힣 ]+\d*$/)
   }
+})
+
+test('AC-1/2: teams survive migration, rapid switches, stale tabs, damage and quota errors',()=>{
+  const legacy={show:{...freshShow(),group:'First'},locks:['face'],concept:null}
+  const key='seori:closet:now:v1', disk=new Map([[key,JSON.stringify(legacy)]])
+  const box={get length(){return disk.size},key:i=>[...disk.keys()][i],getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)}
+  const a=open(box)
+  assert.equal(typeof a.teams,'function')
+  const first=a.start()
+  assert.deepEqual(first.show,legacy.show)
+  assert.equal(a.save(first),true)
+  const b=open(box), stale=b.start()
+  for(let i=2;i<=50;i++) assert.equal(a.save({id:'id'+i,number:i,show:{...freshShow(),group:'Band '+i},locks:[]}),true)
+  assert.equal(open(box).start().show.group,'Band 50')
+  assert.equal(a.teams().length,50)
+  assert.equal(disk.get(key),JSON.stringify(legacy))
+  assert.ok(a.remove(first))
+  assert.equal(b.save(stale),'conflict')
+  assert.equal(open(box).teams().length,49)
+  assert.ok(a.save(first))
+  const bad='seori:closet:team:v2:id4'
+  disk.set(bad,'{broken')
+  assert.equal(a.teams().length,49)
+  assert.equal(a.teams().find(x=>x.id==='id3').show.group,'Band 3')
+  box.setItem=()=>{throw Error('quota')}
+  assert.equal(a.save({id:'last',number:51,show:freshShow(),locks:[]}),false)
+  assert.equal(a.teams().length,50)
+  assert.equal(disk.get(bad),'{broken')
+  assert.equal(open(box).teams().length,49)
+  const copy=a.get('id3')
+  copy.show.group='Unsaved'
+  assert.equal(a.save(copy),false)
+  disk.delete('seori:closet:team:v2:id3')
+  assert.equal(a.get('id3'),null)
+})
+
+test('AC-3/4: each collection adds twenty parts, three coordinated outfits and two playable concepts',()=>{
+  assert.equal(partCount,744)
+  assert.equal(OUTFITS.length,38)
+  assert.equal(CONCEPTS.length,36)
+  assert.equal(SET.scene[0].length,32)
+  const seen=new Set()
+  for(const [i,scene] of SET.scene[0].slice(28).entries()){
+    assert.ok(scene.art)
+    assert.ok(readFileSync(new URL('../assets/closet/'+scene.art+'.webp',import.meta.url)).length>10000)
+    for(const [key,index] of scene.parts){
+      const id=key+':'+index
+      assert.ok(!seen.has(id)&&((LOOK[key]??SET[key])[0][index]?.name[1]),id)
+      seen.add(id)
+    }
+    assert.equal(scene.parts.length,20)
+    const show=freshShow()
+    show.set.scene=i+28
+    assert.equal(decode(encode(show)).set.scene,i+28)
+    assert.ok(!cardSvg(show,'cut').includes(scene.art+'.webp'))
+  }
+  assert.equal(seen.size,80)
 })

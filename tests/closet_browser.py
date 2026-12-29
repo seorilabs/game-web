@@ -14,7 +14,8 @@ from playwright.sync_api import sync_playwright, expect
 BASE = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')+'/ko'
 URL = BASE+'/play/debut-closet/'
 OUT = os.getenv('QA_SHOTS')
-NOW = 'seori:closet:now:v1'
+NOW = 'seori:closet:active:v2'
+TEAM = 'seori:closet:team:v2:'
 # The same dice every run, so a failure can be repeated.
 DICE = 'let s=5;Math.random=()=>(s=s*16807%2147483647)/2147483647'
 # Records what the page copies or shares instead of touching the real clipboard or share sheet.
@@ -41,7 +42,7 @@ def layout(p, note=''):
 def look(p):
     # Leaving the page saves at once, so there is no need to wait for the autosave.
     p.evaluate("dispatchEvent(new Event('pagehide'))")
-    return json.loads(p.evaluate('k=>localStorage.getItem(k)', NOW))['show']
+    return p.evaluate('([k,t])=>JSON.parse(localStorage.getItem(t+JSON.parse(localStorage.getItem(k))))', [NOW, TEAM])['show']
 
 
 def me(p):
@@ -334,8 +335,9 @@ def group(new, name):
     q.goto(one)
     expect(q.locator('p.big')).to_have_text('하늘'*6)
     q.locator('#bring').tap()
-    assert len(look(q)['members']) == 5
-    q.locator('#undo').tap()
+    assert len(look(q)['members']) == 1
+    q.locator('#closet').tap()
+    q.locator('.team-open').filter(has_text='별빛').filter(has_text='5명').click()
     assert look(q)['members'] == got['members']
     # A first visit starts from the friend's look, even after a reload saved the untouched starting member.
     f = new()
@@ -353,7 +355,7 @@ def group(new, name):
     assert look(q)['members'] == got['members']
 
     # Closet: keep, wear only the clothes, throw out and undo; survives a reload.
-    q.locator('#closet').tap()
+    q.locator('#closet').tap(); q.locator('#library-looks').tap()
     q.locator('button:has-text("지금 룩 넣기")').tap()
     expect(q.locator('.looks button')).to_have_count(1)
     # The message must not lie on the buttons of the look opened right after.
@@ -367,7 +369,7 @@ def group(new, name):
     q.locator('#mix-all').tap()
     other = me(q)
     q.reload()
-    q.locator('#closet').tap()
+    q.locator('#closet').tap(); q.locator('#library-looks').tap()
     q.locator('.looks button').first.tap()
     expect(q.locator('button:has-text("그대로 입기")')).to_be_focused()
     layout(q, 'closet')
@@ -375,7 +377,7 @@ def group(new, name):
     q.locator('button:has-text("옷만 입기")').tap()
     now = me(q)
     assert now['top'] == kept['top'] and now['hairA'] == other['hairA'] and now['skin'] == other['skin']
-    q.locator('#closet').tap(); q.locator('.looks button').first.tap()
+    q.locator('#closet').tap(); q.locator('#library-looks').tap(); q.locator('.looks button').first.tap()
     q.locator('button:has-text("버리기")').tap()
     expect(q.locator('.looks button')).to_have_count(0)
     q.locator('#toast button').tap()
@@ -475,7 +477,7 @@ def screens(new, name):
     b.goto(URL)
     b.locator('#mix-all').tap()
     expect(b.locator('#toast')).to_contain_text('저장되지 않아요')
-    b.locator('#closet').tap(); b.locator('button:has-text("지금 룩 넣기")').tap()
+    b.locator('#closet').tap(); b.locator('#library-looks').tap(); b.locator('button:has-text("지금 룩 넣기")').tap()
     expect(b.locator('#toast')).to_contain_text('저장할 수 없어요')
     d = new(script="localStorage.setItem('%s','{broken');localStorage.setItem('seori:closet:looks:v1','[1,null]')" % NOW)
     d.goto(URL); drawn(d)
@@ -514,7 +516,7 @@ def edges(new, name):
     go(k, 'wear', 'outer'); k.locator('#grid [data-k="2"]').click(); go(k, 'wear', 'top')
     assert press('#hint button') == 'top' and me(k)['outer'] == 0
     # The closet: a look opens by itself with its actions in view, and going back returns to the same look.
-    press('#closet')
+    press('#closet'); press('#library-looks')
     for i in range(12):
         press('#dialog .pop.wide')
     expect(k.locator('.looks button')).to_have_count(12)
@@ -633,7 +635,173 @@ def edges(new, name):
         capture(f, name+'-closet-contrast')
 
 
-PARTS = {'parts': parts, 'menus': menus, 'group': group, 'screens': screens, 'edges': edges}
+def studio(new, name):
+    p = new()
+    p.goto(URL)
+    p.evaluate('''async()=>{const L=await import('/src/closet/look.mjs'),s=L.freshShow()
+      s.group='Starlight'; s.members=Array.from({length:5},(_,i)=>({...s.members[0],name:'Star'+i}));s.at=3;s.set.formation=3
+      localStorage.clear();localStorage.setItem('seori:closet:now:v1',JSON.stringify({show:s,locks:['face']}))
+      localStorage.setItem('seori:closet:looks:v1',JSON.stringify(s.members.flatMap(m=>Array.from({length:8},(_,i)=>({...m,id:m.name+i})))))
+      localStorage.setItem('seori:closet:stamps:v1',JSON.stringify({'picnic':20815}))}''')
+    p.reload()
+    expect(p.locator('#solo')).to_be_visible()
+    old = look(p)
+    assert len(old['members']) == 5 and old['at'] == 3
+    p.locator('#solo').tap()
+    assert len(look(p)['members']) == 1
+    p.locator('#closet').tap()
+    expect(p.locator('.team-open')).to_have_count(2)
+    p.locator('#library-people').tap()
+    p.locator('#find-team').fill('Star3')
+    expect(p.locator('.person')).to_have_count(1)
+    p.locator('.person').tap(); p.locator('#copy-here').tap()
+    assert look(p)['members'][1] == old['members'][3]
+    part(p, 1)
+    p.reload()
+    assert len(look(p)['members']) == 2 and me(p) != old['members'][3]['look']
+    p.locator('#closet').tap()
+    p.wait_for_function("document.querySelectorAll('.faces img').length===7 && [...document.querySelectorAll('.faces img')].every(x=>x.naturalWidth>0)")
+    capture(p, name+'-studio')
+    layout(p, 'studio')
+    p.locator('.team-open').filter(has_text='Starlight').tap()
+    assert look(p) == old
+    expect(p.locator('[data-tab="face"] i')).to_have_count(1)
+    p.locator('#closet').tap(); p.locator('#library-looks').tap()
+    expect(p.locator('.looks button')).to_have_count(40)
+    p.locator('#library-groups').tap()
+    p.locator('.remove-team').last.tap()
+    p.locator('#cancel-remove').tap()
+    expect(p.locator('.team-open')).to_have_count(2)
+    p.locator('.remove-team').last.tap()
+    p.locator('#confirm-remove').tap()
+    expect(p.locator('.team-open')).to_have_count(1)
+    expect(p.locator('.remove-team')).to_have_count(0)
+    p.locator('#toast button').tap()
+    expect(p.locator('.team-open')).to_have_count(2)
+    p.locator('#dialog-close').tap()
+    assert p.evaluate("JSON.parse(localStorage.getItem('seori:closet:stamps:v1')).picnic===20815")
+    assert not p.evaluate("performance.getEntriesByType('resource').some(r=>r.name.endsWith('/moonflower.webp'))")
+    for i in range(4):
+        go(p, 'wear', 'set')
+        p.locator('[data-theme="%d"]' % i).tap()
+        expect(p.locator('#grid .part')).to_have_count(3)
+        part(p, 26+3*i)
+        p.locator('#theme-more').tap()
+        expect(p.locator('[data-slot]')).to_have_count(20)
+        layout(p, 'theme')
+        if i == 0:
+            capture(p, name+'-collection')
+        p.locator('[data-slot="scene"]').tap()
+        p.wait_for_function("document.querySelector('#view image')?.getAttribute('href')?.startsWith('data:image/')")
+        assert look(p)['set']['scene'] == 28+i
+        p.locator('#finish').tap()
+        for k in ('포토카드', '단체 포스터'):
+            p.locator('.kinds button:has-text("%s")' % k).tap()
+            p.wait_for_function("document.querySelector('.preview').naturalWidth>0")
+            with p.expect_download(timeout=15000) as d:
+                p.locator('#save').tap()
+            size = png(d.value.path())
+            assert size[:2] == ((1080,1668) if k == '포토카드' else (1920,1440)) and size[2] > 300000
+            if OUT:
+                d.value.save_as(Path(OUT)/('%s-%s-%d.png' % (name,k,i)))
+        capture(p, name+'-illustration-'+str(i))
+        p.locator('#dialog-close').tap()
+
+
+def library(new, name):
+    # Read the first team after a long scroll, find two people of the same name
+    # and make a separate copy. Bad records never replace valid ones.
+    p = new(320, 568, locale='en-US')
+    p.goto(URL.replace('/ko/', '/'))
+    p.evaluate("""([team,active])=>{
+        const original=JSON.parse(localStorage[team+'first'])
+        for (let i=1;i<=50;i++) {
+            const id=i===1?'first':String(i)
+            original.show.group='Band '+i
+            original.show.members[0].name=i===1||i===50?'Luna':'Star '+i
+            original.show.members[0].look.eye=i===1?0:1
+            localStorage[team+id]=JSON.stringify({...original,number:i,edited:i})
+        }
+        localStorage[team+'broken']='{broken'
+        localStorage[active]=JSON.stringify('50')
+    }""", [TEAM, NOW])
+    p.reload()
+    expect(p.locator('#closet')).to_have_text('Studio')
+    p.locator('#closet').press('Enter')
+    expect(p.locator('.team-open')).to_have_count(50)
+    expect(p.locator('.faces img').first).to_be_visible()
+    assert p.locator('.faces img').count() < 50
+    layout(p,'50 teams')
+    search = p.locator('#find-team')
+    search.fill('No team')
+    p.locator('.empty button').press('Enter')
+    expect(search).to_be_focused()
+    search.fill('band 1')
+    p.locator('.team-open').filter(has_text=re.compile('^Band 1Solo')).press('Enter')
+    expect(p.locator('#members [aria-current]')).to_be_focused()
+    assert look(p)['group']=='Band 1'
+    p.locator('#closet').tap(); p.locator('#library-people').tap()
+    search.fill('luna')
+    expect(p.locator('.person')).to_have_count(2)
+    p.wait_for_function("document.querySelectorAll('.person img').length===2")
+    capture(p, name+'-people')
+    p.locator('.person').filter(has_text='Band 50').tap()
+    p.locator('#copy-solo').tap()
+    solo = look(p)
+    assert not solo['group'] and solo['members'][0]['look']['eye']==1
+    assert p.evaluate('k=>localStorage[k]', TEAM+'broken')=='{broken'
+    # A change in another tab on another team must not interrupt this one.
+    q = p.context.new_page()
+    q.goto(p.url)
+    q.locator('#closet').click(); q.locator('.team-open[data-f="first"]').click()
+    q.locator('#add').click()
+    assert len(look(q)['members'])==2
+    expect(p.locator('.avatar:not(.add)')).to_have_count(1)
+    part(p, 3)
+    p.locator('#closet').tap()
+    expect(p.locator('.team-open')).to_have_count(51)
+    assert p.evaluate("t=>JSON.parse(localStorage[t+'first']).show.members.length",TEAM)==2
+    q.close()
+    p.locator('#dialog-close').tap()
+    # Once quota runs out, changes still work within the tab and the saved
+    # original can be reopened after a reload.
+    original = p.evaluate('t=>localStorage[t+"first"]', TEAM)
+    p.evaluate("()=>{Storage.prototype.setItem=()=>{ throw new DOMException('full','QuotaExceededError') }}")
+    p.locator('#closet').tap(); p.locator('#new-solo').tap()
+    expect(p.locator('#toast')).to_contain_text('not saving')
+    p.locator('#closet').tap()
+    expect(p.locator('.team-open[aria-current]')).to_contain_text('This tab only')
+    expect(p.locator('.team-open')).to_have_count(52)
+    p.reload()
+    assert p.evaluate('t=>localStorage[t+"first"]', TEAM)==original
+    p.locator('#closet').tap()
+    expect(p.locator('.team-open')).to_have_count(51)
+
+    # A failed image request offers a retry and never exports a blank scene.
+    z = new()
+    z.goto(URL)
+    z.evaluate("()=>{window.originalFetch=fetch;window.fetch=async()=>{throw Error('offline')}}")
+    go(z,'stage','scene'); part(z,28)
+    expect(z.locator('#toast')).to_contain_text('불러오지')
+    z.locator('#finish').tap()
+    expect(z.locator('#toast button')).to_have_text('다시 시도')
+    z.locator('#save').tap()
+    expect(z.locator('#toast')).to_contain_text('만들지 못')
+    z.locator('#dialog-close').tap()
+    part(z,0); part(z,28)
+    z.evaluate('()=>{window.fetch=window.originalFetch}')
+    z.locator('#toast button').tap()
+    z.wait_for_function("document.querySelector('#view image')?.getAttribute('href')?.startsWith('data:image/')")
+    z.locator('#finish').tap()
+    z.locator('#link').tap()
+    f = new()
+    f.goto(z.evaluate('copied[0]'))
+    f.wait_for_function("document.querySelector('.preview')?.naturalWidth>0")
+    f.locator('#bring').tap()
+    assert look(f)['set']['scene']==28
+
+
+PARTS = {'library': library, 'studio': studio, 'parts': parts, 'menus': menus, 'group': group, 'screens': screens, 'edges': edges}
 
 
 def run(pw, engine, part):

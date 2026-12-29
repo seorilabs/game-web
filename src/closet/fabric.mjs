@@ -27,7 +27,15 @@ export const PATTERNS = [
   P('그라데이션','Gradient',null,null,{blend:1}),
   P('반반','Half and half',null,null,{split:1}),
   P('퀼팅','Quilted',[26,26],(a,b)=>`<path d="M0 0L26 26M26 0L0 26" stroke="${shade(a,.28)}" stroke-width="1.8"/>${dot(13,13,2,b)}${dot(0,0,2,b)}${dot(26,26,2,b)}${dot(26,0,2,b)}${dot(0,26,2,b)}`),
-  P('픽셀 하트','Pixel hearts',[36,36],(a,b)=>`<path d="M6 6h6v3h3v-3h6v3h3v6h-3v3h-3v3h-3v3h-3v-3h-3v-3h-3v-3h-3v-6h3Z" fill="${b}"/>`)
+  P('픽셀 하트','Pixel hearts',[36,36],(a,b)=>`<path d="M6 6h6v3h3v-3h6v3h3v6h-3v3h-3v3h-3v3h-3v-3h-3v-3h-3v-3h-3v-6h3Z" fill="${b}"/>`),
+  P('초승달','Crescents',[32,30],(a,b)=>shape('M17 4a11 11 0 1 0 9 17Q10 23 17 4Z',b)+shape(sparkle(24,10,5),b)),
+  P('담쟁이','Ivy',[24,36],(a,b)=>stroke('M12 0q-8 9 0 18t0 18',b,2)+shape('M9 10Q8 2 1 3Q1 11 9 10M15 27Q24 26 22 17Q15 19 15 27',b)),
+  P('이퀄라이저','Equalizer',[24,22],(a,b)=>stroke('M3 8v9m6 -14v14m6 -9v9m6 -5v5',b,3.8)),
+  P('스피드 화살표','Speed arrows',[32,24],(a,b)=>shape('M0 3h8l7 9 -7 9H0l7 -9ZM14 3h8l7 9 -7 9h-8l7 -9Z',b)),
+  P('러브레터','Love notes',[34,25],(a,b)=>shape(rect(3,4,25,16,2),b)+stroke('M4 5l12 9 11 -9',a,1.8)+shape(heart(16,13,4),a)),
+  P('종이비행기','Paper planes',[34,32],(a,b)=>shape('M2 13L30 3 22 28 13 19 26 7 10 17Z',b)),
+  P('물결','Ripples',[38,22],(a,b)=>stroke('M0 6q9 -7 19 0t19 0M0 17q9 -7 19 0t19 0',b,3)),
+  P('조가비','Seashells',[32,32],(a,b)=>shape('M13 26Q-3 16 6 10Q8 4 13 6Q18 1 22 8Q34 10 19 26Z',b)+stroke('M9 11l6 12m2 0 6 -12m-7 9V8',a,1.6))
 ]
 
 export function fabric(id, kind, a, b) {

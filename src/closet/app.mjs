@@ -3,6 +3,7 @@ import {el,t,lang,language} from '../../assets/language.mjs'
 import {box as statsBox} from '../../assets/stats.mjs'
 import {doll} from './doll.mjs'
 import {fabric,PATTERNS} from './fabric.mjs'
+import {collections,prepare,ready,small} from './backdrops.mjs'
 import {SCENES} from './scene.mjs'
 import {TABS,ZOOMS,colorsOf,matters,swatches,hidden} from './menu.mjs'
 import {GROUPS,SCHEMES,MAX_MEMBERS,NAME_MAX,choose,hides,letters,tint,wearOutfit,shuffle,freshShow,cleanName,encode,decode} from './look.mjs'
@@ -14,10 +15,11 @@ import {open,LOOK_MAX} from './store.mjs'
 import {ICONS} from './icons.mjs'
 
 const box=(()=>{ try { localStorage.getItem('x'); return localStorage } catch { return {getItem:()=>null,setItem(){ throw 0 }} } })()
-const store=open(box), saved=store.now(), calm=matchMedia('(prefers-reduced-motion:reduce)')
-let show=saved?.show??freshShow(), locks=new Set((saved?.locks??[]).filter(k=>k in GROUPS)), picked=saved?.concept, stamps=store.stamps()
+const store=open(box), calm=matchMedia('(prefers-reduced-motion:reduce)')
+let saved=store.start()
+let show=saved.show, locks=new Set((saved?.locks??[]).filter(k=>k in GROUPS)), picked=saved?.concept, stamps=store.stamps()
 let past=[], future=[], tab='wear', subs={face:'eye',hair:'bangs',wear:'set',feet:'shoe',extra:'hat',pose:'arm',stage:'scene'}, paint={}, close=true, together=false
-let uid=0, warned=false, lastEdit={key:'',at:0}, written=store.raw()
+let uid=0, warned=false, lastEdit={key:'',at:0}
 
 const n=t, name=o=>t(...o.name), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`)
 const src=svg=>'data:image/svg+xml,'+encodeURIComponent(svg)
@@ -48,6 +50,7 @@ el('studio').innerHTML=`
   <div id="view"></div>
   <button type="button" id="concept"></button>
   <div id="members"></div>
+  <button id="solo" class="solo" type="button" data-ko-label="새 인물 만들기" data-en-label="Create a solo" hidden>${ICONS.plus}<span data-en="Solo">솔로</span></button>
   <div id="tools">${iconButton('mix-all','mix','전부 섞기','Shuffle everything','tool big')}${iconButton('undo','undo','되돌리기','Undo')}${iconButton('redo','redo','다시 하기','Redo')}${iconButton('zoom','zoom','가까이 보기','Zoom')}${iconButton('together','group','단체로 보기','See the group')}</div>
 </section>
 <section id="panel">
@@ -60,7 +63,7 @@ el('studio').innerHTML=`
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 <div id="toast" role="status"></div>
 <i id="ruler" aria-hidden="true">가</i>`
-el('closet').innerHTML=ICONS.closet
+
 // Held by reference: it moves into an open dialog to stay above it, and dialogs redraw their children.
 const toastBox=el('toast')
 
@@ -82,22 +85,76 @@ const setMember=patch=>commit({...show,members:show.members.map((m,i)=>i===show.
 let pending=0
 function keep() {
   clearTimeout(pending); pending=0
-  if (store.keep({show,locks:[...locks],concept:picked})) written=store.raw(); else warnStorage()
+  Object.assign(saved,{show,locks:[...locks],concept:picked})
+  const result=store.save(saved)
+  if (result==='conflict') {
+    follow()
+    toast(n('다른 창에서 먼저 바꾼 내용을 불러왔어요.','Loaded a newer change from another tab.'))
+  } else if (!result) warnStorage()
 }
-// Another tab may have this game open. Each one follows the latest change, so neither writes an old group over a newer one.
+function loadTeam(record, at, all=false) {
+  saved=record
+  show=at==null?record.show:{...record.show,at}
+  locks=new Set((record.locks??[]).filter(k=>k in GROUPS)); picked=record.concept
+  past=[]; future=[]; lastEdit={key:'',at:0}; together=all; viewNow=null
+  toastBox.classList.remove('on'); toastBox.replaceChildren()
+}
+function visit(record, at, all=false) {
+  if (pending) keep()
+  const latest=store.get(record.id)
+  if (!latest||latest.raw!==record.raw) return library()
+  if (saved.id!==latest.id) loadTeam(latest,at,all)
+  else { if (at!=null) show={...show,at}; together=all; viewNow=null }
+  el('dialog').close()
+  if (at!=null) keep()
+  else if (!store.select(saved.id)) warnStorage()
+  draw(); focusMember()
+}
+function createTeam(next, all=false, concept=null) {
+  if (pending) keep()
+  const number=store.teams().reduce((m,v)=>Math.max(m,v.number||0),0)+1
+  loadTeam({id:crypto.randomUUID(),number,show:next,concept},null,all)
+  el('dialog').close(); tab='wear'; subs.wear='set'; close=true
+  keep(); draw(); focusMember()
+  if (!store.unsaved(saved.id)) toast(n('새 무대를 열었어요. 이전 팀은 내 작업실에 있어요.','New stage ready. Find your other teams in Studio.'))
+}
+function newSolo() {
+  const next=shuffle(freshShow(),['face','hair','extra','pose'])
+  const outfit=OUTFITS[Math.floor(Math.random()*OUTFITS.length)]
+  Object.assign(next.members[0].look,outfit.look)
+  createTeam(next)
+}
+// Follow edits to our team only. A tab editing another team keeps its own selection.
 function follow() {
-  const raw=store.raw(), other=raw&&raw!==written&&!pending&&store.now()
-  if (!other) return false
-  written=raw
-  if (JSON.stringify(other.show)!==JSON.stringify(show)) { if (lastEdit.key!=='tab') { past.push(show); if (past.length>80) past.shift() } lastEdit={key:'tab',at:0}; future=[] }
-  show=other.show; locks=new Set(other.locks.filter(k=>k in GROUPS)); picked=other.concept; draw(); return true
+  if (pending||store.raw(saved.id)===(saved.raw??null)) return false
+  const other=store.get(saved.id)
+  if (!other) {
+    const next=store.start()
+    loadTeam(next)
+    if (el('dialog').open) {
+      if (document.activeElement?.type==='text') document.activeElement.onchange=null
+      el('dialog').close()
+    }
+    toast(n('다른 창에서 팀이 바뀌었어요.','This team changed in another tab.'))
+  } else {
+    if (JSON.stringify(other.show)!==JSON.stringify(show)) { past.push(show); if (past.length>80) past.shift(); lastEdit={key:'',at:0}; future=[] }
+    show=other.show; saved=other; locks=new Set(other.locks.filter(k=>k in GROUPS)); picked=other.concept
+  }
+  draw(); return true
 }
 function catchUp(changed) {
-  changed=follow()||changed; stamps={...stamps,...store.stamps()}; drawConcept()
-  if (changed&&el('dialog').open&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) reopen?.()
+  const current=follow()
+  stamps={...stamps,...store.stamps()}; drawConcept()
+  if (!el('dialog').open) return
+  if (current&&document.activeElement?.type==='text') {
+    // Never apply a name typed for one member to a different member selected in another tab.
+    document.activeElement.onchange=null
+    toast(n('다른 창에서 수정한 팀을 불러왔어요.','Loaded the team edited in another tab.'))
+  }
+  if (current||changed&&el('find-team')&&document.activeElement!==el('find-team')) reopen?.()
 }
 addEventListener('storage',e=>{ if (e.key?.startsWith('seori:closet:')) catchUp(true) })
-function warnStorage() { if (!warned) { warned=true; toast(n('이 브라우저에는 저장되지 않아요. 카드나 링크로 간직해 주세요.','This browser is not saving. Keep your look as a card or link.')) } }
+function warnStorage() { if (!warned||store.unsaved(saved.id)&&!saved.raw&&!el('toast').classList.contains('on')) { warned=true; toast(n('이 브라우저에는 저장되지 않아요. 카드나 링크로 간직해 주세요.','This browser is not saving. Keep your look as a card or link.')) } }
 addEventListener('pagehide',()=>{ if (pending) keep() })
 const goal=()=>picked?.day===dayNumber()?CONCEPTS.find(c=>c.id===picked.id):conceptOf(dayNumber())
 
@@ -112,7 +169,16 @@ function toast(text, action, run) {
 
 // ---------- stage ----------
 let frame={w:600,h:900,at:[]}, viewNow=null, tween=0
+let waiting
+const retry=run=>toast(n('배경을 불러오지 못했어요.','Could not load the backdrop.'),n('다시 시도','Retry'),run)
 function drawStage() {
+  const art=SCENES[show.set.scene].art
+  if (!ready(art)&&waiting!==art) {
+    waiting=art
+    prepare(art).then(()=>{
+      if (SCENES[show.set.scene].art===art) { drawStage(); gridState=''; drawGrid() }
+    },()=>{ if (SCENES[show.set.scene].art===art) retry(drawStage) }).finally(()=>{ if (waiting===art) waiting=null })
+  }
   const box=el('view').getBoundingClientRect(), ratio=Math.max(.3,box.width/Math.max(1,box.height)), solo=!together||show.members.length<2
   const base=solo?900:1080, w=Math.max(solo?600:900,base*ratio), hh=w/ratio
   const made=compose(show,{w,h:hh,id:'v',all:!solo,side:solo?0:w*64/Math.max(1,box.width)})
@@ -156,12 +222,15 @@ function drawMembers() {
     list.push(b)
   })
   if (show.members.length<MAX_MEMBERS) list.push(h('button',{type:'button',className:'avatar add',id:'add',ariaLabel:n('멤버 추가','Add a member'),onclick:addMember},ICONS.plus))
+  el('solo').hidden=show.members.length<MAX_MEMBERS
+  el('solo').querySelector('span').textContent=n('솔로','Solo')
+  row.classList.toggle('full',!el('solo').hidden)
   redraw(row,list); row.querySelector('[aria-current]').scrollIntoView({block:'nearest'})
 }
 function addMember() {
   let next={...show,at:show.members.length,members:[...show.members,{name:'',look:look()}]}
   next=shuffle(next,['face','hair','wear','feet','extra','pose'])
-  commit(next); toast(n('새 멤버가 왔어요!','A new member joined!'))
+  commit(next); if (lost()) focusMember(); toast(n('새 멤버가 왔어요!','A new member joined!'))
 }
 function goTo(path) {
   const [a,b]=path.split('/'); tab=a; if (b) subs[a]=b
@@ -178,10 +247,50 @@ function drawTabs() {
 
 const valueOf=k=>k in show.set?show.set[k]:look()[k]
 const put=(keys,v,key)=>keys[0] in show.set?commit({...show,set:{...show.set,...Object.fromEntries(keys.map(k=>[k,v]))}},key):setLook({...look(),...Object.fromEntries(keys.map(k=>[k,v]))},key)
+let theme=-1
+function themes(row) {
+  row.hidden=false
+  const filters=h('div',{className:'themes'})
+  ;[n('전체','All'),...collections.map(name)].forEach((label,i)=>{
+    const b=button(label,'',()=>{ theme=i-1; drawColors(); drawGrid(true) })
+    b.dataset.theme=i-1; b.setAttribute('aria-pressed',theme===i-1); filters.append(b)
+  })
+  const more=button(n('파츠 20종','20 parts'),'soft',themeDialog)
+  more.id='theme-more'
+  redraw(row,theme<0?[filters]:[filters,more])
+  const active=filters.children[theme+1]
+  filters.scrollLeft=active.offsetLeft-(filters.clientWidth-active.offsetWidth)/2
+}
+function themeDialog() {
+  reopen=themeDialog
+  const collection=collections[theme], parts=h('div',{className:'collection'})
+  const items=TABS.flatMap(t=>t.items)
+  for (const [key,k] of [...collection.parts.slice(-3),...collection.parts.slice(0,-3)]) {
+    const pattern=key==='topP', it=items.find(x=>x.key===key)
+    const b=button(name(pattern?PATTERNS[k]:it.list[k]),'part',()=>{
+      el('dialog').close()
+      if (pattern) setLook({...look(),topP:k})
+      else pick(it,k)
+      const cover=hidden(pattern?items.find(x=>x.key==='top'):it,look())
+      if (cover&&key!=='bottom') showHint(cover,false)
+      if (key==='frame') toast(n('완성에서 테두리를 확인하세요.','See the frame in Finish.'))
+    })
+    b.dataset.slot=key; b.setAttribute('aria-pressed',valueOf(key)===k)
+    const img=h('img',{alt:''})
+    if (pattern) {
+      const f=fabric('sample',k,look().topA,look().topB)
+      img.src=src(sheet(100,100,`<defs>${f.def}</defs><rect width="100" height="100" fill="${f.fill}"/>`))
+      b.ariaLabel=n('상의 무늬 ','Top pattern ')+b.textContent
+    } else img.src=thumbnail(it,k)
+    b.prepend(img); parts.append(b)
+  }
+  sheetOf(name(collection),[parts],'wide')
+}
 let colorShape='', dragging=false
 function drawColors(fresh) {
   const it=item(), row=el('colors'), list=colorsOf(it,show), targets=[...list.map(c=>({c,key:c[0],keys:c[3]??[c[0]],name:c[1]})),...(it.pattern&&matters(show,[it.pattern],[1,2])?[{key:it.pattern,name:['무늬','Pattern'],print:true}]:[])]
   // The row keeps its place when there is nothing to color, so the parts below never jump.
+  if (it.custom==='outfit') return themes(row)
   row.hidden=!colorsOf(it).length
   if (!targets.length) { colorShape=''; return row.replaceChildren(h('p',{textContent:n('색을 바꿀 수 있는 파츠를 고르면 여기에 색이 나와요.','Colors show up here once a part can be recolored.')})) }
   const id=tab+'/'+it.key, chosen=targets.find(x=>x.key===paint[id])??targets[0], [a,b]=['A','B'].map(x=>it.pattern?look()[it.pattern.slice(0,-1)+x]:'')
@@ -225,6 +334,10 @@ function showHint(w, steady) {
 
 // Thumbnails are pictures of the player's own character, drawn only when they scroll into view.
 let gridKey='', gridState='', seen
+function thumbnail(it,k) {
+  const art=it.key==='scene'&&SCENES[k].art
+  return art?small(art):src(thumb(it,k))
+}
 function thumb(it,k) {
   const l=look(), figure=v=>sheet(it.box[2],it.box[3],`<g transform="translate(${-it.box[0]} ${-it.box[1]})">${doll(v,{id:'g'})}</g>`)
   if (it.custom==='outfit') return figure({...l,...OUTFITS[k].look,arm:0,tilt:0,itemR:0,itemL:0,wing:0,bag:0,back:0,side:0})
@@ -253,11 +366,11 @@ function pick(it,k) {
   setLook(next)
 }
 function drawGrid(fresh) {
-  const it=item(), key=[tab,it.key,lang].join(), grid=el('grid'), state=it.box&&!it.custom?JSON.stringify({...look(),[it.key]:0}):JSON.stringify([show.set,look(),show.members.length,show.group,me().name])
+  const it=item(), key=[tab,it.key,lang,it.custom==='outfit'?theme:''].join(), grid=el('grid'), state=it.box&&!it.custom?JSON.stringify({...look(),[it.key]:0}):JSON.stringify([show.set,look(),show.members.length,show.group,me().name])
   if (key!==gridKey) {
     gridKey=key; gridState=''
     grid.setAttribute('aria-label',name(it)); grid.setAttribute('role','group'); grid.dataset.kind=it.key
-    grid.replaceChildren(...listOf(it).map((o,k)=>{ const b=h('button',{type:'button',className:'part',onclick:()=>pick(it,k)},(o.none?ICONS.none:'<img alt="">')+`<span>${name(o)}</span>`+(it.custom==='scheme'?`<i class="four">${o.c.map(c=>`<b style="background:${c}"></b>`).join('')}</i>`:'')); b.dataset.k=k; return b }))
+    grid.replaceChildren(...listOf(it).map((o,k)=>{ const b=h('button',{type:'button',className:'part',onclick:()=>pick(it,k)},(o.none?ICONS.none:'<img alt="">')+`<span>${name(o)}</span>`+(it.custom==='scheme'?`<i class="four">${o.c.map(c=>`<b style="background:${c}"></b>`).join('')}</i>`:'')); b.dataset.k=k; return b }).filter(b=>it.custom!=='outfit'||theme<0||Math.floor((+b.dataset.k-26)/3)===theme))
     watch()
     if (fresh) grid.scrollTop=0
   }
@@ -278,7 +391,7 @@ function work() {
   for (const b of queue) {
     queue.delete(b)
     const img=b.querySelector('img')
-    if (b.isConnected&&img&&b.stamp!==gridState) { img.src=src(thumb(it,+b.dataset.k)); b.stamp=gridState }
+    if (b.isConnected&&img&&b.stamp!==gridState) { img.src=thumbnail(it,+b.dataset.k); b.stamp=gridState }
     if (performance.now()>end) break
   }
   if (queue.size) drain=requestAnimationFrame(work)
@@ -318,7 +431,7 @@ function sheetOf(title, nodes, cls='') {
 }
 el('dialog').onclick=e=>{ if (e.target===el('dialog')) { const r=el('dialog').getBoundingClientRect(); if (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) el('dialog').close() } }
 el('dialog').onclose=()=>{
-  el('studio').append(toastBox); reopen=null; el('print')?.remove(); for (const u of urls) URL.revokeObjectURL(u); urls=[]
+  portraits?.disconnect(); el('studio').append(toastBox); reopen=null; el('print')?.remove(); for (const u of urls) URL.revokeObjectURL(u); urls=[]
   // A friend's link stays in the address until it has been answered, so a reload asks again.
   if (asked&&location.hash===asked) history.replaceState(null,'',location.pathname+location.search)
   asked=''
@@ -360,6 +473,113 @@ function memberDialog() {
 }
 
 const shelf=(p,cls='')=>`<img alt="" class="${cls}" src="${src(sheet(520,860,`<g transform="translate(-40 -20)">${doll(p.look,{id:'k'})}</g>`))}">`
+// The people view is an index of the same stages, never a second set of editable copies.
+const groupName=team=>team.show.group||(team.show.members.length===1&&team.show.members[0].name)||n('그룹 ','Group ')+team.number
+function libraryTabs(active) {
+  const tabs=h('div',{className:'kinds'})
+  for (const [k,label] of [['groups',n('그룹','Groups')],['people',n('인물','People')],['looks',n('옷장','Looks')]]) {
+    const b=button(label,'',()=>{ if (k==='looks') closetDialog(); else library(k); focusOn(el('library-'+k)) })
+    b.id='library-'+k; b.setAttribute('aria-pressed',k===active); tabs.append(b)
+  }
+  return tabs
+}
+let portraits
+function library(mode='groups',query='') {
+  if (pending) keep()
+  const all=store.teams(), people=mode==='people', grid=h('div',{className:people?'roster':'teams'})
+  const counts=new Map()
+  for (const row of all) counts.set(groupName(row),(counts.get(groupName(row))??0)+1)
+  const add=button(n('＋ 새 인물 만들기','＋ Create a solo'),'pop wide',newSolo)
+  add.id='new-solo'
+  const search=h('input',{type:'search',id:'find-team',value:query,placeholder:n('그룹이나 멤버 이름 검색','Find a group or member')})
+  search.setAttribute('aria-label',search.placeholder)
+  const find=h('label',{className:'field'}); find.append(search)
+  const note=h('p',{className:'muted',textContent:all.some(row=>store.unsaved(row.id))?n('이 창에만 보관한 팀은 창을 닫으면 사라져요. 완성에서 링크를 복사하세요.','Some teams are only in this tab. Copy their links under Finish before closing it.'):n('솔로로 시작하고 +로 멤버를 더해요. 이 브라우저에만 저장돼요.','Start solo, then use + to add members. Saved in this browser only.')})
+  const empty=h('div',{className:'empty'}); empty.append(h('p',{textContent:n('일치하는 이름이 없어요.','No matches.')}),button(n('검색어 지우기','Clear search'),'soft',()=>{ search.value=''; render(); search.focus() }))
+  reopen=()=>library(mode,search.value)
+  const render=()=>{
+    grid.replaceChildren()
+    portraits?.disconnect()
+    portraits=new IntersectionObserver((list,observer)=>{
+      for (const e of list) if (e.isIntersecting) {
+        const b=e.target
+        for (const m of b.faces) b.append(h('img',{alt:'',src:src(strip(m,'p'))}))
+        observer.unobserve(b)
+      }
+    },{root:el('dialog'),rootMargin:'120px'})
+    const filter=search.value.trim().normalize().toLowerCase()
+    const matches=text=>text.normalize().toLowerCase().includes(filter)
+    for (const row of all) {
+      const base=groupName(row), title=counts.get(base)>1?base+' #'+row.number:base
+      const members=row.show.members, active=row.id===saved.id
+      const card=(label,small,faces,cls,run)=>{
+        const b=button('',cls,run), group=h('span',{className:'faces'})
+        group.faces=faces; portraits.observe(group)
+        const lines=h('span',{className:'team-label'}); lines.append(h('b',{textContent:label}),h('small',{textContent:small}))
+        b.append(group,lines); return b
+      }
+      if (people) {
+        members.forEach((m,i)=>{
+          if (!matches(title)&&!matches(callName(m,i))) return
+          const same=members.some((other,j)=>j!==i&&callName(m,i)===callName(other,j))
+          const b=card(callName(m,i),same?title+' · '+(i+1):title,[m],'person',()=>personDialog(row,i,search.value,title))
+          b.dataset.f=row.id+'-'+i; grid.append(b)
+        })
+      } else if (matches(title)||members.some((m,i)=>matches(callName(m,i)))) {
+        const line=h('div',{className:'team-row'}), count=members.length
+        let summary=count===1?n('솔로','Solo'):n(count+'명',count+' members')
+        if (count===1&&members[0].name&&members[0].name!==title) summary+=' · '+members[0].name
+        if (active) summary+=' · '+n('꾸미는 중','Editing')
+        if (store.unsaved(row.id)) summary+=' · '+n('이 창에만 보관','This tab only')
+        const b=card(title,summary,members,'team-open',()=>visit(row,null,count>1))
+        b.dataset.f=row.id; if (active) b.setAttribute('aria-current','true')
+        line.append(b)
+        if (all.length>1) line.append(h('button',{type:'button',className:'remove-team tool flat',ariaLabel:title+n(' 삭제',' Delete'),onclick:()=>removeDialog(row,search.value,title)},ICONS.close))
+        grid.append(line)
+      }
+    }
+    empty.hidden=!!grid.childElementCount
+  }
+  search.oninput=render
+  sheetOf(n('내 작업실','Studio'),[libraryTabs(mode),add,note,find,grid,empty,statsBox],'wide')
+  render()
+}
+function appendCopy(member) {
+  if (show.members.length>=MAX_MEMBERS) return library()
+  commit({...show,at:show.members.length,members:[...show.members,member]})
+  together=true; viewNow=null; el('dialog').close(); draw(); focusMember()
+}
+function personDialog(team,i,q,title) {
+  const m=team.show.members[i], full=show.members.length>=MAX_MEMBERS
+  reopen=()=>library('people',q)
+  const open=button(n('원본 꾸미기','Edit original'),'soft',()=>visit(team,i))
+  const join=button(n('이 팀에 복사','Copy to this team'),'pop wide',()=>appendCopy(m))
+  join.disabled=full; join.id='copy-here'
+  const solo=button(n('솔로로 복사','Copy as solo'),'soft',()=>createTeam({...freshShow(),members:[m],set:team.show.set}))
+  solo.id='copy-solo'
+  const back=button(n('← 인물로','← People'),'soft',()=>{library('people',q); el('dialog').querySelectorAll('.person').forEach(b=>{if(b.dataset.f===team.id+'-'+i)b.focus()})})
+  const tip=full?n('지금 팀은 다섯 명이에요. 솔로로 복사할 수 있어요.','This group is full. You can copy as solo.'):n('복사한 인물은 따로 꾸밀 수 있어요.','Copies can be styled separately.')
+  sheetOf(callName(m,i),[h('b',{textContent:title}),h('div',{className:'look-one'},shelf(m)),h('p',{className:'muted',textContent:tip}),join,solo,open,back])
+  focusOn(full?solo:join)
+}
+function removeDialog(team,q,title) {
+  const count=team.show.members.length
+  reopen=()=>library('groups',q)
+  const cancel=button(n('취소','Cancel'),'soft',reopen); cancel.id='cancel-remove'
+  const confirm=button(n('삭제','Delete'),'pop',()=>{
+    if (!store.remove(team)) { library(); return toast(n('삭제하지 못했어요. 목록을 확인해 주세요.','Could not delete. Check the group list.')) }
+    if (team.id===saved.id) { loadTeam(store.start()); store.select(saved.id); draw() }
+    library()
+    toast(n('팀을 삭제했어요.','Group deleted.'),n('되돌리기','Undo'),()=>{
+      const ok=store.save(team); store.select(saved.id)
+      if (el('dialog').open) library()
+      if (ok!==true) warnStorage()
+    })
+  }); confirm.id='confirm-remove'
+  const acts=h('div',{className:'acts'}); acts.append(cancel,confirm)
+  sheetOf(n('이 팀을 삭제할까요?','Delete this group?'),[h('p',{textContent:n(title+' 무대와 멤버 '+count+'명을 삭제해요. 옷장에 보관한 룩은 남아요.','Remove '+title+' and all members ('+count+'). Saved looks stay in your closet.')}),acts])
+  focusOn(cancel)
+}
 const titleOf=p=>p.name||n('이름 없음','No name')
 let shelfAt=0
 function closetDialog(back) {
@@ -369,7 +589,7 @@ function closetDialog(back) {
     closetDialog(); toast(n('옷장에 넣었어요.','Kept in your closet.')) })
   add.disabled=looks.length>=LOOK_MAX
   for (const p of looks) { const b=h('button',{type:'button',onclick:()=>{ shelfAt=el('dialog').scrollTop; lookDialog(p) }},`${shelf(p)}<span>${esc(titleOf(p))}</span>`); b.dataset.f='k'+p.id; grid.append(b) }
-  sheetOf(n('내 옷장','My closet'),[h('p',{className:'muted',textContent:n(`마음에 든 룩을 ${LOOK_MAX}벌까지 이 브라우저에 보관해요. (${looks.length}/${LOOK_MAX})`,`Keep up to ${LOOK_MAX} looks in this browser. (${looks.length}/${LOOK_MAX})`)}),add,looks.length?grid:h('p',{className:'empty',textContent:n('아직 비어 있어요. 첫 룩을 넣어 보세요!','Still empty. Keep your first look!')}),statsBox],'wide')
+  sheetOf(n('내 작업실','Studio'),[libraryTabs('looks'),h('p',{className:'muted',textContent:n(`마음에 든 룩을 ${LOOK_MAX}벌까지 이 브라우저에 보관해요. (${looks.length}/${LOOK_MAX})`,`Keep up to ${LOOK_MAX} looks in this browser. (${looks.length}/${LOOK_MAX})`)}),add,looks.length?grid:h('p',{className:'empty',textContent:n('아직 비어 있어요. 첫 룩을 넣어 보세요!','Still empty. Keep your first look!')}),statsBox],'wide')
   if (back) { el('dialog').scrollTop=shelfAt; focusOn(controls(grid).find(e=>e.dataset.f==='k'+back)??add) }
 }
 // One look by itself, so what can be done with it is always in view.
@@ -389,6 +609,18 @@ const words=()=>({title:n('데뷔 옷장 종이인형','Debut Closet paper doll'
 let made={key:'',png:null}
 const makePng=async()=>{ const key=JSON.stringify([kind,lang,show]); if (made.key!==key) made={key,png:await (kind==='paper'?paperPng(show,words()):cardPng(show,kind))}; return made.png }
 const fileName=()=>`debut-closet-${kind}-${(kind==='poster'?show.group:me().name).replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'look'}.png`
+function preview(pic,record,format) {
+  const art=format!=='cut'&&SCENES[record.set.scene].art
+  if (ready(art)) { pic.src=src(cardSvg(record,format)); return }
+  pic.alt=n('배경을 불러오는 중…','Loading backdrop…')
+  prepare(art).then(()=>{
+    if (pic.isConnected) pic.src=src(cardSvg(record,format))
+  },()=>{
+    if (!pic.isConnected) return
+    pic.alt=n('배경을 불러오지 못했어요.','Backdrop unavailable.')
+    retry(()=>preview(pic,record,format))
+  })
+}
 function finishDialog() {
   reopen=finishDialog; el('print')?.remove()
   if (kind==='poster'&&show.members.length<2) kind='card'
@@ -396,7 +628,7 @@ function finishDialog() {
   for (const [k,ko,en] of KINDS) { const b=button(n(ko,en),'',()=>{ kind=k; finishDialog() }); b.setAttribute('aria-pressed',k===kind); if (k==='poster'&&show.members.length<2) { b.disabled=true; b.title=n('멤버가 두 명 이상일 때 만들 수 있어요','Needs two or more members') } pickRow.append(b) }
   // The sheet takes a moment to draw, so its place says so until then.
   const note=s=>{ pic.src=src(sheet(1654,2339,`<text x="827" y="1180" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="650" font-size="96" fill="#8a4a70">${s}</text>`)) }
-  const refresh=()=>{ if (kind==='paper') { if (pic.src) pic.classList.add('busy'); else note(n('도안을 만드는 중…','Making the sheet…')); makePng().then(b=>{ if (my!==shot) return; const u=URL.createObjectURL(b); urls.push(u); pic.src=u; pic.classList.remove('busy') },()=>{ failed(); if (my===shot&&!pic.classList.contains('busy')) note(n('도안을 만들지 못했어요','Could not make the sheet')) }) } else pic.src=src(cardSvg(show,kind)) }
+  const refresh=()=>{ if (kind==='paper') { if (pic.src) pic.classList.add('busy'); else note(n('도안을 만드는 중…','Making the sheet…')); makePng().then(b=>{ if (my!==shot) return; const u=URL.createObjectURL(b); urls.push(u); pic.src=u; pic.classList.remove('busy') },()=>{ failed(); if (my===shot&&!pic.classList.contains('busy')) note(n('도안을 만들지 못했어요','Could not make the sheet')) }) } else preview(pic,show,kind) }
   const failed=()=>toast(n('이미지를 만들지 못했어요. 다시 눌러 주세요.','Could not make the picture. Please try again.'))
   const busy=async(b,run)=>{ if (isOff(b)) return; off(b,true); try { await run() } catch { failed() } finally { off(b,false) } }
   const save=button(n('이미지 저장','Save picture'),'pop',()=>busy(save,async()=>{ const u=URL.createObjectURL(await makePng()); h('a',{href:u,download:fileName()}).click(); setTimeout(()=>URL.revokeObjectURL(u),8000); toast(n('이미지를 저장했어요.','Picture saved.')) })); save.id='save'
@@ -417,16 +649,23 @@ async function copyLink() {
 }
 
 // Nothing of one's own on stage yet, so a friend's look can simply take the place of the starting one.
-const untouched=()=>!past.length&&JSON.stringify(show)===JSON.stringify(freshShow())
+const untouched=()=>!past.length&&JSON.stringify(show)===JSON.stringify(freshShow())&&store.teams().length===1
 function guestDialog(guest) {
+  reopen=()=>guestDialog(guest)
   const many=guest.members.length>1, full=show.members.length>=MAX_MEMBERS, who=many?guest.group||n(`멤버 ${guest.members.length}명`,`${guest.members.length} members`):guest.members[0].name||n('친구의 룩','A friend’s look')
-  const text=many?n('내 스튜디오로 가져오면 지금 꾸미던 그룹 대신 들어와요. 되돌리기로 돌아올 수 있어요.','Bringing it in replaces your current group. You can undo it.'):full?n('멤버가 다 차서 지금 보고 있는 멤버 대신 들어와요. 되돌리기로 돌아올 수 있어요.','Your group is full, so it replaces the member on stage. You can undo it.'):n('내 그룹에 새 멤버로 들어와요.','It joins your group as a new member.')
-  const go=button(n('이어서 꾸미기','Keep styling'),'pop',()=>{
-    commit(many||untouched()?guest:full?{...show,members:show.members.map((m,i)=>i===show.at?guest.members[0]:m)}:{...show,at:show.members.length,members:[...show.members,guest.members[0]]})
-    together=many; viewNow=null; el('dialog').close(); paintAll()
+  const join=!many&&!full&&!untouched()
+  const text=join?n('현재 그룹에 추가하거나 솔로로 따로 꾸며요.','Add to this group or start a solo.'):n('새 무대에서 시작해요. 지금 팀도 그대로 남아요.','Start a new stage and keep your current team.')
+  const go=button(join?n('이 팀에 추가','Add to group'):n('이어서 꾸미기','Keep styling'),'pop',()=>{
+    if (join&&show.members.length<MAX_MEMBERS) appendCopy(guest.members[0])
+    else if (untouched()) { commit(guest); together=many; viewNow=null; el('dialog').close(); paintAll() }
+    else createTeam(guest,many,picked)
   })
-  const acts=h('div',{className:'acts'}); acts.append(go,button(n('구경만 하기','Just looking'),'soft',()=>el('dialog').close())); go.id='bring'
-  sheetOf(n('친구가 룩을 보냈어요','A friend sent you a look'),[h('p',{className:'big',textContent:who}),h('img',{className:'preview '+(many?'poster':'card'),alt:n('받은 룩','The look you received'),src:src(cardSvg(guest,many?'poster':'card'))}),h('p',{className:'muted',textContent:!untouched()?text:n('이 룩에서 시작해 볼까요?','Start from this look?')}),acts],'wide')
+  const acts=h('div',{className:'acts'}); acts.append(go)
+  if (join) acts.append(button(n('솔로로 시작','Start solo'),'soft',()=>createTeam(guest,false,picked)))
+  acts.append(button(n('구경만 하기','Just looking'),'soft',()=>el('dialog').close())); go.id='bring'
+  const pic=h('img',{className:'preview '+(many?'poster':'card'),alt:n('받은 룩','The look you received')})
+  sheetOf(n('친구가 룩을 보냈어요','A friend sent you a look'),[h('p',{className:'big',textContent:who}),pic,h('p',{className:'muted',textContent:!untouched()?text:n('이 룩에서 시작해 볼까요?','Start from this look?')}),acts],'wide')
+  preview(pic,guest,many?'poster':'card')
 }
 function readLink() {
   const code=location.hash.match(/^#c=(.*)$/)?.[1]; if (code==null) return
@@ -460,7 +699,8 @@ const lock=()=>{ locks.has(tab)?locks.delete(tab):locks.add(tab); drawTabs(); ke
 el('lock').onclick=lock
 el('mix-tab').onclick=()=>locks.has(tab)?toast(n('잠근 탭이라 섞지 않았어요.','This tab is locked, so nothing changed.'),n('잠금 풀기','Unlock'),()=>{ lock(); focusOn(el('mix-tab')) }):commit(shuffle(show,[tab]))
 el('concept').onclick=conceptDialog
-el('closet').onclick=()=>closetDialog()
+el('closet').onclick=()=>library()
+el('solo').onclick=newSolo
 el('finish').onclick=finishDialog
 addEventListener('hashchange',readLink)
 addEventListener('keydown',e=>{ if (!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='z'||el('dialog').open||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='color') return; e.preventDefault(); e.shiftKey?step(future,past):step(past,future) })
@@ -478,8 +718,8 @@ const midnight=()=>setTimeout(()=>{ drawConcept(); if (reopen===conceptDialog) c
 midnight()
 language(()=>{
   for (const b of document.querySelectorAll('[data-ko-label]')) { const s=n(b.dataset.koLabel,b.dataset.enLabel); b.setAttribute('aria-label',s); b.title=s }
-  el('closet').setAttribute('aria-label',n('내 옷장','My closet')); el('closet').title=n('내 옷장','My closet')
+  el('closet').textContent=n('내 작업실','Studio')
   el('stage').setAttribute('aria-label',n('무대','Stage')); el('panel').setAttribute('aria-label',n('꾸미기','Parts')); el('members').setAttribute('aria-label',n('멤버','Members'))
-  paintAll(); reopen?.()
+  draw(); if (!saved.raw&&!store.unsaved(saved.id)) keep(); reopen?.()
 })
 readLink()
