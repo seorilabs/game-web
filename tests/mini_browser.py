@@ -1892,6 +1892,32 @@ def ladder(browser,name):
     p.keyboard.press('Key'+'AWDS'[i])
     cells=check(cells,points,i)
     points=score()
+    # The tiles are as large as in the original game (about 106px in a wide window, 58px on a phone) or close to it,
+    # and a wide window still shows the whole board with its ladder and buttons at once.
+    for (width,height),least in {(1280,650):90,(1280,720):104,(1280,800):106,(1024,768):106,(1536,730):106,(1920,1080):106,
+                                 (768,767):95,(768,768):95,(768,1024):100,(640,720):88,(390,844):75,(375,553):66,(320,568):58}.items():
+        p.set_viewport_size({'width':width,'height':height})
+        layout(p)
+        tile=tab('.being span').first.evaluate('b=>b.offsetWidth')
+        assert tile>=least,(width,height,tile)
+        rows=tab('.field').bounding_box()
+        assert rows['y']+rows['height']<=height,(width,height,rows)
+        if width>=600:
+            for part in ('#mini-board','#score','#help','.bottom') if width>height else ('#mini-board','#score'):
+                box=tab(part).bounding_box()
+                assert box['y']+box['height']<=height,(width,height,part)
+        assert grid()==cells
+    # Large text wraps the title between words, never inside one.
+    p.evaluate("document.documentElement.style.fontSize='32px'")
+    for width,height in ((1280,720),(760,700)):
+        p.set_viewport_size({'width':width,'height':height})
+        for _ in range(2):
+            tab('#score').evaluate('(badge,text)=>{badge.textContent=text}','38,888 pts')
+            layout(p)
+            assert tab('h1').evaluate('h=>h.offsetHeight/parseFloat(getComputedStyle(h).lineHeight)')<2.1,(width,height)
+            tab('#language').click()
+    p.evaluate("document.documentElement.style.fontSize=''")
+    p.set_viewport_size({'width':390,'height':844})
     # The language changes the words, not the round.
     tab('#language').click()
     assert grid()==cells
@@ -1978,11 +2004,11 @@ def ladder(browser,name):
         p.goto(BASE+'/play/life-ladder/')
         tab('#mini-board').wait_for()
     def whole():
-        """The result fits its dialog in both languages, also on phones held sideways."""
-        for width,height in ((844,390),(844,340),(667,375),(320,568),(390,844)):
+        """The result fits its dialog, in the middle of the window, in both languages and also on phones held sideways."""
+        for width,height in ((844,390),(844,340),(667,375),(320,568),(1280,720),(1920,1080),(1024,768),(390,844)):
             p.set_viewport_size({'width':width,'height':height})
             for _ in range(2):
-                assert p.evaluate('(d=>d.scrollHeight<=d.clientHeight&&d.getBoundingClientRect().bottom<=innerHeight)(document.querySelector("dialog"))'),(width,height)
+                assert p.evaluate('(d=>d.scrollHeight<=d.clientHeight&&d.getBoundingClientRect().bottom<=innerHeight&&Math.abs(d.getBoundingClientRect().left+d.getBoundingClientRect().right-innerWidth)<2)(document.querySelector("dialog"))'),(width,height)
                 # The page behind the dialog is out of reach, so its language button is pressed from a script.
                 tab('#language').evaluate('b=>b.click()')
     # Losing keeps the points, and a quick second press where the result opens is ignored. The mammoth has the longest line.
