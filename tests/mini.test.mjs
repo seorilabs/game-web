@@ -2328,7 +2328,7 @@ test('life ladder AC-3 swipes, points on a loss and merge notes are only for gam
   assert.match(common,/if\(game\.swipe\)/)
   // Strokes count only where scrolling is off, and only while the pointer is down.
   assert.match(common,/e\.target\.closest\(game\.swipe\)/)
-  assert.match(common,/if\(!\(e\.buttons&1\)\)/)
+  assert.match(common,/if\(e\.pointerType==='mouse'&&!\(e\.buttons&1\)\)/)
   assert.match(files('play/life-ladder/index.html'),/\.field \{[^}]*touch-action:none/)
   assert.match(common,/win\|\|game\.action\|\|game\.points/)
   assert.match(common,/game\.note\?\.\(state\)/)

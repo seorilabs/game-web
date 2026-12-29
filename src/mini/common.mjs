@@ -116,7 +116,10 @@ function renderControls(){
   }
 }
 function help(){
-  if(done()) return [el('outcome').textContent,game.why?.(state,t)].filter(Boolean).join(' ')
+  if(done()){
+    const end=el('outcome').textContent,why=game.why?.(state,t)
+    return why?end+(end.endsWith('!')?' ':'. ')+why:end
+  }
   if(game.message) return game.message(state,t)
   if(id==='pairs') return ''
   if(id==='snake') return t('방향키나 화면 버튼을 누르거나 판 위에서 밀어 보세요.','Use the arrow keys, buttons or swipe on the board.')
@@ -308,8 +311,8 @@ if(game.swipe){
   })
   window.addEventListener('pointermove',e=>{
     if(!from||!e.isPrimary) return
-    // The release can get lost, for example to a system menu; a pointer that is no longer down draws nothing.
-    if(!(e.buttons&1)){ from=null; return }
+    // A mouse release can get lost, for example to a system menu; a mouse that is no longer down draws nothing.
+    if(e.pointerType==='mouse'&&!(e.buttons&1)){ from=null; return }
     const dx=e.clientX-from[0],dy=e.clientY-from[1]
     if(Math.max(Math.abs(dx),Math.abs(dy))<20) return
     from=null

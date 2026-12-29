@@ -1856,11 +1856,19 @@ def ladder(browser,name):
             assert grid()==cells,part
     # A release that got lost leaves no stroke behind for a pointer that is no longer down.
     tab('.field').evaluate('''f=>{
-      const send=(type,x,buttons)=>f.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,button:0,buttons,clientX:x,clientY:300}))
+      const send=(type,x,buttons)=>f.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'mouse',button:0,buttons,clientX:x,clientY:300}))
       send('pointerdown',100,1); for(const x of [140,180,60]) send('pointermove',x,0)
       send('pointermove',200,1)
     }''')
     assert grid()==cells
+    # A finger slides the tiles once, whatever the browser reports as pressed while it moves.
+    i=movable(cells)
+    tab('.field').evaluate('''(f,[x,y])=>{
+      const send=(type,k)=>f.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,pointerType:'touch',button:0,buttons:0,clientX:200+k*x,clientY:300+k*y}))
+      send('pointerdown',0); for(let k=1;k<9;k++) send('pointermove',k); send('pointerup',8)
+    }''',[(-15,0),(0,-15),(15,0),(0,15)][i])
+    cells=check(cells,points,i)
+    points=score()
     # The arrow buttons, keys and WASD do the same; focus stays on the button.
     i=movable(cells)
     way(i).tap()
@@ -1969,6 +1977,14 @@ def ladder(browser,name):
         p.add_init_script('window.LAID='+json.dumps({'grid':cells,'score':points,'moves':200}))
         p.goto(BASE+'/play/life-ladder/')
         tab('#mini-board').wait_for()
+    def whole():
+        """The result fits its dialog in both languages, also on phones held sideways."""
+        for width,height in ((844,390),(667,375),(320,568),(390,844)):
+            p.set_viewport_size({'width':width,'height':height})
+            for _ in range(2):
+                assert p.evaluate('(d=>d.scrollHeight<=d.clientHeight&&d.getBoundingClientRect().bottom<=innerHeight)(document.querySelector("dialog"))'),(width,height)
+                # The page behind the dialog is out of reach, so its language button is pressed from a script.
+                tab('#language').evaluate('b=>b.click()')
     # Losing keeps the points, and a quick second press where the result opens is ignored.
     lay([3,4,3,4, 4,3,4,3, 3,4,3,4, 6,7,8,0],4820)
     expect(tab('#best')).to_contain_text('—')
@@ -1982,6 +1998,7 @@ def ladder(browser,name):
     assert tab('#result').inner_text()=='원숭이까지\n4,820점'
     assert tab('#summary').inner_text()=='빈칸도, 합칠 짝도 없어요.\n최고 기록 4,820점'
     capture(p,name+'-ladder-lost')
+    whole()
     p.wait_for_timeout(600)
     tab('#inspect').click()
     assert not tab('dialog').is_visible()
@@ -2004,6 +2021,7 @@ def ladder(browser,name):
     expect(tab('#outcome')).to_contain_text('성공')
     assert tab('#result').inner_text()=='우주인까지\n20,048점'
     capture(p,name+'-ladder-won')
+    whole()
     p.wait_for_timeout(700)
     tab('dialog .primary').click()
     expect(tab('#best')).to_contain_text('20,048점')

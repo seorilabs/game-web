@@ -36,6 +36,12 @@
 @media(prefers-reduced-motion:reduce) { .being { transition:none } }
 @media(min-width:600px) and (max-height:540px) {
   [data-game="life-ladder"] .mini .stage { width:min(100%,max(210px,calc(92svh - 119px))) }
+  /* The result has more lines here than in other games, and still fits without scrolling. */
+  dialog { padding:10px 26px }
+  #burst { font-size:1.2rem;line-height:1;margin-bottom:0 }
+  #outcome { margin:6px 0 }
+  #result { margin:4px auto 2px;line-height:1.2 }
+  dialog .primary { margin:8px 0 4px }
 }
 @media(min-width:600px) and (min-height:541px) {
   [data-game="life-ladder"] .mini .stage { width:min(100%,max(290px,calc(92svh - 376px)));justify-self:center }
