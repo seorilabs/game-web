@@ -111,7 +111,7 @@ button[aria-pressed=true] small,button[aria-pressed=true] .coin{color:inherit}
 .best{color:#ffe290;font-size:14px;margin-top:7px;text-align:center}
 .prompt{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .prompt>div:first-child{flex:1;min-width:0}
-.prompt small{display:block;color:#653105;white-space:nowrap}
+.prompt small{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .6em;color:#653105;white-space:nowrap}
 .tools{flex:none;gap:4px}
 .tools button{white-space:nowrap;padding:4px 7px;font-size:13px;color:var(--ivory)}
 .tools #upgrade{background:linear-gradient(#bf4e20,#8d210c);color:white}

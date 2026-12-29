@@ -28,8 +28,13 @@ def campaign(engine):
     assert p.locator('.info b').inner_text().count('★')==(owned['n']+1)//2
     if stage==4 and who=='guan':
      tap('#language')
-     for w,h in [(844,390),(320,568),(390,844)]:
+     for w,h in [(844,390),(320,568),(1024,768),(390,844)]:
       p.set_viewport_size({'width':w,'height':h})
+      assert p.locator('.prompt small').evaluate('''e=>{
+       const range=document.createRange()
+       range.selectNodeContents(e)
+       return range.getBoundingClientRect().right<document.getElementById('upgrade').getBoundingClientRect().left
+      }'''),(engine.name,w,'upgrade stats')
       for selector in ('#upgrade','#cancel'):
        assert p.locator(selector).evaluate('''b=>{
         const r=b.getBoundingClientRect(), panel=document.querySelector('#panel').getBoundingClientRect()

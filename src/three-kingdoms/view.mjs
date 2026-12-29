@@ -99,7 +99,7 @@ export function shop(s,tab,selected,hint){
   const next={...owned,n:owned.n+1},st=stats(next)
   const before=stats(owned)
   message=`${s.gold<2?t('2금 필요','Need 2 gold'):name(owned.id)} ${next.n}/5 ${stars(next)}
-   <small>♥${before.hp} → ${st.hp}　⚔${before.attack} → ${st.attack}</small>`
+   <small><span>♥${before.hp} → ${st.hp}</span> <span>⚔${before.attack} → ${st.attack}</span></small>`
   action=`<button id="upgrade" class="gold" ${s.gold<2?'disabled':''}>${t('강화','Upgrade')} ${coin}2</button>`
  }else if(selected?.pos!=null&&!selected.side&&selected.id!==s.lord)
   action=button('sell',isTroop?t('회수','Recall'):t('방출 +1','Sell +1'))
