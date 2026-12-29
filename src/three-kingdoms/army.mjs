@@ -164,3 +164,33 @@ export function reinforce(s){
  for(const id of available)if(act(s,'troop',id,suggested(s,id)))added++
  return added
 }
+
+// Field capacity and the three-per-type limit are separate rules.
+export function openSlots(s){
+ let [heroes,soldiers]=slots(s.stage)
+ for(const unit of s.army){
+  if(troops.includes(unit.id))soldiers--
+  else if(unit.pos<100)heroes--
+ }
+ return {heroes,soldiers}
+}
+
+// A star is a promise that the card can be placed on that empty square.
+export function deployment(s,id){
+ const {heroes,soldiers}=openSlots(s)
+ if(troops.includes(id)){
+  if(s.army.filter(p=>p.id===id).length>=3)return {mode:'limit'}
+  if(!soldiers){
+   const other=s.army.find(p=>troops.includes(p.id)&&p.id!==id)
+   return other?{mode:'swap',pos:other.pos}:{mode:'same'}
+  }
+ }else{
+  if(s.gold<2)return {mode:'poor'}
+  if(s.army.some(p=>p.id===id))return {mode:'upgrade'}
+  if(!heroes){
+   const pos=[100,101,102].find(n=>!s.army.some(p=>p.pos===n))
+   return pos?{mode:'bench',pos}:{mode:'full'}
+  }
+ }
+ return {mode:'place',pos:suggested(s,id)}
+}

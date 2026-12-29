@@ -1,6 +1,6 @@
 import {language,t,el} from '../../assets/language.mjs'
 import {box} from '../../assets/stats.mjs'
-import {start,act,slots,enemy,roster,rosters,troops,rank,piece,reinforce,suggested} from './army.mjs'
+import {start,act,openSlots,slots,enemy,roster,rosters,troops,rank,piece,reinforce,deployment} from './army.mjs'
 import {fight,bonds} from './battle.mjs'
 import {openSave,key} from './storage.mjs'
 import {name,place,bondName,tactic,attackName} from './words.mjs'
@@ -75,6 +75,7 @@ function render(){
   actions.innerHTML=button('speed',data.speed+'×')+button('pause',paused?t('계속','Resume'):t('일시정지','Pause'))
  }else if(game.phase==='prepare'){
   panel.innerHTML=shop(game,tab,selected,hint)
+  panel.scrollTop=0
   actions.innerHTML=`<span class="hearts">♥ ${game.hearts}</span><span class="gold" aria-label="${t('금화','Gold')}">◈ ${game.gold}</span>`+button('march',t('출진','Battle')+'　⚔','primary')
  }else{
   panel.innerHTML=results(game)
@@ -99,7 +100,7 @@ function story(end){
  <h2>${end?t('천하 통일','Victory'):name(lord)+t('의 깃발','’s banner')}</h2>
  <div class="flag">⚑</div><div class="parade">${team.map(p=>`<span>${fig(p.id)}${'★'.repeat(rank(p.n))}</span>`).join('')}</div></div>
  <p>${end?t('여덟 전장을 함께 넘었습니다.','Together you conquered all eight battlefields.'):
- t('이 깃발 아래 모인 이들과 함께 여덟 고개를 넘으세요.','Rally your generals under this banner and conquer eight battlefields.')}</p>
+ t('보병과 궁병은 이미 자리를 잡았습니다. 장수 한 명을 골라 ✦ 칸에 놓고 출진하세요. 전투는 자동으로 진행됩니다.','Your infantry and archer are in place. Pick a general, tap the ✦ tile, then press Battle. Your army fights automatically.')}</p>
  ${button('begin',end?t('돌아가기','Return'):t('진형 짜기','Arrange troops'),'primary')}`)
 }
 function settings(){
@@ -117,7 +118,7 @@ function help(){
  pop('help',`<h2>${t('전투 안내','Field guide')}</h2>
  <p>${t('아래 네 줄이 아군 진영입니다. 장수를 고른 뒤 칸을 누르거나 끌어 놓으세요. 말을 누른 뒤 다른 위치를 누르면 맞바꿉니다.','Select a general and tap a tile in the bottom four rows, or drag to place. Select a piece and tap a destination to swap.')}</p>
  <p>${t('영입 2금, 후보 교체 1금, 방출 1금 환급. 같은 장수 3장과 5장에 승급합니다. 첫 후보는 고정이고 두 번 연속 강화 후보가 없으면 다음에 한 명이 나옵니다.','Recruit for 2 gold, refresh for 1 or sell for 1. Three and five copies promote a general. The opening trio is fixed. Two draws without an upgrade guarantee one next time if available.')}</p>
- <p>${t('병사는 종류마다 3명까지 무료입니다. 2전부터 기병, 3전부터 연노병이 합류합니다. 32턴까지 적을 전멸시키세요. 동시 전멸과 시간 초과는 패배입니다. 하트를 세 개 잃으면 종료합니다.','Up to three of each troop are free. Cavalry opens in stage 2 and repeaters in stage 3. Eliminate all enemies in 32 turns. Ties and timeouts cost a heart. Lose three and the campaign ends.')}</p>
+ <p>${t('1전은 보병과 궁병으로 두 자리가 찹니다. 2전에는 기병, 3전에는 연노병을 쓸 수 있습니다. 병사 탭에서 무료로 충원하세요. 빈자리가 없으면 병종을 고른 뒤 바꿀 병사를 누르세요. 같은 병종은 최대 3명입니다. 32턴까지 적을 전멸시키세요. 동시 전멸과 시간 초과는 패배입니다. 하트를 세 개 잃으면 종료합니다.','Both troop slots start full. Add cavalry in stage 2 and repeaters in stage 3. Troops are free. When full, pick a type and tap a troop to replace it. Three per type at most. Eliminate all enemies in 32 turns. Ties and timeouts cost a heart. Lose three and the campaign ends.')}</p>
  <p>${t('방향키로 칸 이동, Enter 또는 Space로 결정, Esc로 취소합니다.','Arrows move focus. Enter or Space selects. Escape cancels.')}</p>
  ${Object.keys(roster).map(id=>`<div class="entry">${fig(id)}<div>${details(piece(id,0))}</div></div>`).join('')}`)
 }
@@ -139,15 +140,16 @@ function newRun(){
 function choose(id,isTroop){
  clearSelection()
  const owned=game.army.find(p=>p.id===id)
- selected={id,buy:!isTroop,troop:isTroop,n:owned?.n??1}
- if(!isTroop&&game.gold<2)hint=t('금화 2개가 필요해요.','You need 2 gold.')
- if(isTroop&&game.army.filter(p=>troops.includes(p.id)).length>=slots(game.stage)[1])
-  hint=t('기존 병사를 누르면 병종을 바꿉니다.','Tap a troop to change its type.')
- focus=suggested(game,id)
- const r=board.firstElementChild.getBoundingClientRect()
- if(Math.min(r.width,r.height)<44&&!drag)zoom(true)
+ const plan=deployment(game,id)
+ selected={id,buy:!isTroop,troop:isTroop,n:owned?.n??1,plan}
+ const target=plan.pos
+ if(target<100){
+  focus=target
+  const r=board.firstElementChild.getBoundingClientRect()
+  if(Math.min(r.width,r.height)<44&&!drag)zoom(true)
+ }
  render()
- if(!drag&&focus<100&&(!owned||isTroop)){gotoSide(true);reveal(focus)}
+ if(!drag&&target<100){gotoSide(true);reveal(target)}
 }
 function reveal(n){
  if(scene.classList.contains('mag')){
@@ -167,23 +169,22 @@ function deploy(pos){
  }else if(selected.pos===pos)clearSelection()
  else{
   const {id,buy,troop}=selected
-  const duplicate=buy&&game.army.some(p=>p.id===id)
-  if(duplicate){hint=t('강화 버튼으로 확정하세요.','Press Upgrade to confirm.')}
-  else if(change(buy?'buy':troop?'troop':'move',buy||troop?id:selected.pos,pos)){
+  if(selected.plan&&!['place','swap','bench'].includes(selected.plan.mode))return
+  if(troop&&p?.id===id)return
+  if(change(buy?'buy':troop?'troop':'move',buy||troop?id:selected.pos,pos)){
    sound('deploy')
    const link=bonds(game.army,0)
-   if(link.length)hint='◆ '+bondName(lord)+' · '+t('발동','active')
-  }else{
-   const [max,total]=slots(game.stage)
-   hint=buy&&game.gold<2?t('금화가 부족합니다.','Not enough gold.'):
-    troop&&game.army.filter(q=>q.id===id).length>=3?t('같은 병사는 3명까지입니다.','Limit of three per troop type.'):
-    troop&&game.army.filter(q=>troops.includes(q.id)).length>=total?t('병사를 교체하거나 회수하세요.','Swap or recall a troop.'):
-    buy&&game.army.filter(q=>q.pos<100&&!troops.includes(q.id)).length>=max?t('대기석에 놓으세요.','Use the bench.'):
-    t('아군의 빈칸을 고르세요.','Choose a free allied tile.')
-  }
+   if(troop)filled()
+   else if(link.length)hint='◆ '+bondName(lord)+' · '+t('발동','active')
+  }else if(!selected.plan)hint=t('아군 진영의 빈칸을 누르세요.','Tap an empty allied tile.')
  }
  render()
  if(selected?.pos<100)reveal(selected.pos)
+}
+function filled(){
+ const {heroes,soldiers}=openSlots(game)
+ if(!soldiers)hint=heroes?t('병사 배치 완료! 장수 탭을 확인하세요.','Troops filled! Check the Heroes tab.'):
+  t('배치 완료! 출진을 누르면 자동으로 싸웁니다.','Ready! Tap Battle to start auto combat.')
 }
 function launch(){
  if(!change('march'))return
@@ -263,7 +264,6 @@ function handle(b){
  if(!game)return
  if(id==='next'&&change('next')){
   tab='generals'
-  if([2,3].includes(game.stage))hint=game.stage===2?t('병사 탭에 기병이 합류했어요.','Cavalry unlocked under Troops.'):t('병사 탭에 연노병이 합류했어요.','Repeaters unlocked under Troops.')
   render()
   return
  }
@@ -278,14 +278,18 @@ function handle(b){
  if(game.phase!=='prepare')return
  if(d.buy||d.troop)return choose(d.buy||d.troop,!!d.troop)
  if(id==='march'){
-  const [m,k]=slots(game.stage)
-  const n=game.army.filter(p=>p.pos<100).length
-  if(n<m+k)return ask(t('빈자리가 '+(m+k-n)+'개 있어요. 그대로 출진할까요?','There are '+(m+k-n)+' open slots. March anyway?'),launch)
+  const {heroes,soldiers}=openSlots(game)
+  if(heroes||soldiers){
+   const gaps=[]
+   if(heroes)gaps.push(t('장수 '+heroes+'명',heroes+' hero'+(heroes===1?'':'es')))
+   if(soldiers)gaps.push(t('무료 병사 '+soldiers+'명',soldiers+' free troop'+(soldiers===1?'':'s')))
+   return ask(t(gaps.join(', ')+'을 더 배치할 수 있어요. 그대로 출진할까요?','Room for '+gaps.join(' and ')+'. March anyway?'),launch)
+  }
   return launch()
  }
  if(id==='bond')return pop('bond',`<h2>${bondName(lord)}</h2><p>${tactic(lord)}</p>`)
  if(id==='generals'||id==='troops'){tab=id;clearSelection()}
- if(id==='fill'){clearSelection();reinforce(game);save();sound('deploy')}
+ if(id==='fill'){clearSelection();reinforce(game);save();sound('deploy');filled()}
  if(id==='roll')change('roll')
  if(id==='cancel')clearSelection()
  if(id==='sell'&&selected){
@@ -315,7 +319,8 @@ document.addEventListener('click',e=>{
  if(b.id!=='start'&&!b.closest('#stats'))sound('select')
  handle(b)
  if(!e.detail&&!dialog.open&&!b.isConnected){
-  const next=b.dataset.pos!=null?board.children[focus]:document.getElementById(b.id)||board.children[focus]
+  const next=b.dataset.pos!=null?board.children[focus]:document.getElementById(b.id)||
+   (selected?.plan?.mode==='upgrade'?el('upgrade'):document.querySelector('.bench .reserve-target'))||board.children[focus]
   next?.focus({preventScroll:true})
  }
 })
