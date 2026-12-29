@@ -1,0 +1,53 @@
+[
+  {
+    "id": "obs-auto-chess-1",
+    "game": "Auto Chess",
+    "developer": "Chengdu Longyuan",
+    "genre": "auto-battler",
+    "platform": "pc",
+    "observedAt": "2026-12-29",
+    "source": {
+      "type": "store-screenshot",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1530300/2db39a83877756de0db3fd33cc87ee42d8d159d7/ss_2db39a83877756de0db3fd33cc87ee42d8d159d7.600x338.jpg?t=1796344864"
+    },
+    "scene": "battle",
+    "topic": "hud-layers",
+    "observation": "전장 중앙과 하단 대기석이 구분되고 좌우에 다른 참가자의 정보가 보인다.",
+    "measurementMethod": "static-visual",
+    "notes": "Steam 상점의 편집 이미지에서 보이는 플레이 영역만 관찰했다."
+  },
+  {
+    "id": "obs-dota-underlords-1",
+    "game": "Dota Underlords",
+    "developer": "Valve",
+    "genre": "auto-battler",
+    "platform": "pc",
+    "observedAt": "2026-12-29",
+    "source": {
+      "type": "store-screenshot",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1046930/ss_25ad872bc9a8ecf634a76ce1d4bb22aea9b728c9.600x338.jpg?t=1745368592"
+    },
+    "scene": "battle",
+    "topic": "hud-layers",
+    "observation": "전투 장면의 머리 위에 체력 막대가 떠서 공격받는 말의 위치에서 바로 상태를 보여 준다.",
+    "measurementMethod": "static-visual",
+    "notes": "Steam 상점의 편집 이미지에서 보이는 플레이 영역만 관찰했다."
+  },
+  {
+    "id": "obs-super-auto-pets-1",
+    "game": "Super Auto Pets",
+    "developer": "Team Wood Games",
+    "genre": "auto-battler",
+    "platform": "pc",
+    "observedAt": "2026-12-29",
+    "source": {
+      "type": "store-screenshot",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1714040/ss_b349668fe7de40d36b1a8aedb1070d3e6ca74078.600x338.jpg?t=1794573220"
+    },
+    "scene": "battle",
+    "topic": "hud-layers",
+    "observation": "전투 장면에서 배속과 정지 버튼은 위쪽에, 공격과 체력은 각 말 아래에 붙는다.",
+    "measurementMethod": "static-visual",
+    "notes": "Steam 상점의 편집 이미지에서 보이는 플레이 영역만 관찰했다."
+  }
+]

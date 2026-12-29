@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "c3361a598be616104d225d2935f5d01dbbcf2e6a",
+  "changedFeatures": ["home", "three-kingdoms"],
+  "environments": ["dev"],
+  "redesign": true,
+  "foundationRerun": true,
+  "floorOverrides": [],
+  "release": { "markets": ["web"], "until": "public" }
+}
