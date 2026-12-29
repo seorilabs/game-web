@@ -2533,3 +2533,14 @@ test('tally pads AC-2 a repeated note is read again',async()=>{
   g.move(s,'pick',4)
   assert.notEqual(g.message(s,k=>k),a)
 })
+
+test('tally pads AC-1 review fix: the next pond takes the right Korean particle',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  const said=[]
+  for(let k=0;k<4;k++){
+    pond(g,s,steps)
+    for(const at of [10,12,2,4]) g.move(s,'pick',at)
+    said.push(g.message(s,x=>x).match(/연못 \d[은는]/)[0])
+  }
+  assert.deepEqual(said,['연못 2는','연못 3은','연못 4는','연못 5는'])
+})

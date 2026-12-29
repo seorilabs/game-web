@@ -128,8 +128,9 @@ export default {
     if(s.note==='none') return t('되돌릴 수가 없어요. 아직 뛰지 않았어요.','Nothing to undo yet.')+again
     if(s.note==='undo') return t('한 번 되돌렸어요. 되돌리기도 1번 뜀으로 세어요.','Went back one pad. Undo counts as a jump too.')+again
     if(s.note==='cleared'&&!s.jumps){
+      // Ponds 2, 4 and 5 end in a vowel and take 는; pond 3 takes 은 (review 1).
       const c=s.cleared,k=s.pond
-      return t(`연못 ${k} 건넜어요! ${c.jumps}번 뜀(최소 ${c.par}번). 연못 ${k+1}은 최소 ${s.par}번이에요.`,
+      return t(`연못 ${k} 건넜어요! ${c.jumps}번 뜀(최소 ${c.par}번). 연못 ${k+1}${k+1===3?'은':'는'} 최소 ${s.par}번이에요.`,
         `Pond ${k} crossed! ${c.jumps} jumps (par ${c.par}). Pond ${k+1} has par ${s.par}.`)+again
     }
     if(!s.pond&&!s.jumps){
