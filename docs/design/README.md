@@ -22,6 +22,7 @@
 | 2026-12-29 | [개울 돌탑](2026-12-29-mini-brook-cairns/design.md) · [테스트 계획](2026-12-29-mini-brook-cairns/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #24](https://github.com/seorilabs/game-web/pull/24) |
 | 2026-12-29 | [생명 사다리](2026-12-29-mini-life-ladder/design.md) · [테스트 계획](2026-12-29-mini-life-ladder/test-plan.json) | 저장소 소유자가 시안 세 가지 중 진화를 선택 | 세션 승인(2026-12-29)으로 병합과 웹 공개까지 | [PR #25](https://github.com/seorilabs/game-web/pull/25) |
 | 2026-12-29 | [삼국지 오토체스 v2](2026-12-29-three-kingdoms/design.md) · [테스트 계획](2026-12-29-three-kingdoms/test-plan.json) | 나무 장수와 10×10 전장 | [1411cce](https://github.com/seorilabs/game-web/commit/1411ccea61264550a388033a699ae2dc5b554283) 사용자 승인, 웹 공개까지 | [구현과 검수 #27](https://github.com/seorilabs/game-web/issues/27) |
+| 2026-12-29 | [앰버워치 웹 정식판](2026-12-29-amberwatch/design.md) · [테스트 계획](2026-12-29-amberwatch/test-plan.json) | 기존 게임과 시안 유지 | 사용자가 game-web 정식판 공개를 직접 지시 | [구현과 검수 #29](https://github.com/seorilabs/game-web/issues/29) |
 
 ## 예약 작업 미니게임의 공개 승인
 
@@ -34,4 +35,3 @@ main에 병합된 커밋은 `test`를 통과하면 개발 검수 근거 없이 �
 처음에는 최종 커밋의 검수 근거를 비공개 draft Release에 올리고 중앙 검증기를 통과해야 배포했다. 클라우드 세션은 이 업로드가 HTTP 403으로 거부되어 배포할 수 없었다. 2026-12-22에 예약 작업의 `auto/mini-*` 병합만 예외로 두었지만, 클라우드 세션에서 만든 카드놀이 수정(PR #18)과 데뷔 옷장(PR #17)은 병합되고도 공개되지 않았다. 그래서 2026-12-28 소유자가 근거 요구를 저장소 전체에서 없애도록 지시했고, 중앙 계약 `contracts/development-workflow.yaml`의 `webDeployException`에 등록했다.
 
 병합이 곧 공개이므로 설계의 테스트 계획과 독립 검수는 병합 전에 마친다. 공개하지 않을 변경은 병합하지 않는다.
-| 2026-12-29 | [앰버워치 웹 정식판](2026-12-29-amberwatch/design.md) · [테스트 계획](2026-12-29-amberwatch/test-plan.json) | 기존 게임과 시안 유지 | 사용자가 game-web 정식판 공개를 직접 지시 | [구현과 검수 #29](https://github.com/seorilabs/game-web/issues/29) |
