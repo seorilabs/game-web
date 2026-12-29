@@ -2131,6 +2131,9 @@ def tally(browser,name):
     p.wait_for_timeout(600)
     assert pads()==start and at()==20,'nothing moves before the first tap'
     assert tab('.reach').count()>=1
+    # The flower pad is as square as every other pad (review 3: a shared class name squeezed it).
+    sizes=[pad(n).bounding_box() for n in (3,4,9)]
+    assert all(abs(b['width']-sizes[0]['width'])<1 and abs(b['height']-sizes[0]['height'])<1 for b in sizes),sizes
     capture(p,name+'-tally-ready')
     # A pad out of reach only explains; a lit pad takes the frog there.
     pad(4).tap()

@@ -2577,3 +2577,11 @@ test('tally pads AC-1 review fix: lit pads show focus and survive high contrast,
   assert.match(page,/@media\(forced-colors:active\) \{\s*#mini-board \.pad\.reach \{ outline:3px solid Highlight/)
   assert.match(page,/calc\(100svh - 400px\)/)
 })
+
+test('tally pads AC-1 review fix: the flower pad has no class the site styles elsewhere',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  const flower=g.paint(s,k=>k).match(/<button[^>]*data-pick="4"[^>]*>/)[0]
+  assert.match(flower,/class="pad flower"/)
+  const site=files('assets/style.css')+files('assets/mini.css')
+  for(const name of flower.match(/class="([^"]*)"/)[1].split(' ').filter(x=>x!=='pad')) assert.doesNotMatch(site,new RegExp('\\.'+name+'\\b'),name)
+})

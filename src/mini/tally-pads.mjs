@@ -55,7 +55,7 @@ function pad(s,at,t){
   // The number sits in the middle of the pad, and moves to a corner badge under the frog.
   const count=goal?'':here?`<g transform="translate(38 38)"><circle r="8.5" fill="#fffef2" stroke="#2f6224" stroke-width="1.8"/><text y="4.6" font-size="13">${n}</text></g>`
     :`<circle cx="24" cy="25" r="11" fill="#fffef2" stroke="#2f6224" stroke-width="1.8"/><text x="24" y="31.5" font-size="18">${n}</text>`
-  return `<button type="button" data-pick="${at}" class="pad${here?' here':''}${open?' reach':''}${goal?' goal':''}" aria-label="${label}"${s.phase!=='running'?' disabled':''}>
+  return `<button type="button" data-pick="${at}" class="pad${here?' here':''}${open?' reach':''}${goal?' flower':''}" aria-label="${label}"${s.phase!=='running'?' disabled':''}>
     <svg viewBox="0 0 48 48" aria-hidden="true">${leaf}${flower}${here?'':count}${frog}${here?count:''}</svg></button>`
 }
 
