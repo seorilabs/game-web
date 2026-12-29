@@ -63,7 +63,7 @@ function end(){
   const win=state.phase==='won'
   const first=!recorded
   if(first){
-    if(win||game.action) stat.update(state.score)
+    if(win||game.action||game.points) stat.update(state.score)
     recorded=true
     tone(win?990:218)
     if(win&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -80,7 +80,7 @@ function end(){
     id==='mines'?t('지뢰를 밟았어요','You hit a mine'):t('이번 판 끝!','Game over')
   // The score badge sits above the board, so a longer ending belongs in the dialog only.
   el('result').textContent=(game.result??game.display)(state,t)
-  el('summary').textContent=stat.best===null?'':t('최고 기록 ','Best ')+value(stat.best)
+  el('summary').textContent=[game.why?.(state,t),stat.best===null?'':t('최고 기록 ','Best ')+value(stat.best)].filter(Boolean).join('\n')
   if(first){ dialog.showModal(); opened=performance.now() }
 }
 
@@ -116,7 +116,10 @@ function renderControls(){
   }
 }
 function help(){
-  if(done()) return el('outcome').textContent
+  if(done()){
+    const end=el('outcome').textContent,why=game.why?.(state,t)
+    return why?end+(end.endsWith('!')?' ':'. ')+why:end
+  }
   if(game.message) return game.message(state,t)
   if(id==='pairs') return ''
   if(id==='snake') return t('방향키나 화면 버튼을 누르거나 판 위에서 밀어 보세요.','Use the arrow keys, buttons or swipe on the board.')
@@ -187,6 +190,8 @@ function input(action,arg){
   }
   const before=state.phase
   game.move(state,action,arg)
+  const note=game.note?.(state)
+  if(note) tone(note)
   render()
   if(before!==state.phase&&!done()&&!(game.press&&action==='pick'))
     board.focus({preventScroll:true})
@@ -296,6 +301,26 @@ board.addEventListener('pointermove',e=>{
   input(Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down')
   swipe=[e.clientX,e.clientY]
 })
+
+// Games with swipe name the part of the board that takes strokes: each stroke is one move, however long it is.
+// That part turns off scrolling (touch-action), so a finger anywhere else still scrolls the page and moves nothing.
+if(game.swipe){
+  let from=null
+  board.addEventListener('pointerdown',e=>{
+    from=e.isPrimary&&e.button===0&&e.target.closest(game.swipe)?[e.clientX,e.clientY]:null
+  })
+  window.addEventListener('pointermove',e=>{
+    if(!from||!e.isPrimary) return
+    // A mouse release can get lost, for example to a system menu; a mouse that is no longer down draws nothing.
+    if(e.pointerType==='mouse'&&!(e.buttons&1)){ from=null; return }
+    const dx=e.clientX-from[0],dy=e.clientY-from[1]
+    if(Math.max(Math.abs(dx),Math.abs(dy))<20) return
+    from=null
+    // Left, up, right and down are 0 to 3.
+    input('pick',Math.abs(dx)>Math.abs(dy)?dx<0?0:2:dy<0?1:3)
+  })
+  for(const end of ['pointerup','pointercancel']) window.addEventListener(end,()=>{ from=null })
+}
 
 window.addEventListener('keydown',e=>{
   // A held Enter on a focused bush must not keep pressing it.
