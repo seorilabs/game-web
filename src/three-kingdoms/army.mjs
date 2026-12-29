@@ -38,7 +38,7 @@ const positions={
  dong:[[14,35,33,17],[32,37,8,23,30,39,26,21]]
 }
 export function enemy(lord,stage){
- const rival=stage===8?'dong':lords.filter(id=>id!==lord)[(stage-1)%2]
+ const rival=stage===8?'dong':({liu:['cao','sun'],cao:['liu','sun'],sun:['cao','liu']})[lord][(stage-1)%2]
  const [named,common]=positions[rival], [heroes,total]=slots(stage)
  const ids=rival==='dong'?[0,0,1,2,3,3,0,2]:[0,1,3,2,0,rival==='sun'?1:3,rival==='sun'?3:1]
  return [...named.slice(0,heroes).map((p,i)=>piece(rosters[rival][i],stage===1&&rival==='cao'&&i===1?5:p)),

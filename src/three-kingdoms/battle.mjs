@@ -105,7 +105,6 @@ function strike(u,v,friends,foes,tick){
   hit(u,w,id==='lu'?8:6)
   if(u.fire&&times===3){w.burn=tick+2;w.igniter=u}
  }
- if(v.id==='dun')hit(v,u,3)
  hit(u,v,amount)
  u.action='attack'
  u.skill=amount!==u.attack||third&&['guan','lu','zhou','liao','dian','meng','cao'].includes(id)
@@ -144,6 +143,9 @@ export function fight(ours,theirs,record=true){
    if(distance(u.pos,v.pos)<=u.range)strike(u,v,teams[u.side],foes,tick)
    else if(!(u.cover&&tick<=2)&&u.slow!==tick)movers.push(u)
   }
+  // Resolve direct and area hits together, never retaliate against retaliation.
+  const counters=live.filter(u=>u.id==='dun').map(u=>[u,new Set(u.sources.map(([owner])=>owner))])
+  for(const [u,attackers] of counters)for(const attacker of attackers)hit(u,attacker,3)
   movers.sort((a,b)=>(a.side-b.side)*(tick%2?1:-1)||a.origin-b.origin)
   for(const u of movers){
    u.path=route(u,units[u.target].pos,occupied)

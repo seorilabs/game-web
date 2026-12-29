@@ -24,6 +24,8 @@ def campaign(engine):
   for who in turn:
    tap('[data-buy="'+who+'"]')
    if any(u['id']==who for u in game()['army']):
+    owned=next(u for u in game()['army'] if u['id']==who)
+    assert p.locator('.info b').inner_text().count('★')==(owned['n']+1)//2
     tap('#upgrade')
    else:tap('.goal')
   if stage>=2:
@@ -38,6 +40,9 @@ def campaign(engine):
   if stage==1:tap('#speed')
   expect(p.locator('#next' if stage<8 else '#begin')).to_be_visible(timeout=15000)
   assert game()['outcome']['won'],game()
+  if stage<8:
+   expect(p.locator('.welcome p')).to_be_visible()
+   assert '+'+str(game()['income']) in p.locator('.welcome p').inner_text()
   print(engine.name,stage,'cleared',round(monotonic()-start,1),'s',flush=True)
   if stage<8:tap('#next')
  assert saved()['best']==35 and len(saved()['last'])==5
@@ -45,10 +50,13 @@ def campaign(engine):
  tap('[data-lord=cao]');tap('#start')
  tap('#settings');tap('#return');tap('#begin')
  assert game()['lord']=='cao' and saved()['best']==35
+ p.set_viewport_size({'width':320,'height':568})
  for remaining in [2,1,0]:
   tap('#march');tap('#confirm')
   expect(p.locator('#next' if remaining else '#again')).to_be_visible(timeout=15000)
   assert game()['hearts']==remaining
+  expect(p.locator('.welcome p')).to_be_visible()
+  assert ('−1' if remaining else '0/8') in p.locator('.welcome p').inner_text()
   if remaining:tap('#next')
  assert saved()['best']==35 and not errors
  print(engine.name,'defeat + saved record OK',flush=True)

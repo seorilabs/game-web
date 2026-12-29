@@ -26,7 +26,7 @@ small{font:700 13px/1.3 system-ui;color:var(--g);letter-spacing:0}
 .tile.foe:before{background:var(--red)}
 .tile.occupied:after{content:"";position:absolute;bottom:6%;left:6%;width:clamp(6px,1cqw,12px);aspect-ratio:4/5;background:#076246;clip-path:polygon(50% 0,100% 14%,94% 69%,50% 100%,6% 69%,0 14%);z-index:3}
 .tile.foe.occupied:after{background:#962911;clip-path:polygon(0 0,50% 14%,100% 0,50% 100%)}
-.name{position:absolute;white-space:nowrap;left:50%;bottom:-9%;z-index:3;transform:translateX(-50%);font-size:clamp(10px,1.9cqh,16px);line-height:1.2;letter-spacing:-.02em;border:1px solid #ffd078;border-radius:6px;color:#fff3ca;background:#064838;box-shadow:0 1px 2px #38160188;padding:1px 6px}
+.name{position:absolute;white-space:nowrap;left:50%;bottom:-9%;z-index:4;transform:translateX(-50%);font-size:clamp(10px,1.9cqh,16px);line-height:1.2;letter-spacing:-.02em;border:1px solid #ffd078;border-radius:6px;color:#fff3ca;background:#064838;box-shadow:0 1px 2px #38160188;padding:1px 6px}
 .foe .name{background:#892417}
 .tile.active .name{background:#ffeb9c;color:var(--ink)}
 .zoom{font-size:15px;min-height:40px;justify-content:center}
@@ -50,6 +50,7 @@ small{font:700 13px/1.3 system-ui;color:var(--g);letter-spacing:0}
 .tile.goal{box-shadow:inset 0 0 0 3px #fff9ae,inset 0 0 18px #ff9211;background:#ffe884}
 .tile.goal:before{content:"✦";font-size:min(5cqw,6cqh);color:#b45011}
 .tile.linked .name{border:2px solid #fff1a0;box-shadow:0 0 8px #fff}
+.shield{position:absolute;left:0;bottom:12%;border:1px solid #bef9ff;border-radius:7px 7px 12px 12px;background:#08496c;color:white;padding:0 2px;font-size:clamp(11px,1.8cqh,16px);z-index:4}
 .tile.shielded .figure{filter:drop-shadow(0 0 4px #5cffff)}
 .hp{position:absolute;width:84%;height:8%;min-height:4px;border-radius:8px;bottom:0;left:8%;background:#472918;box-shadow:0 0 0 1px #ffebc2;overflow:hidden;z-index:3}
 .hp i{display:block;height:100%;background:#00ba74}
@@ -176,7 +177,7 @@ dialog .primary{width:100%}
  aside{gap:5px;padding:6px 8px 8px}
  #panel{gap:5px}
  .info{padding-block:4px}
- .welcome p,.best,.explain{display:none}
+ [data-phase=choice] .welcome p,.best,.explain{display:none}
  .lords .figure,.cards .figure{width:34px}
  .cards button,.lords button{padding:2px 1px;gap:1px}
  .primary{min-height:43px}

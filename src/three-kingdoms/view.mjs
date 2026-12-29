@@ -28,7 +28,7 @@ export function grid(units,selected,game,focus,live){
    p&&'occupied', side&&'foe',soldier&&'troop',board.has(pos+10)&&'above',board.has(pos-10)&&'touching',
    p&&!live&&(side?rivals:friends).includes(p.id)&&'linked',p?.shield&&'shielded']
   const label=cell(pos)+(p?' '+(side?t('적 ','Enemy '):t('아군 ','Ally '))+name(p.id)+' '+(live?p.hp:soldier?'':stars(p)):'')
-  const unit=p?fig(p.id)+(live?`<i class="hp"><i style="width:${100*p.hp/p.max}%"></i></i>`:
+  const unit=p?fig(p.id)+(live?`<i class="hp"><i style="width:${100*p.hp/p.max}%"></i></i>${p.shield?'<small class="shield">'+p.shield+'</small>':''}`:
     soldier?'':`<span class="name">${name(p.id)}${p.n>=3?' '+stars(p):''}</span>`):''
   return `<button class="${classes.filter(Boolean).join(' ')}" tabindex="${focus===pos?0:-1}" data-pos="${pos}" data-label="${p?name(p.id):''}" aria-label="${label}" title="${label}">${unit}</button>`
  }).join('')
@@ -65,7 +65,9 @@ export function shop(s,tab,selected,hint){
   }else if(selected.buy||selected.troop){
    text=selected.buy&&full?t('출진 정원이 찼어요. 대기석을 선택하세요.','Army full. Select an empty reserve slot.'):t('아래 네 줄에서 자리를 고르세요.','Choose a tile in your four rows.')
   }else if(!selected.side&&selected.id!==s.lord)action=button('sell',isTroop?t('회수','Recall'):t('방출 +1','Sell +1'))
- }else text=heroes?t('장수를 고르고 빛나는 칸에 놓으세요.','Pick a general, then a glowing tile.'):t('한 종류당 3명까지 무료로 배치합니다.','Deploy up to three of each type for free.')
+ }else if(count<total&&heroes)text=t('병사 탭에서 빈자리를 무료로 채우세요.','Open Troops to fill vacant slots for free.')
+ else if(count===total&&(full||s.gold<2))text=t('진형을 조정하거나 출진하세요.','Adjust your formation or start the battle.')
+ else text=heroes?t('장수를 고르고 빛나는 칸에 놓으세요.','Pick a general, then a glowing tile.'):t('한 종류당 3명까지 무료로 배치합니다.','Deploy up to three of each type for free.')
  const available=rosters[s.lord].slice(1).some(id=>!s.shop.includes(id)&&!s.army.some(p=>p.id===id&&p.n===5))
  return `<div class="tabs">
  <button id="generals" aria-pressed="${heroes}">${t('장수','Heroes')}</button>
@@ -93,5 +95,8 @@ export function results(s){
  <div class="info">${timeout?`<b>${t('시간 초과','Time up')}</b>`:''}
  ${first?`<p>${t('첫 전사','First loss')} · ${name(first.id)}${first.by?'　← '+name(first.by):''}</p>`:''}
  ${top?`<p>${t('최다 피해','Most damage')} · ${name(top.id)} ${top.damage}</p>`:''}
- <p>${won?t('다음 전투에서 모두 체력을 회복합니다.','Your army returns at full health.'):t('기병을 옆에 놓거나 보병으로 사수를 보호해 보세요.','Try cavalry on the flank or infantry in front of your archers.')}</p></div>`
+ <p>${end?t('새 원정에서 다른 군주와 진형을 시도해 보세요.','Start a new campaign with a different ruler or formation.'):
+   won?t('다음 전투에서 모두 체력을 회복합니다.','Your army returns at full health.'):
+   s.stage===1?t('보병을 앞에 세워 궁병을 지키세요.','Place infantry in front of your archer.'):
+   t('기병을 옆에 놓거나 보병으로 사수를 보호해 보세요.','Try cavalry on the flank or infantry in front of your archers.')}</p></div>`
 }

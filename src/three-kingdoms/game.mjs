@@ -3,7 +3,7 @@ import {box} from '../../assets/stats.mjs'
 import {start,act,slots,enemy,roster,rosters,troops,rank,piece,reinforce,suggested} from './army.mjs'
 import {fight,bonds} from './battle.mjs'
 import {openSave,key} from './storage.mjs'
-import {name,place,bondName,tactic} from './words.mjs'
+import {name,place,bondName,tactic,attackName} from './words.mjs'
 import {button,grid,shop,choice,results,fig,details} from './view.mjs'
 import {animate,tone} from './effects.mjs'
 
@@ -138,8 +138,8 @@ function newRun(){
 }
 function choose(id,isTroop){
  clearSelection()
- selected={id,buy:!isTroop,troop:isTroop,n:1}
  const owned=game.army.find(p=>p.id===id)
+ selected={id,buy:!isTroop,troop:isTroop,n:owned?.n??1}
  if(!isTroop&&game.gold<2)hint=t('금화 2개가 필요해요.','You need 2 gold.')
  if(isTroop&&game.army.filter(p=>troops.includes(p.id)).length>=slots(game.stage)[1])
   hint=t('기존 병사를 누르면 병종을 바꿉니다.','Tap a troop to change its type.')
@@ -221,8 +221,8 @@ function step(){
  draw()
  animate(board,previous,current,data)
  el('clock').textContent=frame+' / 32'
- const move=current.find(p=>p.skill&&p.action==='attack')||current.find(p=>p.action==='attack')
- el('event').textContent=move?name(move.id)+' → '+name(current[move.target].id):t('진격','Advancing')
+ const move=current.find(p=>p.skill&&p.action==='attack'&&p.id!=='cross')||current.find(p=>p.action==='attack')
+ el('event').textContent=move?name(move.id)+(move.skill?' · '+attackName(move.id):'')+' → '+name(current[move.target].id):t('진격','Advancing')
  if(move)sound('hit')
  timer=setTimeout(step,600/data.speed)
 }

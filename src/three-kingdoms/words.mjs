@@ -42,3 +42,12 @@ const skills={
  meng:['세 번째 공격마다 인접한 아군에게 보호막 4.','Every third attack gives adjacent allies 4 shield.']
 }
 export const skill=id=>t(...skills[id])
+
+const actions={
+ guan:['횡베기','Sweep'],zhao:['돌격','Charge'],cao:['호령','Command'],liao:['관통','Pierce'],
+ xun:['추격','Pursuit'],cross:['연사','Volley'],zhou:['화공','Fire'],gai:['분투','Fury'],
+ xiang:['연사','Double shot'],lu:['무쌍','Rampage'],hua:['파쇄','Shatter'],li:['속박','Snare'],
+ zhuge:['동풍','East wind'],huang:['저격','Snipe'],ma:['돌격','Charge'],dian:['방패','Shield'],
+ yuan:['기습','Ambush'],gan:['습격','Raid'],taishi:['근사','Close shot'],meng:['호위','Guard']
+}
+export function attackName(id){return t(...(actions[id]||['강타','Strike']))}

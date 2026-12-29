@@ -65,6 +65,8 @@ test('AC-006: 24 opposing formations and seeded sixteen-turn recruitment',()=>{
   const s=start(lord,1), replay=start(lord,1)
   for(let n=1;n<=8;n++){
    const a=enemy(lord,n)
+   const opponents={liu:['cao','sun'],cao:['liu','sun'],sun:['cao','liu']}
+   assert.equal(a[0].id,n===8?'dong':opponents[lord][(n-1)%2])
    assert.ok(a.every(p=>p.pos>=0&&p.pos<40))
    assert.equal(new Set(a.map(p=>p.pos)).size,a.length)
    assert.notEqual(a[0].id,lord)
@@ -160,4 +162,19 @@ test('AC-007: neither faction can bypass a closed front, archers fire from eithe
  const foe=duels([piece('foot',65)],[piece('cross',35)])
  assert.equal(foe[1].units[0].hp,37)
  assert.equal(foe[2].units[1].action,'idle')
+})
+import {reinforce} from '../src/three-kingdoms/army.mjs'
+test('AC-007: Sun Quan can protect the first cavalry reinforcement at Sishui Pass',()=>{
+ const s=start('sun',0)
+ act(s,'buy','zhou',83)
+ act(s,'march');act(s,'settle',{won:true});act(s,'next')
+ assert.equal(reinforce(s),1)
+ assert.ok(fight(s.army,enemy('sun',2)).won)
+})
+test('AC-002: Dun counters each attacker once, including adjacent fire damage',()=>{
+ const us=[piece('sun',80),piece('foot',63),piece('bow',93),piece('zhou',67)]
+ const foe=[piece('cao',14),piece('dun',24),piece('foot',32),piece('bow',2),piece('horse',20)]
+ const frames=duels(us,foe)
+ assert.equal(frames[3].units[5].hp,56)
+ assert.equal(frames[3].units[3].hp,frames[2].units[3].hp-3)
 })
