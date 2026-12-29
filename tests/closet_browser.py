@@ -777,6 +777,32 @@ def library(new, name):
     p.locator('#closet').tap()
     expect(p.locator('.team-open')).to_have_count(51)
 
+    # With a keyboard, the suggested action must be visible, including the
+    # solo action below a disabled button when the group already has five people.
+    k = new(844, 390, locale='en-US')
+    k.goto(URL.replace('/ko/', '/'))
+    for full in (False, True):
+        if full:
+            k.set_viewport_size({'width':844,'height':390})
+            k.evaluate("document.documentElement.style.fontSize='16px'")
+            for _ in range(4):
+                k.locator('#add').press('Enter')
+            expect(k.locator('#solo')).to_be_visible()
+        for width,height,px in ((844,390,16),(320,568,24),(320,568,32)):
+            k.set_viewport_size({'width':width,'height':height})
+            k.evaluate("px=>document.documentElement.style.fontSize=px+'px'",px)
+            k.locator('#closet').press('Enter')
+            k.locator('#library-people').press('Enter')
+            k.locator('.person').first.press('Enter')
+            action = k.locator('#copy-solo' if full else '#copy-here')
+            expect(action).to_be_focused()
+            capture(k,'%s-copy-%d-%d-%s' % (name,width,px,full))
+            expect(action).to_be_in_viewport(ratio=1, timeout=1500)
+            assert action.evaluate('''(b)=>b.getBoundingClientRect().top >=
+                document.querySelector('.dialog-head').getBoundingClientRect().bottom''')
+            k.keyboard.press('Escape')
+            expect(k.locator('#closet')).to_be_focused()
+
     # A failed image request offers a retry and never exports a blank scene.
     z = new()
     z.goto(URL)

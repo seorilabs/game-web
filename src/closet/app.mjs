@@ -549,6 +549,11 @@ function appendCopy(member) {
   commit({...show,at:show.members.length,members:[...show.members,member]})
   together=true; viewNow=null; el('dialog').close(); draw(); focusMember()
 }
+// Keep the portrait in view on touch. Keyboard users need to see what Enter will do.
+function focusAction(action) {
+  focusOn(action)
+  if (typing) action.scrollIntoView({block:'nearest'})
+}
 function personDialog(team,i,q,title) {
   const m=team.show.members[i], full=show.members.length>=MAX_MEMBERS
   reopen=()=>library('people',q)
@@ -560,7 +565,7 @@ function personDialog(team,i,q,title) {
   const back=button(n('← 인물로','← People'),'soft',()=>{library('people',q); el('dialog').querySelectorAll('.person').forEach(b=>{if(b.dataset.f===team.id+'-'+i)b.focus()})})
   const tip=full?n('지금 팀은 다섯 명이에요. 솔로로 복사할 수 있어요.','This group is full. You can copy as solo.'):n('복사한 인물은 따로 꾸밀 수 있어요.','Copies can be styled separately.')
   sheetOf(callName(m,i),[h('b',{textContent:title}),h('div',{className:'look-one'},shelf(m)),h('p',{className:'muted',textContent:tip}),join,solo,open,back])
-  focusOn(full?solo:join)
+  focusAction(full?solo:join)
 }
 function removeDialog(team,q,title) {
   const count=team.show.members.length
@@ -578,7 +583,7 @@ function removeDialog(team,q,title) {
   }); confirm.id='confirm-remove'
   const acts=h('div',{className:'acts'}); acts.append(cancel,confirm)
   sheetOf(n('이 팀을 삭제할까요?','Delete this group?'),[h('p',{textContent:n(title+' 무대와 멤버 '+count+'명을 삭제해요. 옷장에 보관한 룩은 남아요.','Remove '+title+' and all members ('+count+'). Saved looks stay in your closet.')}),acts])
-  focusOn(cancel)
+  focusAction(cancel)
 }
 const titleOf=p=>p.name||n('이름 없음','No name')
 let shelfAt=0
