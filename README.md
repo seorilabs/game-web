@@ -71,3 +71,11 @@ python3 tests/closet_browser.py
 ## 공개
 
 [승인된 설계와 테스트 계획](docs/design/README.md)을 따른다. PR이 main에 병합되면 `Seori Arcade` 워크플로가 `test`를 통과한 커밋을 바로 게시한다. 브랜치 이름과 작업 환경(로컬, 클라우드 세션, 예약 작업)은 가리지 않는다. 검수 근거 파일, Release, 태그, 수동 실행은 필요 없다. 이는 중앙 계약 `webDeployException`에 등록된 예외다. 병합이 곧 공개이므로 위의 브라우저 검사와 설계에 적은 검수는 병합 전에 마친다. 게시만 실패했으면 main에서 워크플로를 수동 실행해 다시 게시한다. 게시 대상은 `scripts/build.mjs`가 만든 언어별 페이지와 404, assets, src, 사이트맵, robots.txt뿐이다. 게시한 뒤 공개 주소의 HTTPS, 날짜 링크, 완주 기록과 공유, 존재하지 않는 경로를 확인한다.
+
+## 삼국지 오토체스
+
+[삼국지 오토체스](https://game.seorilabs.com/ko/play/three-kingdoms/)에서 유비, 조조, 손권 중 군주를 고른 다음 휘하 장수와 병사를 아래 네 줄에 배치한다. 장수 영입은 2금이고 병사는 무료다. 같은 장수를 세 번, 다섯 번 모으면 승급한다. 적군을 누르면 공격 범위와 기술을 볼 수 있다. 부대를 고르고 칸을 누르거나 끌어 놓는다. 키보드는 방향키로 칸을 찾고 Enter로 놓고 Esc로 선택을 취소한다.
+
+브라우저는 원정, 최고 기록과 설정을 `seori:three-kingdoms:v1`에 보존한다. 전투 도중 다시 열면 출진 시점부터 재생한다. 홈페이지와 별도로 메뉴에서 방문 통계 동의를 바꿀 수 있다.
+
+개발 서버를 열고 `python3 tests/three_kingdoms_browser.py`와 `python3 tests/three_kingdoms_campaign.py`로 화면과 원정을 검사한다. `node tests/three_kingdoms_sim.mjs`는 군주별 세 전략으로 시드 300개씩 비교한다.

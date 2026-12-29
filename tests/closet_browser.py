@@ -97,7 +97,7 @@ def parts(new, name):
     # From the home card, on a phone, by touch.
     p = new()
     p.goto(BASE+'/')
-    p.locator('.feature').tap()
+    p.locator('.feature[href="play/debut-closet/"]').tap()
     p.wait_for_url(URL)
     expect(p.locator('h1')).to_have_text('데뷔 옷장')
     expect(p.locator('#view svg')).to_be_visible()

@@ -139,3 +139,4 @@ textarea { font:inherit;color:var(--ink);width:100%;padding:10px;resize:vertical
 #stats button,#stats a { padding:0 10px;font-size:inherit }
 #stats.ask button { border:1px solid var(--line);border-radius:22px;background:var(--card);padding:0 18px }
 main:has(.home) ~ #stats.ask { position:sticky;bottom:12px;padding:8px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:0 6px 24px #123c3922 }
+.feature + .feature { margin-top:24px }
