@@ -1,9 +1,9 @@
 *{box-sizing:border-box}
 :root{--forest:#073c34;--ink:#201710;--ivory:#ffedbf;--g:#f5c56f;--red:#972d1d;--muted:#c4dad0;--rule:#cab77d54;--green:#087c58}
-body{margin:0;color:var(--ivory);font:16px/1.4 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;word-break:keep-all;background:#082d29}
+body{display:flex;flex-direction:column;height:100dvh;margin:0;color:var(--ivory);font:16px/1.4 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;word-break:keep-all;background:#082d29}
 button{touch-action:manipulation;cursor:pointer;color:inherit;font:inherit;font-weight:800;background:transparent;border:0;padding:0}
 button:focus-visible{outline:3px solid white;outline-offset:1px;z-index:9!important}
-main{height:100dvh;min-height:520px;display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,27vw,440px);overflow:hidden}
+main{flex:1;min-height:520px;display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,27vw,440px);overflow:hidden}
 .scene{min-height:0;position:relative;isolation:isolate;background:#bb894b url('courtyard.webp') center/100% 100% no-repeat;container-type:size}
 .crest,.footer{position:absolute;z-index:5;width:100%;display:flex;align-items:center;justify-content:space-between;pointer-events:none;padding:0 3%;text-shadow:0 1px 3px #351600}
 .crest{top:0;height:11.6%}.footer{bottom:0;height:11.6%}
@@ -62,7 +62,7 @@ small{font:700 13px/1.3 system-ui;color:var(--g);letter-spacing:0}
 .ghost{position:fixed;z-index:15;width:52px;top:0;left:0;pointer-events:none}
 .promote:after{content:'★'!important;z-index:5!important;position:absolute;animation:promote .95s both;color:#ffdf64;font-size:30px;text-shadow:1px 2px #8b4010;clip-path:none!important;background:none!important}
 @keyframes promote{0%{transform:translateY(-60%);opacity:.3}37%{transform:scale(1.6)}53%{transform:scale(1)}100%{transform:translateY(-100%);opacity:0}}
-#notice{position:absolute;bottom:11%;left:6%;right:6%;background:#601e11eb;color:white;padding:6px 10px;border-radius:9px;font-size:13px;z-index:6}
+#notice{flex:none;background:#601e11;color:white;text-align:center;padding:5px 10px;font-size:13px}
 aside,dialog{color:var(--ivory);background:radial-gradient(ellipse at 40% 0%,#185747,#073d35 48%,#062820)}
 aside{min-height:0;border-left:3px ridge #e2ad55;display:flex;flex-direction:column;gap:16px;padding:16px 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
 nav,#actions,.tabs,.bench,.tools,.settings,#stats{display:flex;gap:7px;align-items:center}
