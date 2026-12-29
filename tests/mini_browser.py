@@ -88,6 +88,8 @@ def fixtures():
     safe=[k for k in range(49) if abs(k%7-3)>1 or abs(k//7-3)>1]
     bombs=[8,12,22,6,34,37,45,48]
     sequences={'solitaire':shuffled(list(range(52)),cards),
+               # Keep the second berry away from the straight run used to check Best 1.
+               'snake':[0.0],
                'mines':shuffled(safe,bombs+[k for k in safe if k not in bombs]),
                'pairs':[.99999]*15,
                # Eight squirrels, then a hedgehog once the warm-up is over.
