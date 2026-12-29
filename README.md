@@ -79,3 +79,18 @@ python3 tests/closet_browser.py
 브라우저는 원정, 최고 기록과 설정을 `seori:three-kingdoms:v1`에 보존한다. 전투 도중 다시 열면 출진 시점부터 재생한다. 홈페이지와 별도로 메뉴에서 방문 통계 동의를 바꿀 수 있다.
 
 개발 서버를 열고 `python3 tests/three_kingdoms_browser.py`와 `python3 tests/three_kingdoms_campaign.py`로 화면과 원정을 검사한다. `node tests/three_kingdoms_sim.mjs`는 군주별 세 전략으로 시드 300개씩 비교한다.
+
+## 앰버워치
+
+[한국어](https://game.seorilabs.com/ko/play/amberwatch/)와 [영어](https://game.seorilabs.com/play/amberwatch/)에서 곤충 8종으로 20웨이브를 방어한다. 가로 화면과 WebGL 2가 필요하다. 진행 기록은 이 브라우저에만 저장된다. 전투 중 새로고침하면 해당 웨이브의 준비 단계로 돌아간다. 난이도는 일시정지 메뉴의 새 게임에서 고른다.
+
+게임 데이터는 `insect-defense`의 Web 프리셋으로 내보낸 `assets/amberwatch/amberwatch.pck`다. 첫 공개 원본은 `59f6bec4f12fdf21756873969449e7a6da515b20`이다. `vendor/godot/4.7.2`에 공식 배포 템플릿 `web_nothreads_release.zip`에서 가져온 네 파일을 각각 `gzip -n -9`로 압축해 둔다. 빌드할 때 Node가 압축을 풀어 본편과 함께 제공한다. 엔진을 바꾸면 템플릿과 라이선스도 함께 갱신한다.
+
+로컬 서버를 연 뒤 아래 명령으로 터치 배치, 자동 저장, 복구와 마지막 보스 전투를 확인한다.
+
+```sh
+python3 tests/amberwatch_browser.py
+BROWSER=webkit python3 tests/amberwatch_browser.py
+python3 tests/amberwatch_browser.py --errors
+python3 tests/amberwatch_browser.py --campaign
+```

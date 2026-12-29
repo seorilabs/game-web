@@ -22,6 +22,7 @@
 | 2026-12-29 | [개울 돌탑](2026-12-29-mini-brook-cairns/design.md) · [테스트 계획](2026-12-29-mini-brook-cairns/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #24](https://github.com/seorilabs/game-web/pull/24) |
 | 2026-12-29 | [생명 사다리](2026-12-29-mini-life-ladder/design.md) · [테스트 계획](2026-12-29-mini-life-ladder/test-plan.json) | 저장소 소유자가 시안 세 가지 중 진화를 선택 | 세션 승인(2026-12-29)으로 병합과 웹 공개까지 | [PR #25](https://github.com/seorilabs/game-web/pull/25) |
 | 2026-12-29 | [삼국지 오토체스 v2](2026-12-29-three-kingdoms/design.md) · [테스트 계획](2026-12-29-three-kingdoms/test-plan.json) | 나무 장수와 10×10 전장 | [1411cce](https://github.com/seorilabs/game-web/commit/1411ccea61264550a388033a699ae2dc5b554283) 사용자 승인, 웹 공개까지 | [구현과 검수 #27](https://github.com/seorilabs/game-web/issues/27) |
+| 2026-12-29 | [앰버워치 웹 정식판](2026-12-29-amberwatch/design.md) · [테스트 계획](2026-12-29-amberwatch/test-plan.json) | 기존 게임과 시안 유지 | 사용자가 game-web 정식판 공개를 직접 지시 | [구현과 검수 #29](https://github.com/seorilabs/game-web/issues/29) |
 
 ## 예약 작업 미니게임의 공개 승인
 

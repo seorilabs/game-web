@@ -1,5 +1,6 @@
 // node scripts/build.mjs <folder>: writes the published site, English at / and Korean at /ko/.
 import {cpSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -50,6 +51,11 @@ export function build(out){
     }
   }
   for(const shared of ['404.html','assets','src']) cpSync(join(root,shared),join(out,shared),{recursive:true})
+  // Publish only the single-threaded runtime files. Game data loads on Play.
+  for(const ext of ['js','wasm','audio.worklet.js','audio.position.worklet.js']){
+    const data=readFileSync(join(root,'vendor/godot/4.7.2','godot.'+ext+'.gz'))
+    writeFileSync(join(out,'assets/amberwatch/amberwatch.'+ext),gunzipSync(data))
+  }
   const links=path=>['en','ko'].map(lang=>`<xhtml:link rel="alternate" hreflang="${lang}" href="${address(lang,path)}"/>`).join('')
   writeFileSync(join(out,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
