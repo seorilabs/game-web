@@ -95,6 +95,8 @@ export default {
     } else {
       if(!Number.isInteger(c)||c<0||c>=SIZE*SIZE) return
       if(c===s.at) return note('here')
+      // A quick second tap on the flower that just opened this pond keeps the pond's news on screen (review 2).
+      if(c===GOAL&&s.note==='cleared'&&!s.jumps) return
       if(!next.includes(c)) return note('far')
       to=c
     }
@@ -138,7 +140,9 @@ export default {
       return t('빛나는 연잎이 지금 뛸 수 있는 곳이에요. 연잎의 수만큼 뛰어 꽃에 딱 멈추세요.','Glowing pads are where the frog can land now, exactly the number on its pad away. Stop right on the flower.')+
         (fine?t(' (방향키, ⌫ 되돌리기)',' (arrow keys, ⌫ undo)'):'')
     }
-    return t(`꽃 연잎에 딱 멈추면 다음 연못이에요 · 지금 연잎 ${n}칸`,`Land right on the flower for the next pond · this pad jumps ${n}`)
+    // Names where the frog landed, so a jump by arrow key is read out too, even onto a pad with the same number (review 2).
+    return t(`개구리는 ${spot(s.at,t)}, ${n}칸 뛰는 연잎에 있어요 · 꽃 연잎에 딱 멈추면 다음 연못이에요`,
+      `The frog is on ${spot(s.at,t).replace('Row','row')}, which jumps ${n} · Land right on the flower for the next pond`)+(s.jumps%2?'':'\u200b')
   },
   paint(s,t){
     const head=t(`연못 ${s.pond+1} / ${PONDS} · ${s.jumps}번 뜀 · 최소 ${s.par}번`,`Pond ${s.pond+1} / ${PONDS} · ${s.jumps} jump${s.jumps===1?'':'s'} · par ${s.par}`)

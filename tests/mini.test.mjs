@@ -2544,3 +2544,36 @@ test('tally pads AC-1 review fix: the next pond takes the right Korean particle'
   }
   assert.deepEqual(said,['연못 2는','연못 3은','연못 4는','연못 5는'])
 })
+
+test('tally pads AC-1 review fix: every jump names where the frog landed, and the same words are read again',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps.map((n,i)=>i===22?1:n))
+  g.move(s,'pick','right')
+  assert.match(g.message(s,k=>k),/개구리는 5줄 3칸, 1칸 뛰는 연잎에 있어요/)
+  assert.match(g.message(s,(_,e)=>e),/The frog is on row 5, pad 3, which jumps 1/)
+  // Back and forth between two pads of the same number: every jump changes what is read.
+  let last=g.message(s,k=>k)
+  for(const way of ['right','left','right','left']){
+    g.move(s,'pick',way)
+    assert.notEqual(g.message(s,k=>k),last,way)
+    last=g.message(s,k=>k)
+  }
+  assert.equal(s.at,22)
+})
+
+test('tally pads AC-2 review fix: a quick second tap on the flower keeps the crossed pond news',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  for(const at of [10,12,2,4]) g.move(s,'pick',at)
+  const news=g.message(s,k=>k)
+  g.move(s,'pick',4)
+  assert.equal(g.message(s,k=>k),news)
+  assert.deepEqual([s.pond,s.jumps,s.at],[1,0,20])
+  g.move(s,'pick',3)
+  assert.equal(s.note,'far','other pads still explain')
+})
+
+test('tally pads AC-1 review fix: lit pads show focus and survive high contrast, help fits a 720px screen',()=>{
+  const page=files('play/tally-pads/index.html')
+  assert.match(page,/\.pad\.reach:focus-visible \{ box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 9px #8a5a00 \}/)
+  assert.match(page,/@media\(forced-colors:active\) \{\s*#mini-board \.pad\.reach \{ outline:3px solid Highlight/)
+  assert.match(page,/calc\(100svh - 400px\)/)
+})
