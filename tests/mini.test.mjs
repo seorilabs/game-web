@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 seventeen direct entry points and daily challenge',()=>{
+test('AC-1 eighteen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1418,7 +1418,7 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
-  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder'].includes(id))) assert.equal((await load(id)).hold,undefined)
+  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder','tally-pads'].includes(id))) assert.equal((await load(id)).hold,undefined)
 })
 
 test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
@@ -2368,4 +2368,168 @@ test('life ladder AC-1 review fix: the cover keeps its pictures inside the strip
   const tiles=[...files('assets/life-ladder.svg').matchAll(/<g transform="translate\((\d+) (\d+)\)"><rect y="(\d+)" width="(\d+)"/g)].map(m=>m.slice(1).map(Number))
   assert.equal(tiles.length,8)
   for(const [x,y,drop,size] of tiles) assert.ok(y>=60&&y+drop+size<=240&&x>=0&&x+size<=360,[x,y,size].join())
+})
+
+const pads=()=>load('tally-pads')
+// Lay a pond of pad numbers, row by row from the top; the frog starts bottom left, the flower is top right.
+const pond=(g,s,list,over={})=>Object.assign(s,{pads:[...list],at:20,trail:[],jumps:0,par:g.least(list),note:'',cleared:null},over)
+const ones=Array(25).fill(1)
+ones[4]=0
+// Twos at 20, 10, 12 and 2 make the four-jump way up and right to the flower.
+const steps=ones.map((n,i)=>[20,10,12,2].includes(i)?2:n)
+
+test('tally pads AC-1 starts still on pond 1 of 5 with a fair par',async()=>{
+  const g=await pads()
+  assert.deepEqual([g.lower,g.action,g.tick,g.slide,g.settle,g.hold],[true,undefined,undefined,true,600,600])
+  assert.deepEqual(g.pars,[4,5,6,6,7])
+  for(let k=0;k<40;k++){
+    const s=g.create()
+    assert.deepEqual([s.phase,s.pond,s.at,s.jumps,s.score,s.extra,s.trail.length],['running',0,20,0,0,0,0])
+    assert.equal(s.pads.length,25)
+    assert.equal(s.pads[4],0,'the flower has no number')
+    assert.ok(s.pads.every((n,i)=>i===4||n>=1&&n<=3),s.pads.join())
+    assert.equal(s.par,4)
+    assert.equal(g.least(s.pads),4)
+  }
+  // Every pond has its own par, also when the search runs out and a fixed pond steps in.
+  for(let k=0;k<5;k++){
+    assert.equal(g.least(g.level(k)),g.pars[k],'pond '+k)
+    assert.equal(g.least(fixed(Array(20000).fill(0),()=>g.level(k))),g.pars[k],'fixed pond '+k)
+  }
+})
+
+test('tally pads AC-2 the frog jumps exactly its pad number in a straight line and counts once',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  assert.deepEqual(g.reach(s.pads,20),[null,10,22,null],'left and down leave the pond')
+  g.move(s,'pick',4)
+  assert.deepEqual([s.at,s.jumps,s.note],[20,0,'far'],'a pad out of reach only explains')
+  g.move(s,'pick',15)
+  assert.deepEqual([s.at,s.jumps,s.note],[20,0,'far'],'the pad next door is not two away')
+  g.move(s,'pick',20)
+  assert.deepEqual([s.at,s.jumps,s.note],[20,0,'here'])
+  g.move(s,'pick',10)
+  assert.deepEqual([s.at,s.jumps,s.trail],[10,1,[20]])
+  g.move(s,'pick','left')
+  assert.deepEqual([s.at,s.jumps,s.note],[10,1,'edge'],'a jump out of the pond is refused')
+  g.move(s,'pick','right')
+  assert.deepEqual([s.at,s.jumps,s.trail],[12,2,[20,10]])
+})
+
+test('tally pads AC-2 undo goes back one pad and counts as a jump',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  g.move(s,'undo')
+  assert.deepEqual([s.at,s.jumps,s.note],[20,0,'none'])
+  g.move(s,'pick',22)
+  g.move(s,'pick','undo')
+  assert.deepEqual([s.at,s.jumps,s.note,s.trail],[20,2,'undo',[]])
+  assert.equal(s.score,0,'still within par')
+})
+
+test('tally pads AC-2 landing on the flower opens the next pond, the fifth one wins once',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  assert.equal(s.par,4)
+  g.move(s,'pick',22)
+  g.move(s,'undo')
+  for(const at of [10,12,2,4]) g.move(s,'pick',at)
+  assert.deepEqual([s.pond,s.at,s.jumps,s.extra,s.score,s.phase],[1,20,0,2,2,'running'])
+  assert.deepEqual(s.cleared,{jumps:6,par:4})
+  assert.equal(g.least(s.pads),5,'pond 2 has par 5')
+  for(let k=1;k<4;k++){
+    pond(g,s,steps)
+    for(const at of [10,12,2,4]) g.move(s,'pick',at)
+    assert.equal(s.pond,k+1)
+  }
+  pond(g,s,steps)
+  for(const at of [10,12,2]) g.move(s,'pick',at)
+  g.move(s,'pick',1)
+  assert.equal(s.at,2)
+  assert.equal(s.score,2)
+  g.move(s,'pick','up')
+  assert.equal(s.note,'edge')
+  g.move(s,'pick','right')
+  assert.deepEqual([s.phase,s.score,s.extra,s.pond],['won',2,2,4])
+  for(const [a,c] of [['pick',2],['undo'],['pick','left'],['new']]) g.move(s,a,c)
+  assert.deepEqual([s.phase,s.score,s.at],['won',2,4])
+  assert.equal(g.display(s,k=>k),'연못 5/5 · 2번 더')
+})
+
+test('tally pads AC-2 jumps past par raise the score live',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  for(let k=0;k<2;k++){ g.move(s,'pick',22); g.move(s,'undo') }
+  assert.deepEqual([s.jumps,s.score],[4,0])
+  g.move(s,'pick',22)
+  assert.deepEqual([s.jumps,s.score],[5,1])
+})
+
+test('tally pads AC-2 a pad with nowhere to go says to undo',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps.map((n,i)=>i===12?3:n))
+  g.move(s,'pick',10)
+  g.move(s,'pick',12)
+  assert.deepEqual(g.reach(s.pads,12),[null,null,null,null])
+  assert.equal(g.stuck(s),true)
+  assert.match(g.message(s,k=>k),/막혔어요.*되돌리기/)
+  assert.match(g.message(s,(_,e)=>e),/Stuck.*Undo/)
+  g.move(s,'undo')
+  assert.equal(g.stuck(s),false)
+})
+
+test('tally pads AC-2 bad input changes nothing',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  for(const [a,c] of [['pick',-1],['pick',25],['pick',2.5],['pick','10'],['pick',null],['pick','north'],['start'],['left'],['flap'],['pad',3],['drop']]){
+    const before=JSON.stringify(s)
+    g.move(s,a,c)
+    assert.equal(JSON.stringify(s),before,a+' '+c)
+  }
+})
+
+test('tally pads AC-3 arrows and WASD jump, Backspace undoes, other keys are free',async()=>{
+  const g=await pads(),s=g.create()
+  const key=code=>g.key({code,key:code,target:{}},s)
+  assert.deepEqual(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','KeyA','KeyW','KeyD','KeyS'].map(key),['left','up','right','down','left','up','right','down'])
+  assert.equal(key('Backspace'),'undo')
+  assert.equal(key('Delete'),'undo')
+  for(const code of ['Digit1','Enter','Space','KeyP','Tab','Escape']) assert.equal(key(code),undefined,code)
+})
+
+test('tally pads AC-1 labels, display, units and hints in both languages',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'연못 1/5 · 0번 더')
+  assert.equal(g.display(s,en),'Pond 1/5 · +0 jumps')
+  assert.deepEqual([g.units(0,ko),g.units(1,en),g.units(3,en),g.units(3,ko)],['0번 더','1 extra jump','3 extra jumps','3번 더'])
+  assert.match(g.message(s,ko),/수만큼/)
+  assert.match(g.message(s,en),/number/)
+  const html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick="/g)||[]).length,25)
+  assert.match(html,/aria-label="5줄 1칸 · 2칸 뛰는 연잎 · 개구리가 있어요"/)
+  assert.match(html,/aria-label="3줄 1칸 · 2칸 뛰는 연잎 · 뛸 수 있어요"/)
+  assert.match(html,/aria-label="1줄 5칸 · 꽃 연잎, 도착"/)
+  assert.match(g.paint(s,en),/aria-label="Row 5, pad 1 · jumps 2 · the frog is here"/)
+  assert.match(html,/연못 1 \/ 5 · 0번 뜀 · 최소 4번/)
+  assert.doesNotMatch(html,/class="pad[^"]*"[^>]*disabled/,'every pad answers a tap')
+  g.move(s,'pick',4)
+  assert.match(g.message(s,ko),/못 가요/)
+  g.move(s,'pick','down')
+  assert.match(g.message(s,ko),/연못 밖/)
+  g.move(s,'undo')
+  assert.match(g.message(s,ko),/되돌릴/)
+  for(const at of [10,12,2,4]) g.move(s,'pick',at)
+  assert.match(g.message(s,ko),/연못 1 건넜어요/)
+  assert.match(g.message(s,en),/Pond 1 crossed/)
+  s.phase='won'
+  assert.match(g.paint(s,ko),/class="pad[^"]*"[^>]*disabled/)
+  assert.equal(g.result(s,ko),'모든 연못을 최소로 건넜어요!')
+  s.score=3
+  assert.equal(g.result(s,en),'3 jumps over par')
+  assert.equal(g.result(s,ko),'최소보다 3번 더 뛰었어요')
+  s.score=0
+  assert.equal(g.result(s,en),'Every pond at par!')
+})
+
+test('tally pads AC-2 a repeated note is read again',async()=>{
+  const g=await pads(),s=pond(g,g.create(),steps)
+  g.move(s,'pick',4)
+  const a=g.message(s,k=>k)
+  g.move(s,'pick',4)
+  assert.notEqual(g.message(s,k=>k),a)
 })
