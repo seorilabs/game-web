@@ -1,4 +1,4 @@
-"""Seventeen games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Eighteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -49,7 +49,8 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'acorn-peek':('38 squirrels fed','다람쥐 38마리'),'grove-slide':('288 moves','288번 이동'),
   'meadow-bloom':('Moves 22 / 25','이동 22 / 25'),'treetop-planks':('Floor 30 · 60 pts','30층 · 60점'),
   'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44'),
-  'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점')}
+  'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점'),
+  'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더')}
 
 
 def still(browser,name):
@@ -109,7 +110,9 @@ def fixtures():
                # One fixed riverbank; the test reads the cairns from the board and sorts them.
                'brook-cairns':[.3,.7,.1,.9,.5,.2,.8,.6,.4]*60,
                # The first two tiles are cells in one row; the rest land in fixed spots.
-               'life-ladder':[.05,.5,.1,.5]+[.3,.5,.7,.2,.95,.6,.5,.4]*40}
+               'life-ladder':[.05,.5,.1,.5]+[.3,.5,.7,.2,.95,.6,.5,.4]*40,
+               # Fixed pad numbers for the first tries; the test reads each pond from the board and crosses it.
+               'tally-pads':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85]*80}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/').at(-2)]
         if(!seq)return
@@ -283,7 +286,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all seventeen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all eighteen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -2072,6 +2075,175 @@ def ladder(browser,name):
     context.close()
     print(name,'PASS life ladder strokes, buttons, keys, blocked way, language, loss, win, new round, record and blocked storage',flush=True)
 
+
+def hops(pads,at):
+    """Pads the frog can reach from at: left, up, right, down, None off the pond."""
+    n=pads[at]
+    x,y=at%5,at//5
+    return [y*5+x-n if x-n>=0 else None,(y-n)*5+x if y-n>=0 else None,
+            y*5+x+n if x+n<5 else None,(y+n)*5+x if y+n<5 else None]
+
+
+def crossing(pads,at):
+    """The fewest pads from at to the flower, found breadth first."""
+    back={at:None}
+    queue=[at]
+    for here in queue:
+        if here==4:
+            break
+        for nxt in hops(pads,here):
+            if nxt is not None and nxt not in back:
+                back[nxt]=here
+                queue.append(nxt)
+    assert 4 in back,(pads,at)
+    path=[4]
+    while back[path[-1]] is not None:
+        path.append(back[path[-1]])
+    return path[::-1][1:]
+
+
+WAYS=('ArrowLeft','ArrowUp','ArrowRight','ArrowDown')
+
+
+def tally(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    pad=lambda n:tab('#mini-board [data-pick="'+str(n)+'"]')
+    board=lambda:tab('#mini-board .pond')
+    pads=lambda:[int(c) for c in board().get_attribute('data-pads').split(',')]
+    at=lambda:int(board().get_attribute('data-at'))
+    pond=lambda:int(board().get_attribute('data-pond'))
+    way=lambda a,b:WAYS[hops(pads(),a).index(b)]
+    p.goto(BASE+'/play/tally-pads/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(25)
+    start=pads()
+    assert at()==20 and start[4]==0 and pond()==0
+    expect(tab('#score')).to_contain_text('연못 1/5 · 0번 더')
+    expect(tab('#help')).to_contain_text('수만큼')
+    expect(tab('.tally-head')).to_contain_text('최소 4번')
+    p.wait_for_timeout(600)
+    assert pads()==start and at()==20,'nothing moves before the first tap'
+    assert tab('.reach').count()>=1
+    # The flower pad is as square as every other pad (review 3: a shared class name squeezed it).
+    sizes=[pad(n).bounding_box() for n in (3,4,9)]
+    assert all(abs(b['width']-sizes[0]['width'])<1 and abs(b['height']-sizes[0]['height'])<1 for b in sizes),sizes
+    capture(p,name+'-tally-ready')
+    # A pad out of reach only explains; a lit pad takes the frog there.
+    pad(4).tap()
+    expect(tab('#help')).to_contain_text('못 가요')
+    assert at()==20
+    path=crossing(start,20)
+    pad(path[0]).tap()
+    expect(board()).to_have_attribute('data-at',str(path[0]))
+    expect(tab('.tally-head')).to_contain_text('1번 뜀')
+    # The language changes and the frog stays.
+    tab('#language').click()
+    expect(tab('.tally-head')).to_contain_text('1 jump')
+    assert at()==path[0]
+    tab('#language').click()
+    # Undo goes back and counts.
+    tab('[data-act="undo"]').tap()
+    expect(board()).to_have_attribute('data-at','20')
+    expect(tab('.tally-head')).to_contain_text('2번 뜀')
+    expect(tab('#help')).to_contain_text('되돌렸어요')
+    # A held arrow key jumps once, Backspace undoes.
+    tab('#mini-board').focus()
+    key=way(20,path[0])
+    for _ in range(3):
+        p.keyboard.down(key)
+    p.keyboard.up(key)
+    expect(board()).to_have_attribute('data-at',str(path[0]))
+    expect(tab('.tally-head')).to_contain_text('3번 뜀')
+    p.keyboard.press('Backspace')
+    expect(board()).to_have_attribute('data-at','20')
+    # A held Enter on a focused lit pad jumps once.
+    pad(path[0]).focus()
+    for _ in range(3):
+        p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(board()).to_have_attribute('data-at',str(path[0]))
+    expect(tab('.tally-head')).to_contain_text('5번 뜀')
+    for n in path[1:]:
+        pad(n).tap()
+    expect(board()).to_have_attribute('data-pond','1')
+    expect(tab('#help')).to_contain_text('연못 1 건넜어요')
+    expect(tab('#score')).to_contain_text('연못 2/5 · 4번 더')
+    capture(p,name+'-tally-next')
+    for k in range(1,4):
+        for n in crossing(pads(),20):
+            pad(n).tap()
+        expect(board()).to_have_attribute('data-pond',str(k+1))
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the flower must not press the result dialog that opens under the finger.
+    path=crossing(pads(),20)
+    for n in path[:-1]:
+        pad(n).tap()
+    pad(4).scroll_into_view_if_needed()
+    box=pad(4).bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/tally-pads/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('최소보다 4번 더')
+    capture(p,name+'-tally-result')
+    p.wait_for_timeout(400)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('연못 1/5 · 0번 더')
+    expect(tab('#best')).to_contain_text('4번 더')
+    p.reload()
+    expect(tab('#best')).to_contain_text('4번 더')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('4 extra jumps')
+    tab('#language').click()
+    # A new round on a narrow screen, crossed at par with the keyboard, lowers the best score to 0.
+    p.set_viewport_size({'width':320,'height':568})
+    layout(p)
+    tab('#mini-board').focus()
+    for k in range(5):
+        path=crossing(pads(),20)
+        last=20
+        for n in (path if k<4 else path[:-1]):
+            p.keyboard.press(way(last,n))
+            last=n
+        if k<4:
+            expect(board()).to_have_attribute('data-pond',str(k+1))
+    # A quick second Enter on the flower does not press Play again on the result dialog.
+    pad(4).focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(120)
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(200)
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#result')).to_contain_text('모든 연못을 최소로')
+    layout(p)
+    p.wait_for_timeout(600)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text('0번 더')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('연못 1/5 · 0번 더')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    pad(crossing(pads(),20)[0]).tap()
+    expect(tab('.tally-head')).to_contain_text('1번 뜀')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS tally pads first jump, far pad, undo, keys, language, five ponds, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -2090,5 +2262,6 @@ if __name__=='__main__':
                 burrow(browser,engine.name)
                 cairns(browser,engine.name)
                 ladder(browser,engine.name)
+                tally(browser,engine.name)
             finally:
                 browser.close()

@@ -24,6 +24,7 @@
 | 2026-12-29 | [삼국지 오토체스 v2](2026-12-29-three-kingdoms/design.md) · [테스트 계획](2026-12-29-three-kingdoms/test-plan.json) | 나무 장수와 10×10 전장 | [1411cce](https://github.com/seorilabs/game-web/commit/1411ccea61264550a388033a699ae2dc5b554283) 사용자 승인, 웹 공개까지 | [구현과 검수 #27](https://github.com/seorilabs/game-web/issues/27) |
 | 2026-12-29 | [앰버워치 웹 정식판](2026-12-29-amberwatch/design.md) · [테스트 계획](2026-12-29-amberwatch/test-plan.json) | 기존 게임과 시안 유지 | 사용자가 game-web 정식판 공개를 직접 지시 | [구현과 검수 #29](https://github.com/seorilabs/game-web/issues/29) |
 | 2026-12-29 | [데뷔 옷장 작업실 v1](2026-12-29-debut-studio/design.md) · [테스트 계획](2026-12-29-debut-studio/test-plan.json) | 설계와 네 테마 승인 | [30229a2](https://github.com/seorilabs/game-web/commit/30229a26bfa1ec2d3abba1d6679e1982dd12b38a) 소유자 세션에서 웹 공개까지 승인 | [구현과 검수 #33](https://github.com/seorilabs/game-web/issues/33) |
+| 2026-12-30 | [연잎 셈뛰기](2026-12-30-mini-tally-pads/design.md) · [테스트 계획](2026-12-30-mini-tally-pads/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #35](https://github.com/seorilabs/game-web/pull/35) |
 
 ## 예약 작업 미니게임의 공개 승인
 
