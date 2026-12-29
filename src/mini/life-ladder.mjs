@@ -68,8 +68,8 @@ const wayName=(i,t)=>t(ways[i][0]+' 밀기','Slide '+ways[i][1])
 export default {
   // Arrow keys come through the common key hook that turn games opt into.
   slide:true,
-  // A stroke on the board counts as one slide, and a lost round still keeps its points.
-  swipe:true,
+  // A stroke on the tiles counts as one slide, and a lost round still keeps its points.
+  swipe:'.field',
   points:true,
   // The round can end under a finger on the arrow buttons, so the result dialog waits out a quick second press.
   settle:600,
@@ -105,20 +105,24 @@ export default {
   note:s=>s.joined&&Math.round(330*2**(s.joined/6)),
   display:(s,t)=>points(s.score,t),
   units:points,
-  result:(s,t)=>t(`${name(s.top,t)}까지 · `,`Up to ${name(s.top,t)} · `)+points(s.score,t),
+  // Two lines, so a narrow dialog never breaks the points in the middle.
+  result:(s,t)=>t(`${name(s.top,t)}까지`,`Reached the ${name(s.top,t)}`)+'\n'+points(s.score,t),
+  why:(s,t)=>s.phase==='lost'?t('빈칸도, 합칠 짝도 없어요.','No empty spot and no pair left to join.'):'',
   message(s,t){
-    // Every other press adds an invisible mark so the live hint is read again for a repeated direction.
+    // Every other slide adds an invisible mark so the live hint is read again even when its words stay the same.
+    const again=s.moves%2?'\u200b':''
     if(s.stuck!==null) return t(`${ways[s.stuck][0]}는 움직일 그림이 없어요. 다른 쪽으로 밀어 보세요.`,
       `Nothing can move ${ways[s.stuck][1]}. Try another direction.`)+(s.nudge%2?'':'\u200b')
     if(!s.moves){
       const fine=globalThis.matchMedia?.('(pointer:fine)').matches
-      return fine?t('방향키를 누르거나 판을 끌어 보세요. 같은 그림 둘이 만나면 다음 단계가 돼요.','Press an arrow key or drag the board. When two of the same picture meet, they become the next step.')
-        :t('판을 밀어 보세요. 같은 그림 둘이 만나면 다음 단계가 돼요.','Swipe the board. When two of the same picture meet, they become the next step.')
+      return fine?t('방향키를 누르거나 판을 끌어 보세요. 같은 그림 둘이 만나면 다음 단계가 돼요.','Press an arrow key or drag the board. When two matching pictures meet, they become the next step.')
+        :t('판을 밀어 보세요. 같은 그림 둘이 만나면 다음 단계가 돼요.','Swipe the board. When two matching pictures meet, they become the next step.')
     }
-    if(s.top===GOAL-1) return t(`${name(s.top,t)} 둘을 합치면 ${name(GOAL,t)}이에요!`,`Join two ${kind(s.top).many} to make the ${name(GOAL,t)}!`)
-    if(s.fresh) return t(`새 단계: ${name(s.top,t)}! 둘을 합치면 무엇이 될까요?`,`New step: ${name(s.top,t)}! What will two of them make?`)
     const n=empty(s).length
-    return t(`${name(s.top,t)} 둘을 합치면 새 단계가 열려요 · 빈칸 ${n}개`,`Join two ${kind(s.top).many} to open a new step · ${n} empty spot${n===1?'':'s'}`)
+    if(!n) return t('빈칸이 없어요! 같은 그림 둘을 합쳐 자리를 만드세요. 합칠 짝도 없으면 끝나요.','No empty spots! Join a pair to make room. The round ends when no pair is left.')+again
+    if(s.top===GOAL-1) return t(`${name(s.top,t)} 둘을 합치면 ${name(GOAL,t)}이에요!`,`Join two ${kind(s.top).many} to make the ${name(GOAL,t)}!`)+again
+    if(s.fresh) return t(`새 단계: ${name(s.top,t)}! 둘을 합치면 무엇이 될까요?`,`New step: ${name(s.top,t)}! What will two of them make?`)+again
+    return t(`${name(s.top,t)} 둘을 합치면 새 단계가 열려요 · 빈칸 ${n}개`,`Join two ${kind(s.top).many} to open a new step · ${n} empty spot${n===1?'':'s'}`)+again
   },
   paint(s,t){
     return `<div class="life">

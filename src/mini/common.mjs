@@ -80,7 +80,7 @@ function end(){
     id==='mines'?t('지뢰를 밟았어요','You hit a mine'):t('이번 판 끝!','Game over')
   // The score badge sits above the board, so a longer ending belongs in the dialog only.
   el('result').textContent=(game.result??game.display)(state,t)
-  el('summary').textContent=stat.best===null?'':t('최고 기록 ','Best ')+value(stat.best)
+  el('summary').textContent=[game.why?.(state,t),stat.best===null?'':t('최고 기록 ','Best ')+value(stat.best)].filter(Boolean).join('\n')
   if(first){ dialog.showModal(); opened=performance.now() }
 }
 
@@ -116,7 +116,7 @@ function renderControls(){
   }
 }
 function help(){
-  if(done()) return el('outcome').textContent
+  if(done()) return [el('outcome').textContent,game.why?.(state,t)].filter(Boolean).join(' ')
   if(game.message) return game.message(state,t)
   if(id==='pairs') return ''
   if(id==='snake') return t('방향키나 화면 버튼을 누르거나 판 위에서 밀어 보세요.','Use the arrow keys, buttons or swipe on the board.')
@@ -299,14 +299,17 @@ board.addEventListener('pointermove',e=>{
   swipe=[e.clientX,e.clientY]
 })
 
-// Games with swipe take one move from each stroke on the board, however long it is; buttons on the board keep their taps.
+// Games with swipe name the part of the board that takes strokes: each stroke is one move, however long it is.
+// That part turns off scrolling (touch-action), so a finger anywhere else still scrolls the page and moves nothing.
 if(game.swipe){
   let from=null
   board.addEventListener('pointerdown',e=>{
-    from=e.isPrimary&&e.button===0&&!e.target.closest('button')?[e.clientX,e.clientY]:null
+    from=e.isPrimary&&e.button===0&&e.target.closest(game.swipe)?[e.clientX,e.clientY]:null
   })
   window.addEventListener('pointermove',e=>{
     if(!from||!e.isPrimary) return
+    // The release can get lost, for example to a system menu; a pointer that is no longer down draws nothing.
+    if(!(e.buttons&1)){ from=null; return }
     const dx=e.clientX-from[0],dy=e.clientY-from[1]
     if(Math.max(Math.abs(dx),Math.abs(dy))<20) return
     from=null

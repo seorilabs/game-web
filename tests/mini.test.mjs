@@ -2156,7 +2156,7 @@ test('life ladder AC-1 starts still with two low tiles and nothing merged',async
   }
   const s=g.create()
   assert.match(g.message(s,ko=>ko),/같은 그림 둘/)
-  assert.match(g.message(s,(_,en)=>en),/two of the same/i)
+  assert.match(g.message(s,(_,en)=>en),/two matching pictures/i)
 })
 
 test('life ladder AC-2 a slide packs every row to the wall and joins each pair once',async()=>{
@@ -2226,8 +2226,9 @@ test('life ladder AC-2 two humans make the astronaut, win once and end the round
   const after=JSON.stringify(s)
   g.move(s,'pick',RIGHT)
   assert.equal(JSON.stringify(s),after)
-  assert.match(g.result(s,ko=>ko),/우주인까지 · 2,148점/)
-  assert.match(g.result(s,(_,en)=>en),/astronaut · 2,148 pts/i)
+  assert.equal(g.result(s,ko=>ko),'우주인까지\n2,148점')
+  assert.equal(g.result(s,(_,en)=>en),'Reached the astronaut\n2,148 pts')
+  assert.equal(g.why(s,ko=>ko),'')
 })
 
 test('life ladder AC-2 the round ends only when the board is full and no two neighbors match',async()=>{
@@ -2240,10 +2241,14 @@ test('life ladder AC-2 the round ends only when the board is full and no two nei
   g.move(lost,'pick',UP)
   assert.equal(JSON.stringify(lost),after)
   assert.match(g.result(lost,ko=>ko),/도마뱀까지/)
+  assert.match(g.why(lost,ko=>ko),/빈칸도, 합칠 짝도/)
+  assert.match(g.why(lost,(_,en)=>en),/no pair left/)
   // The same board with a pair left in one column goes on.
   const open=calmly(()=>{ const s=tray(g.create(),[3,4,3,4, 4,3,4,3, 1,4,3,4, 3,4,5,0]); g.move(s,'pick',RIGHT); return s })
   assert.equal(open.tiles.length,16)
   assert.equal(open.phase,'running')
+  assert.match(g.message(open,ko=>ko),/빈칸이 없어요!/)
+  assert.match(g.message(open,(_,en)=>en),/No empty spots!/)
 })
 
 test('life ladder AC-2 whole rounds keep every rule until they end',async()=>{
@@ -2321,12 +2326,16 @@ test('life ladder AC-3 a long round asks before it is thrown away, a new one doe
 test('life ladder AC-3 swipes, points on a loss and merge notes are only for games that opt in',async()=>{
   const common=files('src/mini/common.mjs'),g=await ladder()
   assert.match(common,/if\(game\.swipe\)/)
+  // Strokes count only where scrolling is off, and only while the pointer is down.
+  assert.match(common,/e\.target\.closest\(game\.swipe\)/)
+  assert.match(common,/if\(!\(e\.buttons&1\)\)/)
+  assert.match(files('play/life-ladder/index.html'),/\.field \{[^}]*touch-action:none/)
   assert.match(common,/win\|\|game\.action\|\|game\.points/)
   assert.match(common,/game\.note\?\.\(state\)/)
-  assert.deepEqual([g.swipe,g.points],[true,true])
+  assert.deepEqual([g.swipe,g.points],['.field',true])
   for(const id of ids.filter(id=>id!=='life-ladder')){
     const other=await load(id)
-    assert.deepEqual([other.swipe,other.points,other.note],[undefined,undefined,undefined],id)
+    assert.deepEqual([other.swipe,other.points,other.note,other.why],[undefined,undefined,undefined,undefined],id)
   }
   const s=tray(g.create(),[1,1,0,0,...Array(12).fill(0)])
   g.move(s,'pick',LEFT)
@@ -2337,4 +2346,26 @@ test('life ladder AC-3 swipes, points on a loss and merge notes are only for gam
   tray(s,[0,8,0,0,...Array(12).fill(0)])
   g.move(s,'pick',LEFT)
   assert.ok(!g.note(s),'a slide without a merge is quiet')
+})
+
+test('life ladder AC-1 review fix: the live hint is read again after every slide, even with the same words',async()=>{
+  const g=await ladder()
+  for(const top of [4,10]){
+    const s=tray(g.create(),[top,0,1,0,...Array(12).fill(0)],{moves:9})
+    let last=g.message(s,ko=>ko)
+    for(let k=0;k<6;k++){
+      const moves=s.moves
+      calmly(()=>g.move(s,'pick',k%2?LEFT:RIGHT))
+      if(s.moves===moves) continue
+      assert.notEqual(g.message(s,ko=>ko),last)
+      last=g.message(s,ko=>ko)
+    }
+  }
+})
+
+test('life ladder AC-1 review fix: the cover keeps its pictures inside the strip that home cards show',()=>{
+  // Cards crop the 360 by 300 cover to 2:1 at the narrowest, which leaves 60 to 240 from top to bottom.
+  const tiles=[...files('assets/life-ladder.svg').matchAll(/<g transform="translate\((\d+) (\d+)\)"><rect y="(\d+)" width="(\d+)"/g)].map(m=>m.slice(1).map(Number))
+  assert.equal(tiles.length,8)
+  for(const [x,y,drop,size] of tiles) assert.ok(y>=60&&y+drop+size<=240&&x>=0&&x+size<=360,[x,y,size].join())
 })

@@ -1845,12 +1845,21 @@ def ladder(browser,name):
         stroke(dx,dy,20)
         cells=check(cells,points,i)
         points=score()
-    # A stroke that starts on an arrow button is left to the button.
-    box=way(1).bounding_box()
-    p.mouse.move(box['x']+8,box['y']+8)
-    p.mouse.down()
-    p.mouse.move(box['x']+8,box['y']-120,steps=5)
-    p.mouse.up()
+    # A stroke that starts outside the tiles, on an arrow button, the ladder or the frame, moves nothing.
+    for part in ('[data-pick="1"]','.ladder','#mini-board'):
+        box=tab(part).first.bounding_box()
+        for dy in (-120,90):
+            p.mouse.move(box['x']+3,box['y']+3)
+            p.mouse.down()
+            p.mouse.move(box['x']+3,box['y']+3+dy,steps=5)
+            p.mouse.up()
+            assert grid()==cells,part
+    # A release that got lost leaves no stroke behind for a pointer that is no longer down.
+    tab('.field').evaluate('''f=>{
+      const send=(type,x,buttons)=>f.dispatchEvent(new PointerEvent(type,{bubbles:true,isPrimary:true,button:0,buttons,clientX:x,clientY:300}))
+      send('pointerdown',100,1); for(const x of [140,180,60]) send('pointermove',x,0)
+      send('pointermove',200,1)
+    }''')
     assert grid()==cells
     # The arrow buttons, keys and WASD do the same; focus stays on the button.
     i=movable(cells)
@@ -1937,6 +1946,16 @@ def ladder(browser,name):
         p.wait_for_timeout(200)
         check(cells,0,i)
         assert p.evaluate('scrollY')==at
+        # The same quick flick on the ladder scrolls the page and moves no tile.
+        cells=grid()
+        box=tab('.ladder').bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        touch('touchStart')
+        for k in range(1,9): touch('touchMove',k*(-30 if at<100 else 30))
+        touch('touchEnd')
+        p.wait_for_timeout(300)
+        assert p.evaluate('scrollY')!=at
+        assert grid()==cells
         p.set_viewport_size({'width':390,'height':844})
     p.close()
 
@@ -1960,13 +1979,14 @@ def ladder(browser,name):
     p.wait_for_timeout(200)
     expect(tab('dialog')).to_be_visible()
     expect(tab('#outcome')).to_contain_text('이번 판 끝')
-    expect(tab('#result')).to_have_text('원숭이까지 · 4,820점')
-    expect(tab('#summary')).to_contain_text('4,820점')
+    assert tab('#result').inner_text()=='원숭이까지\n4,820점'
+    assert tab('#summary').inner_text()=='빈칸도, 합칠 짝도 없어요.\n최고 기록 4,820점'
     capture(p,name+'-ladder-lost')
     p.wait_for_timeout(600)
     tab('#inspect').click()
     assert not tab('dialog').is_visible()
     assert len([n for n in grid() if n])==16
+    expect(tab('#help')).to_contain_text('합칠 짝도 없어요')
     # A finished board ignores strokes and keys.
     ended=grid()
     stroke(150,0)
@@ -1982,7 +2002,7 @@ def ladder(browser,name):
     capture(p,name+'-ladder-nearly')
     p.keyboard.press('ArrowUp')
     expect(tab('#outcome')).to_contain_text('성공')
-    expect(tab('#result')).to_have_text('우주인까지 · 20,048점')
+    assert tab('#result').inner_text()=='우주인까지\n20,048점'
     capture(p,name+'-ladder-won')
     p.wait_for_timeout(700)
     tab('dialog .primary').click()

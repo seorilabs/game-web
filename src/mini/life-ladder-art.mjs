@@ -29,7 +29,7 @@ export const kinds=[
     <path d="M70 62Q90 60 95 40Q98 74 72 82Z" fill="#6f9e3f"/><g fill="#5c8733"><rect x="36" y="68" width="12" height="24" rx="5"/><rect x="66" y="68" width="12" height="24" rx="5"/></g><path d="M30 26Q36 62 50 62" stroke="#7fb24a" stroke-width="17" fill="none" stroke-linecap="round"/>
     <ellipse cx="56" cy="65" rx="27" ry="19" fill="#7fb24a"/><g fill="#7fb24a"><rect x="29" y="70" width="12" height="23" rx="5"/><rect x="57" y="70" width="12" height="23" rx="5"/></g><path d="M7 22Q8 8 25 8Q40 8 40 21Q40 33 26 33Q8 34 7 22Z" fill="#7fb24a"/>
     <g fill="#d9ec9c"><circle cx="52" cy="56" r="4.5"/><circle cx="66" cy="57" r="3.6"/><circle cx="60" cy="67" r="3.4"/></g>${eye(25,17,3.8)}<path d="M10 25q6 4 13 2" stroke="#36561a" stroke-width="2.6" fill="none" stroke-linecap="round"/>`},
-  {ko:'새',en:'bird',many:'birds',color:'#ffe9e0',art:`
+  {ko:'파랑새',en:'bird',many:'birds',color:'#ffe9e0',art:`
     <path d="M62 60L96 74L92 84L58 78Z" fill="#275fae"/><path d="M42 88v8M56 88v8" stroke="#c77a16" stroke-width="4" stroke-linecap="round"/><path d="M16 34C18 14 48 8 58 28C64 40 78 48 80 64C80 84 58 92 42 88C22 84 14 60 16 34Z" fill="#3f86dc"/>
     <path d="M24 52C22 70 34 84 48 82C54 70 44 54 24 52Z" fill="#fff4de"/><path d="M44 48Q72 46 80 72Q56 82 46 66Q41 56 44 48Z" fill="#275fae"/><path d="M18 30L3 38L20 43Z" fill="#f6a723"/><path d="M36 14q-2-10 6-12q1 8 4 11Z" fill="#275fae"/>${eye(32,31,4.4)}`},
   {ko:'원숭이',en:'monkey',many:'monkeys',color:'#a8ddc4',art:`
