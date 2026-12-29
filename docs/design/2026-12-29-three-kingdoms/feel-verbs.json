@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "game": "three-kingdoms",
+  "verbs": [
+    { "id": "select", "importance": "small", "anchor": { "kind": "input", "target": "select" } },
+    { "id": "deploy", "importance": "core", "anchor": { "kind": "input", "target": "deploy" } },
+    { "id": "march", "importance": "core", "anchor": { "kind": "input", "target": "march" } },
+    { "id": "promote", "importance": "major", "anchor": { "kind": "sfx", "key_prefix": "promote" }, "window_frames": [0, 57], "why": "승급의 350ms, 150ms, 450ms를 합친 950ms는 초당 60프레임에서 57프레임이다." }
+  ],
+  "sequences": [
+    { "id": "march_transition", "start": { "kind": "phase", "name": "march" }, "end": { "kind": "phase", "name": "combat" }, "budget": "auto" },
+    { "id": "promotion", "start": { "kind": "phase", "name": "promotion_start" }, "end": { "kind": "phase", "name": "promotion_settled" }, "budget": "auto" }
+  ]
+}
