@@ -13,6 +13,10 @@ export function details(p){
  const {hp,attack,range}=stats(p)
  return `<b>${name(p.id)} ${troops.includes(p.id)?'':stars(p)}</b> <span>♥${hp} ⚔${attack}${p.id==='cross'?'×3':''} · ${t('사거리','Range')} ${range}</span><p>${skill(p.id)}</p>`
 }
+function shortName(id){
+ const full=name(id)
+ return full.includes(' ')?full.split(' ').map(word=>word[0]).join(''):full.slice(0,3)
+}
 export function grid(units,selected,game,focus,live){
  const board=new Map(units.filter(q=>q.hp!==0&&q.pos<100).map(p=>[p.pos,p]))
  const legal=game?.phase==='prepare'&&selected&&!selected.side
@@ -30,7 +34,7 @@ export function grid(units,selected,game,focus,live){
   const label=cell(pos)+(p?' '+(side?t('적 ','Enemy '):t('아군 ','Ally '))+name(p.id)+' '+(live?p.hp:soldier?'':stars(p)):'')
   const unit=p?fig(p.id)+(live?`<i class="hp"><i style="width:${100*p.hp/p.max}%"></i></i>${p.shield?'<small class="shield">'+p.shield+'</small>':''}`:
     soldier?'':`<span class="name">${name(p.id)}${p.n>=3?' '+stars(p):''}</span>`):''
-  return `<button class="${classes.filter(Boolean).join(' ')}" tabindex="${focus===pos?0:-1}" data-pos="${pos}" data-label="${p?name(p.id):''}" aria-label="${label}" title="${label}">${unit}</button>`
+  return `<button class="${classes.filter(Boolean).join(' ')}" tabindex="${focus===pos?0:-1}" data-pos="${pos}" data-label="${p?shortName(p.id):''}" aria-label="${label}" title="${label}">${unit}</button>`
  }).join('')
 }
 export function choice(lord,selected,best){
