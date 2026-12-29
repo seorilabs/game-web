@@ -48,6 +48,8 @@ small{font:700 13px/1.3 system-ui;color:var(--g);letter-spacing:0}
 .tile.foe{touch-action:manipulation}
 .tile.open{background-color:#d4f98c52;box-shadow:inset 0 0 0 1px #30633266}
 .tile.goal{box-shadow:inset 0 0 0 3px #fff9ae,inset 0 0 18px #ff9211;background:#ffe884}
+.tile.swap,.reserve-target{background:#ffdf74;box-shadow:inset 0 0 0 2px #8a390e,inset 0 0 0 5px #fff8b9;color:#663010}
+.tile.swap:after{content:"↻";clip-path:none;left:auto;right:0;bottom:0;width:46%;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:#77350a;color:#fff8bc;font-size:min(4cqw,4cqh);line-height:1}
 .tile.goal:before{content:"✦";font-size:min(5cqw,6cqh);color:#b45011}
 .tile.linked .name{border:2px solid #fff1a0;box-shadow:0 0 8px #fff}
 .shield{position:absolute;left:0;bottom:12%;border:1px solid #bef9ff;border-radius:7px 7px 12px 12px;background:#08496c;color:white;padding:0 2px;font-size:clamp(11px,1.8cqh,16px);z-index:4}
@@ -90,6 +92,12 @@ button[aria-pressed=true]:not(.zoom){background:linear-gradient(#fff6b7,#eeb044)
 .lords button,.cards button{touch-action:none}
 .sold{display:grid;place-items:center;background:#001e1959;border-radius:8px;color:#91b7a9}
 .four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.prompt{background:linear-gradient(#fff6cf,#f8dea5);border:1px solid #efb85a;box-shadow:inset 0 0 0 2px #fff3c0,0 2px 3px #001c18;border-radius:8px;padding:9px 6px;color:#38230e;font-size:16px;line-height:1.35;font-weight:800;text-align:center;text-wrap:balance}
+#troops{flex:1.5}
+#troops span{display:inline-block;padding:2px 6px;margin-left:2px;font-size:13px;line-height:1.2;background:#062f28;color:#ffefbf;border-radius:6px}
+#troops.vacant{border:2px solid #ffdf82}
+#troops.vacant span{color:#302000;background:#ffe48a}
+#troops.vacant[aria-pressed=true] span{color:white;background:#126348}
 .tabs button{flex:1;padding-inline:4px;white-space:nowrap}
 #roll,#fill{flex:1.35}
 .bench button{display:flex;align-items:center;flex:1;justify-content:center;gap:2px;padding:0;min-width:0;font-size:12px;overflow-wrap:anywhere;touch-action:none}
@@ -100,8 +108,7 @@ button[aria-pressed=true] small,button[aria-pressed=true] .coin{color:inherit}
 .info b{font-size:19px}
 .info span{font-size:14px}
 .info p{margin-top:5px}
-.prompt,.best{color:#ffe290;font-size:14px;margin-top:7px}
-.best{text-align:center}
+.best{color:#ffe290;font-size:14px;margin-top:7px;text-align:center}
 .tools{margin-top:8px}
 .tools button,.settings button{flex:1}
 .bond{min-height:32px;padding:0;background:none;box-shadow:none;border:0;color:#ffe491;font-size:17px}
@@ -140,13 +147,16 @@ dialog .primary{width:100%}
  h1{text-align:center}
  nav button,.brand,#settings{min-height:34px}
  #panel{gap:6px}
+ .prompt{padding:6px 4px;font-size:15px}
  .lords button{flex-direction:row;padding:4px;gap:2px}
  .lords .figure{width:42px}
  .welcome small,.best,.explain{display:none}
  h2{font-size:20px;margin:2px 0}
- p,.prompt,.info b,.info span{font-size:14px}
+ p,.info b,.info span{font-size:14px}
  .info{padding:4px 0;position:relative}
- .info p,.prompt{margin-top:2px}
+ .info:has(.bond){padding:0;border-bottom:0}
+ .bond{font-size:15px}
+ .info p{margin-top:2px}
  .tools{margin:2px 0;position:absolute;right:0;top:0}
  .tools button{min-height:32px;font-size:12px;padding:2px 5px}
  .info:has(.tools){padding-top:6px}
@@ -154,9 +164,9 @@ dialog .primary{width:100%}
  .info:has(.tools) span{display:block}
  .primary{min-height:46px;font-size:19px}
  .tabs button,.bench button{min-height:36px}
- .cards button{padding:3px 1px;gap:1px;font-size:13px}
- .cards .figure{width:40px}
- .cards .extra{width:52px}
+ .cards button{padding:3px 1px;gap:1px;font-size:14px}
+ .cards .figure{width:36px}
+ .cards .extra{width:48px}
  .bench .figure{width:23px}
  .tile:not(.active) .name{display:none}
  .scene.mag .tile .name{display:block}
@@ -176,13 +186,15 @@ dialog .primary{width:100%}
  main{min-height:320px}
  aside{gap:5px;padding:6px 8px 8px}
  #panel{gap:5px}
+ .prompt{font-size:14px;padding:4px 3px}
+ #troops span{font-size:12px;margin-left:0;padding:2px 4px}
  .info{padding-block:4px}
  [data-phase=choice] .welcome p,.best,.explain{display:none}
  .lords .figure,.cards .figure{width:34px}
  .cards button,.lords button{padding:2px 1px;gap:1px}
  .primary{min-height:43px}
  .place,.badge,.zoom,#count{height:32px;min-height:30px;padding-inline:6px;font-size:12px}
- .info p,.prompt{font-size:13px}
+ .info p{font-size:13px}
  .tools{margin-top:3px}
  .tabs button,.bench button,.tools button{min-height:33px;padding-block:2px}
  .name{display:none}
@@ -193,7 +205,7 @@ dialog .primary{width:100%}
  .cards .figure{width:22px}
  .lords .figure{width:58px}
  .tools{display:inline-flex;float:right}
- .info,.prompt,.info b,.info span{font-size:12px}
+ .info,.info b,.info span{font-size:12px}
  nav button,#settings,.brand{min-height:31px;font-size:12px}
  .primary{min-height:38px;font-size:17px}
 }
@@ -239,9 +251,12 @@ main{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
  .cards button{flex-direction:row;flex-wrap:wrap;padding:0 2px;gap:1px 3px;font-size:12px;min-height:44px}
  .cards button .figure{width:24px}
  .cards button .figure.extra{width:30px}
+ .four button{flex-direction:column;flex-wrap:nowrap;gap:1px;padding:1px}
+ :lang(ko) .four button{display:grid;grid-template-columns:auto 1fr}
+ .four button .figure{grid-row:span 2;width:21px}
+ .four small{white-space:nowrap}
  .cards small{font-size:12px}
- .info p,.prompt{font-size:12px;line-height:1.22}
- .info p,.prompt{margin-top:2px}
+ .info p{font-size:12px;line-height:1.22;margin-top:2px}
  .info:has(.tools) b,.info:has(.tools) span{font-size:12px}
  .info:has(.tools){padding-top:2px}
  .info:has(.tools) span{margin-bottom:4px}
@@ -251,7 +266,15 @@ main{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
  .primary{min-height:40px}
 }
 @media (orientation:landscape) and (max-width:700px){
- main{grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:100%}
+ main{grid-template-columns:minmax(0,1fr) 268px;grid-template-rows:100%}
+ nav{gap:4px}
+ nav button,.brand,#settings{font-size:12px;padding-inline:4px}
+ h1{font-size:14px}
+ .four{gap:4px}
+ :lang(ko) .four button{display:flex}
+ .prompt{padding-inline:2px}
+ .tabs{gap:4px}
+ .tabs button{font-size:13px}
  aside{max-height:none;border-top:0;border-left:2px solid #c68a39}
  .badge,.place,.zoom,#count{font-size:11px}
  .lords button{flex-direction:column;font-size:12px}

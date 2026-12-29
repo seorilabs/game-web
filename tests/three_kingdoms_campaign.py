@@ -31,6 +31,12 @@ def campaign(engine):
   if stage>=2:
    tap('#troops')
    if p.locator('#fill').is_enabled():tap('#fill')
+   if stage in (5,6):
+    tap('#troops')
+    expect(p.locator('.prompt')).to_contain_text('7전')
+   if stage==8:
+    tap('#troops')
+    expect(p.locator('.prompt')).not_to_contain_text('9전')
   if stage==5:
    assert any(u['n']==3 for u in game()['army'])
    p.set_viewport_size({'width':844,'height':390})

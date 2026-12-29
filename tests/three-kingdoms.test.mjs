@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {start,act,enemy,valid,slots,rosters,stats,troops} from '../src/three-kingdoms/army.mjs'
+import {start,act,enemy,valid,slots,rosters,stats,troops,deployment,openSlots} from '../src/three-kingdoms/army.mjs'
 import {fight,bonds} from '../src/three-kingdoms/battle.mjs'
 const piece=(id,pos,n=1)=>({id,pos,n})
 const duels=(ours,theirs)=>fight(ours,theirs).frames
@@ -177,4 +177,28 @@ test('AC-002: Dun counters each attacker once, including adjacent fire damage',(
  const frames=duels(us,foe)
  assert.equal(frames[3].units[5].hp,56)
  assert.equal(frames[3].units[3].hp,frames[2].units[3].hp-3)
+})
+
+test('Deployment guidance only points to usable tiles, even after recall and on a full bench',()=>{
+ const s=game()
+ assert.deepEqual(openSlots(s),{heroes:1,soldiers:0})
+ assert.deepEqual(deployment(s,'guan'),{mode:'place',pos:63})
+ assert.deepEqual(deployment(s,'bow'),{mode:'swap',pos:62})
+ assert.ok(act(s,'troop','bow',62))
+ assert.equal(deployment(s,'bow').mode,'same')
+ assert.ok(act(s,'sell',62))
+ assert.deepEqual(openSlots(s),{heroes:1,soldiers:1})
+ assert.equal(deployment(s,'foot').mode,'place')
+ assert.ok(act(s,'buy','guan',63))
+ assert.equal(deployment(s,'zhang').mode,'poor')
+ s.gold=4
+ s.shop=['zhang','guan','zhao']
+ assert.equal(deployment(s,'guan').mode,'upgrade')
+ assert.deepEqual(deployment(s,'zhang'),{mode:'bench',pos:100})
+ s.army.push(piece('ma',100),piece('zhuge',101),piece('huang',102))
+ assert.equal(deployment(s,'zhang').mode,'full')
+ s.stage=6
+ s.army.push(piece('bow',60),piece('bow',61))
+ assert.equal(openSlots(s).soldiers,3)
+ assert.equal(deployment(s,'bow').mode,'limit')
 })

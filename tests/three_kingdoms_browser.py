@@ -24,6 +24,34 @@ def journey(engine):
   press('#begin')
   assert state()['gold']==2
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  press('#troops')
+  press('[data-troop=bow]')
+  assert p.locator('.goal,.open').count()==0
+  expect(p.locator('.swap')).to_have_attribute('data-pos','62')
+  assert p.locator('.swap').evaluate('e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("button")===e}')
+  press('#language')
+  expect(p.locator('.prompt')).to_contain_text(re.compile('교체|replace',re.I))
+  press('#language')
+  press('.swap')
+  assert sum(u['id']=='bow' for u in state()['army'])==2
+  press('[data-troop=foot]');press('[data-pos="62"]')
+  press('#troops')
+  expect(p.locator('#troops')).to_contain_text(re.compile('가득|Full'))
+  expect(p.locator('.prompt')).to_contain_text(re.compile('2전|Stage 2'))
+  assert '/3' not in p.locator('.cards').inner_text()
+  press('[data-pos="93"]');press('#sell')
+  assert p.locator('#fill').is_enabled()
+  press('#fill')
+  assert p.locator('#fill').is_disabled()
+  press('#generals')
+  press('[data-buy=guan]')
+  expect(p.locator('.goal')).to_have_attribute('data-pos','63')
+  expect(p.locator('.prompt')).to_contain_text('✦')
+  assert p.locator('.prompt').evaluate('''e=>{
+   const r=e.getBoundingClientRect(), panel=document.querySelector('#panel').getBoundingClientRect()
+   return r.top>=panel.top-1 && r.bottom<=panel.bottom+1 && e.scrollWidth<=e.clientWidth+1
+  }''')
+  press('#cancel')
   if w in (390,1280):
    press('[data-buy=guan]');press('#cancel')
    assert state()['gold']==2
@@ -41,8 +69,14 @@ def journey(engine):
    p.reload()
    press('#next')
    assert state()['stage']==2 and state()['gold']==3
+   p.reload()
+   expect(p.locator('#troops')).to_contain_text('1')
+   expect(p.locator('.prompt')).to_contain_text(re.compile('기병|Cavalry',re.I))
    press('#troops')
-   press('[data-troop=horse]');press('[data-pos="69"]')
+   press('[data-troop=horse]')
+   expect(p.locator('.goal')).to_have_attribute('data-pos','69')
+   press('.goal')
+   assert p.locator('#fill').is_disabled()
    assert any(u['id']=='horse' for u in state()['army'])
    press('#settings');press('#restart');press('#confirm')
    expect(p.locator('#start')).to_be_visible()
