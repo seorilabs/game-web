@@ -66,7 +66,6 @@ function instruction(s,heroes,selected,{heroes:room,soldiers}){
  if(mode==='bench')return t('장수 자리가 찼어요. 대기석의 ＋를 누르세요.','Army full. Tap ＋ on the bench.')
  if(mode==='full')return t('대기석도 찼어요. 장수를 먼저 방출하세요.','Bench full. Sell a general first.')
  if(mode==='poor')return t('장수 영입에는 2금이 필요해요.','You need 2 gold to recruit.')
- if(mode==='upgrade')return t('같은 장수예요. 강화를 눌러 합치세요.','Tap Upgrade to combine copies.')
  if(selected?.side)return t('적군입니다. 다른 말을 눌러 살펴보세요.','Enemy unit. Tap another unit to inspect it.')
  if(selected)return t('옮길 칸을 누르세요. 다시 누르면 취소됩니다.','Tap a destination or tap again to cancel.')
  if(soldiers){
@@ -95,16 +94,19 @@ export function shop(s,tab,selected,hint){
  const cards=heroes?s.shop:troops
  const isTroop=troops.includes(selected?.id)
  const owned=selected?.buy&&s.army.find(p=>p.id===selected.id)
- let action='',progress=''
+ let action='',message=hint||instruction(s,heroes,selected,gaps)
  if(owned){
   const next={...owned,n:owned.n+1},st=stats(next)
-  progress=`<p>${next.n}/5　${stars(next)}　♥${stats(owned).hp} → ${st.hp}　⚔${stats(owned).attack} → ${st.attack}</p>`
+  const before=stats(owned)
+  message=`${s.gold<2?t('2금 필요','Need 2 gold'):name(owned.id)} ${next.n}/5 ${stars(next)}
+   <small>♥${before.hp} → ${st.hp}　⚔${before.attack} → ${st.attack}</small>`
   action=`<button id="upgrade" class="gold" ${s.gold<2?'disabled':''}>${t('강화','Upgrade')} ${coin}2</button>`
  }else if(selected?.pos!=null&&!selected.side&&selected.id!==s.lord)
   action=button('sell',isTroop?t('회수','Recall'):t('방출 +1','Sell +1'))
  const troopStatus=gaps.soldiers?t('+'+gaps.soldiers+'명','+'+gaps.soldiers):t('가득','Full')
  const available=rosters[s.lord].slice(1).some(id=>!s.shop.includes(id)&&!s.army.some(p=>p.id===id&&p.n===5))
- return `<div class="prompt" role="status">${hint||instruction(s,heroes,selected,gaps)}</div>
+ return `<div class="prompt"><div role="status">${message}</div>
+ ${selected?`<div class="tools">${action}${button('cancel',t('취소','Cancel'))}</div>`:''}</div>
  <div class="tabs">
  <button id="generals" aria-pressed="${heroes}">${t('장수','Heroes')}</button>
  <button id="troops" aria-pressed="${!heroes}" class="${gaps.soldiers?'vacant':''}">${t('병사','Troops')} <span>${troopStatus}</span></button>
@@ -119,8 +121,7 @@ export function shop(s,tab,selected,hint){
  ${heroes?bench(s,selected?.plan):''}
  <div class="info" aria-live="polite">
  ${selected?details(selected):`<button id="bond" class="bond">${link.length?'◆':'◇'} ${bondName(s.lord)}　ⓘ</button><p class="explain">${tactic(s.lord)}</p>`}
- ${progress}
- ${selected?`<div class="tools">${action}${button('cancel',t('취소','Cancel'))}</div>`:''}</div>`
+ </div>`
 }
 export function results(s){
  const {won,timeout,first,top}=s.outcome

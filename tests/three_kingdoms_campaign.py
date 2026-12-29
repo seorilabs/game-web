@@ -26,6 +26,20 @@ def campaign(engine):
    if any(u['id']==who for u in game()['army']):
     owned=next(u for u in game()['army'] if u['id']==who)
     assert p.locator('.info b').inner_text().count('★')==(owned['n']+1)//2
+    if stage==4 and who=='guan':
+     tap('#language')
+     for w,h in [(844,390),(320,568),(390,844)]:
+      p.set_viewport_size({'width':w,'height':h})
+      for selector in ('#upgrade','#cancel'):
+       assert p.locator(selector).evaluate('''b=>{
+        const r=b.getBoundingClientRect(), panel=document.querySelector('#panel').getBoundingClientRect()
+        const center=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
+        const text=document.createRange()
+        text.selectNodeContents(b)
+        return b.contains(center)&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1&&
+          text.getBoundingClientRect().height<parseFloat(getComputedStyle(b).fontSize)*1.75
+       }'''),(engine.name,w,selector)
+     tap('#language')
     tap('#upgrade')
    else:tap('.goal')
   if stage>=2:

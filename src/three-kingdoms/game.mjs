@@ -75,6 +75,7 @@ function render(){
   actions.innerHTML=button('speed',data.speed+'×')+button('pause',paused?t('계속','Resume'):t('일시정지','Pause'))
  }else if(game.phase==='prepare'){
   panel.innerHTML=shop(game,tab,selected,hint)
+  panel.scrollTop=0
   actions.innerHTML=`<span class="hearts">♥ ${game.hearts}</span><span class="gold" aria-label="${t('금화','Gold')}">◈ ${game.gold}</span>`+button('march',t('출진','Battle')+'　⚔','primary')
  }else{
   panel.innerHTML=results(game)
