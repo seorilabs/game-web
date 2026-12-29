@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나무 장수 전장</title>
+<link rel="preload" href="commanders.webp" as="image">
+<link rel="preload" href="pieces.webp" as="image">
+<link rel="preload" href="courtyard.webp" as="image">
+<style>
+*{box-sizing:border-box}
+:root{--forest:#073c34;--ink:#201710;--ivory:#ffedbf;--g:#f5c56f;--red:#972d1d;--muted:#c4dad0;--rule:#cab77d54;--green:#087c58}
+body{margin:0;color:var(--ivory);font:16px/1.4 "Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;word-break:keep-all;background:#082d29}
+button{touch-action:manipulation;cursor:pointer;color:inherit;font:inherit;font-weight:800;background:transparent;border:0;padding:0}
+button:focus-visible{outline:3px solid white;outline-offset:1px;z-index:9!important}
+main{height:100dvh;min-height:520px;display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,23vw,354px);overflow:hidden}
+.scene{min-height:0;position:relative;isolation:isolate;background:#bb894b url('courtyard.webp') center/100% 100% no-repeat;container-type:size}
+.crest,.footer{position:absolute;z-index:5;width:100%;display:flex;align-items:center;justify-content:space-between;pointer-events:none;padding:0 3%;text-shadow:0 1px 3px #351600}
+.crest{top:0;height:11.6%}.footer{bottom:0;height:11.6%}
+.crest>* , .footer>*{pointer-events:auto}
+.badge,.place,.zoom{box-shadow:inset 0 1px 2px #fff4af85,0 2px 2px #3b1d1399,0 0 0 1px #9e6123;border:2px solid var(--g);background:linear-gradient(#0e5748,#042e2a);border-radius:10px;color:var(--ivory);font-weight:900;display:flex;align-items:center;gap:8px;height:clamp(36px,6.2cqh,60px);padding:0 clamp(10px,1.8cqw,25px);font-size:clamp(14px,2.2cqh,22px)}
+.badge.foe{background:linear-gradient(#aa3522,#671114)}
+.place{position:absolute;left:50%;transform:translateX(-50%);padding-inline:clamp(14px,3.2cqw,38px);height:clamp(42px,7.8cqh,74px);border-radius:22px 9px;font-size:clamp(22px,3.6cqh,34px);letter-spacing:.03em;font-family:Georgia,"AppleMyungjo",serif}
+small{font:700 13px/1.3 system-ui;color:var(--g);letter-spacing:0}
+.gridwrap{position:absolute;inset:12% 3.8% 11.6%;overflow:visible}
+#board{display:grid;position:relative;grid-template:repeat(10,minmax(0,1fr))/repeat(10,minmax(0,1fr));width:100%;height:100%;border:1px solid #724019a1;border-radius:6px;background:#ffdc850f;box-shadow:inset 0 2px 6px #623b2073;container-type:size}
+.tile{position:relative;box-shadow:inset 0 1px 0 #fff1be8f,inset 1px 0 0 #ffefb661,inset -1px -1px 0 #73450c78;border-radius:3px}
+.tile.dark{background:#a9540812}.tile.buffer{background:#76502b24}
+.tile.edge1{border-bottom:2px solid #b53e22a8}.tile.edge2{border-top:2px solid #06754dc4}
+.tile.occupied:hover,.tile.active{box-shadow:inset 0 0 0 2px #fff5ae,inset 0 0 20px #eb7414,inset 0 0 5px #552002;background:#fff35a99}
+.figure{display:block;width:100%;aspect-ratio:3/4;background-image:url('pieces.webp');background-size:400% 300%;background-position:var(--x) var(--y);background-repeat:no-repeat;filter:drop-shadow(1px 2px 1px #36170788);pointer-events:none}
+.figure.more{background-image:url('commanders.webp')}
+.tile .figure{width:min(9.3cqw,8.9cqh);position:absolute;bottom:6%;left:50%;transform:translateX(-50%);z-index:2}
+.tile.troop .figure{width:min(8cqw,7.25cqh);bottom:5%}
+.tile.occupied:before{content:"";position:absolute;bottom:2%;height:20%;background:var(--green);width:64%;left:18%;border:1px solid #fff4ba;border-radius:50%;box-shadow:0 1px 2px #673409b8}
+.tile.foe:before{background:var(--red)}
+.tile.occupied:after{content:"";position:absolute;bottom:6%;left:6%;width:clamp(6px,1cqw,12px);aspect-ratio:4/5;background:#076246;clip-path:polygon(50% 0,100% 14%,94% 69%,50% 100%,6% 69%,0 14%);z-index:3}
+.tile.foe.occupied:after{background:#962911;clip-path:polygon(0 0,50% 14%,100% 0,50% 100%)}
+.name{position:absolute;white-space:nowrap;left:50%;bottom:-9%;z-index:3;transform:translateX(-50%);font-size:clamp(10px,1.9cqh,16px);line-height:1.2;letter-spacing:-.02em;border:1px solid #ffd078;border-radius:6px;color:#fff3ca;background:#064838;box-shadow:0 1px 2px #38160188;padding:1px 6px}
+.foe .name{background:#892417}
+.tile.active .name{background:#ffeb9c;color:var(--ink)}
+.zoom{font-size:15px;min-height:40px;justify-content:center}
+#count{font-size:14px}
+#zone{display:none}
+.scene.mag .gridwrap{overflow:auto;overscroll-behavior:contain;background:#efba6d;border:2px solid #d99a40;border-radius:6px}
+.scene.mag #board{width:max(135%,520px);height:max(140%,520px)}
+.scene.mag #zone{display:block}
+aside{min-width:0;min-height:0;overflow:auto;border-left:3px ridge #e2ad55;background:radial-gradient(ellipse at 40% 1%,#155948,transparent 58%),linear-gradient(150deg,#0c4135,#062821);box-shadow:inset 0 0 12px #011c16;padding:clamp(13px,2.3dvh,32px) clamp(14px,1.4vw,22px);display:flex;flex-direction:column;gap:clamp(12px,2.3dvh,26px)}
+h1,h2,p{margin:0}h1{font-size:clamp(21px,2vw,29px);letter-spacing:-.05em;font-family:"AppleMyungjo","Noto Serif KR",serif;line-height:1.2}
+h2{font-size:14px;line-height:1.25;letter-spacing:.02em;color:var(--g);display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.over{display:block;letter-spacing:.12em;font-size:11px;color:#efca85;margin-bottom:5px;font-weight:800}
+.opts,.friendly{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opt{border:1px solid #c69d59;border-radius:10px;box-shadow:inset 0 0 0 2px #64390c2e,0 3px 1px #001b14;background:linear-gradient(#145348,#072b25);display:flex;flex-direction:column;align-items:center;padding:5px 0 7px;min-height:44px;font-size:15px}
+.opt .figure{width:clamp(43px,6.7dvh,69px);margin-bottom:3px}
+.opt[aria-pressed=true]{color:#492609;background:linear-gradient(160deg,#fff2b7,#ecac46);border-color:#ffe794;box-shadow:0 0 0 1px #ffdf8c,0 2px 0 1px #ad6b23}
+#foeSummary,.summary{color:var(--muted);font-size:14px;margin-top:10px}
+.info{display:flex;align-items:center;gap:10px;border-block:1px solid var(--rule);padding-block:14px;margin-block:auto}
+.info .icon{width:28%;flex:none}
+#who{display:block;font-size:21px;letter-spacing:-.04em}#team{color:var(--g);font-size:13px}
+#why{font-size:14px;color:white;margin:4px 0 0}
+#strategy{font-size:16px}
+.friendly .opt{font-size:14px;justify-content:center;padding:6px 1px}
+#units{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;border-block:1px solid var(--rule);padding-block:12px}
+.unit{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;min-height:44px}
+.unit .figure{width:clamp(34px,5.2dvh,56px)}
+.unit:hover,.unit[aria-pressed=true]{color:white;background:#ffffff19;border-radius:7px}
+.meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.meta b{color:var(--g)}
+@media(max-height:640px) and (orientation:landscape){main{min-height:320px;grid-template-columns:minmax(0,1fr) min(35vw,280px)}aside{gap:12px;padding:12px}.heading,.meta{display:none}.info{padding-block:6px}.info .icon{width:22%}.tile .name{display:none}.crest,.footer{padding-inline:2%}.badge,.place,.zoom{font-size:14px;height:33px;padding-inline:10px}.zoom{min-height:35px}.place{font-size:18px}.badge small{display:none}.summary,#foeSummary{font-size:13px;margin-top:5px}}
+@media(orientation:portrait),(max-width:675px){
+ main{display:grid;grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto;min-height:555px}
+ aside{border:0;border-top:2px solid var(--g);padding:10px max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1.3fr;gap:9px;overflow:visible}
+ .heading,.meta,#foeSummary,.summary{display:none}
+ h2{font-size:13px;margin:0 0 5px}h2 small{display:none}
+ .opts,.friendly{gap:4px}.opt,.friendly .opt{font-size:clamp(12px,3.5vw,16px);white-space:nowrap;padding:3px 0;justify-content:center;min-height:44px;border-radius:7px}.opt .figure{display:none}
+ .info,#units{grid-column:1/-1}.info{padding:6px 0;gap:10px;min-height:68px;margin:0}
+ .info .icon{width:40px}#who{font-size:16px;display:inline;margin-right:6px}#why{margin:0;font-size:14px}#team{font-size:12px}
+ #units{display:flex;padding:0;border:0;justify-content:space-around}.unit{flex:1;flex-direction:row;gap:2px;font-size:13px}.unit .figure{width:28px}
+ .tile:not(.active) .name{display:none}.scene.mag .name{display:block}
+ .tile .figure{width:min(9.7cqw,8.6cqh)}.tile.troop .figure{width:min(8.9cqw,7.5cqh)}
+ .scene:not(.mag) .tile .name{font-size:10px;padding:1px 2px}
+ .badge,.place,.zoom,#count{height:36px;padding:0 8px;font-size:13px;gap:3px;border-radius:8px}
+ .badge small,.place small{display:none}.place{font-size:17px;padding:0 12px;border-radius:14px 5px}
+ .crest,.footer{padding-inline:2.5%}.zoom{min-height:37px}
+ .scene.mag #board{width:max(140%,500px);height:max(130%,510px)}
+}
+@media(orientation:portrait) and (min-width:600px){.opt .figure{display:block;width:40px}.info .icon{width:56px}.opt,.friendly .opt{flex-direction:row;gap:5px}.tile:not(.active) .name{display:block}}
+@media(max-height:645px) and (orientation:portrait){.info .icon{width:32px}aside{gap:6px;padding:6px 9px}.info{min-height:50px}.unit .figure{width:24px}#why{font-size:12px}.footer .zoom,.badge,.place,#count{min-height:31px;height:31px;font-size:12px}}
+@media(max-width:360px){aside{padding-inline:6px;gap:6px}.unit{font-size:12px}.opt,.friendly .opt{font-size:12px}}
+
+.tile.above .name{bottom:auto;top:1%;left:89%;transform:translateX(-58%);font-size:clamp(10px,1.85cqh,14px)}
+.tile.reach:not(.occupied){background:#fff1b182;box-shadow:inset 0 0 0 1px #8b612268}
+.tile.reach.occupied{box-shadow:inset 0 0 0 1px #dab061;background:#fff1b174}
+.tile:not(.occupied){pointer-events:none}
+.tile .name{pointer-events:none}
+#board .tile.touching .figure{width:min(8.5cqw,7.8cqh)}
+#board .tile.troop.touching .figure{width:min(7.8cqw,6.9cqh)}
+@media(orientation:portrait) and (max-width:599px){.scene:not(.mag) .tile.above .name{left:105%}}
+@media(orientation:landscape) and (max-height:495px) and (min-width:676px){
+ aside{gap:7px;padding:9px 10px}.opt .figure{display:none}.opt{padding:0;justify-content:center}
+ #foeSummary,.summary{display:none}.info{min-height:74px}.info .icon{width:36px}
+ .unit .figure{width:30px}#units{padding-block:5px}h2{margin-bottom:5px}h2 small{display:none}
+}
+@media(max-width:359px){.info{height:69px}.info .icon{width:32px}#zone{padding-inline:4px}}
+</style>
+</head>
+<body>
+<main>
+<div class="scene">
+<div class="crest">
+<div class="badge foe"><small>적군</small><span id="army"></span></div>
+<div class="place"><span id="site"></span></div>
+<button id="zoom" aria-pressed="false" class="zoom">＋ 확대</button>
+</div>
+<div class="gridwrap"><div id="board" role="group" aria-label="10열 10행 장수와 병사 배치"></div></div>
+<div class="footer"><div class="badge"><small>아군</small>유비군</div><button class="zoom" id="zone">상대 진영 보기</button><div id="count" class="badge">장수 4 &nbsp; 병사 6</div></div>
+</div>
+<aside>
+<div class="heading"><span class="over">전장 시안　·　10 × 10</span><h1>삼국지 오토체스</h1></div>
+<div><h2>상대 군주 <small>선택해서 비교</small></h2><div class="opts"></div><p id="foeSummary"></p></div>
+<div><h2>아군 진형</h2><div class="friendly"></div><p id="plan" class="summary"></p></div>
+<div class="info" aria-live="polite"><div class="icon"></div><div><b id="who"></b><span id="team"></span><p id="why"></p></div></div>
+<div id="units" aria-label="병종별 위치"></div>
+<div class="meta"><b>배치 미리보기</b><span>말을 눌러 역할 확인</span></div>
+</aside>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const art=['pieces','commanders','courtyard'].map(name=>{const img=new Image();img.src=name+'.webp';return img});
+Promise.all(art.map(image=>image.decode())).then(()=>document.body.dataset.loaded='ready',()=>{
+ document.body.dataset.loaded='failed';
+ document.querySelector('.scene').insertAdjacentHTML('beforeend','<p role="alert">그림을 불러오지 못했습니다. 같은 폴더에 WebP 파일이 있는지 확인하세요.</p>')
+});
+const names=['유비','관우','장비','조운','조조','하후돈','장료','순욱','보병','궁병','연노병','기병','손권','주유','황개','손상향','동탁','여포','화웅','이유'];
+const roles=[
+ '관우와 장비를 앞 양옆에 두면 세 형제가 보호막을 얻습니다.',
+ '언월도를 휘둘러 표적 양옆까지 벱니다.',
+ '처음 맞붙을 때 주변의 적을 끌어들입니다.',
+ '앞길이 열리면 같은 쪽 적 후열을 추격합니다.',
+ '세 번째 공격마다 같은 줄에 선 아군의 공격을 강화합니다.',
+ '받은 공격에 반격합니다. 조조 앞을 지키면 첫 피해가 줄어듭니다.',
+ '창으로 표적 바로 뒤까지 꿰뚫습니다.',
+ '약해진 적을 골라 마무리합니다.',
+ '방패로 첫 일격을 줄이고 적이 뒤로 지나가지 못하게 막습니다.',
+ '다섯 칸까지 활을 쏩니다. 밝은 칸이 사거리입니다.',
+ '세 칸 안에서 세 발 쏘고 한 번 쉽니다. 보병 뒤에선 처음 두 턴 자리를 지킵니다.',
+ '두 칸씩 달립니다. 측면이 비면 그쪽의 적 후열을 쫓습니다.',
+ '주변 아군의 첫 피해를 줄여 전열을 지킵니다.',
+ '황개 뒤에 놓으면 첫 불길이 두 번 더 타오릅니다.',
+ '체력이 절반 이하일 때 더 강하게 공격합니다.',
+ '두 번에 한 번씩 화살을 한 발 더 쏩니다.',
+ '여포와 화웅에게 보호막을 줍니다.',
+ '세 번째 공격마다 표적 양옆에 큰 피해를 줍니다.',
+ '첫 일격으로 방패를 깨고 길을 엽니다.',
+ '멀리서 가장 가까운 적의 이동을 늦춥니다.'
+];
+const enemies=[
+ {lord:4,map:'장판교',ids:[4,5,6,7,8,8,9,10,11,11],spots:[14,24,36,17,32,35,2,16,20,29],line:'하후돈이 조조 앞을 막고 장료가 중앙을 뚫습니다.'},
+ {lord:12,map:'적벽',ids:[12,13,14,15,8,8,9,9,10,11],spots:[15,12,32,27,33,36,1,8,24,39],line:'황개 뒤에 선 주유가 화공을 준비합니다. 오른쪽에는 궁수가 있습니다.'},
+ {lord:16,map:'호로관',ids:[16,17,18,19,8,8,9,10,11,11,8,10],spots:[14,35,33,17,32,37,8,23,30,39,26,21],line:'여포와 화웅이 앞에 섭니다. 여포가 한꺼번에 여럿을 치지 못하게 흩어지세요.'}
+];
+const ours=[0,1,2,3,8,8,9,10,11,11];
+const plans=[
+ ['결의',[74,63,65,71,62,67,93,86,60,69],'유비를 중심으로 관우와 장비를 세워 세 형제에게 보호막을 줍니다.'],
+ ['우회',[84,64,66,79,63,65,92,85,68,69],'오른쪽에 기병과 조운을 모아 적의 빈 측면을 노립니다.'],
+ ['엄호',[85,62,67,71,64,65,94,75,70,78],'보병 뒤에 연노병을 두고 적이 사거리 안에 들어오길 기다립니다.']
+];
+let army=0,formation=0;
+function fig(i){
+ const e=document.createElement('span');e.className='figure'+(i>11?' more':'');
+ e.style.setProperty('--x',(i%4)*100/3+'%');
+ e.style.setProperty('--y',Math.floor(i%12/4)*50+'%');
+ e.setAttribute('aria-hidden','true');return e;
+}
+function display(id,team,index){
+ const shape=index===undefined?[...document.querySelectorAll('.tile[data-unit="'+id+'"]:not(.foe)')].map(e=>Number(e.dataset.at)):[index];
+ const reach=id===9?5:id===10?3:0;
+ document.querySelectorAll('.tile').forEach((cell,n)=>{
+  const within=reach>0 && !shape.includes(n) && shape.some(j=>Math.max(Math.abs(n%10-j%10),Math.abs(Math.floor(n/10)-Math.floor(j/10)))<=reach);
+  cell.classList.toggle('reach',within);
+ });
+ for(const e of document.querySelectorAll('.occupied')){
+ const chosen=index===undefined?Number(e.dataset.unit)===id && (!reach || !e.classList.contains("foe")):Number(e.dataset.at)===index;
+ e.classList.toggle('active',chosen);e.setAttribute('aria-pressed',String(chosen))}
+ document.querySelectorAll('.unit').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(index===undefined && id===8+i)));
+ $('.icon').replaceChildren(fig(id));$('#who').textContent=names[id];$('#team').textContent=team;$('#why').textContent=roles[id]
+}
+function draw(){
+ const foe=enemies[army], plan=plans[formation],board=$('#board'),units=new Map();
+ foe.ids.forEach((id,i)=>units.set(foe.spots[i],id));
+ ours.forEach((id,i)=>units.set(plan[1][i],id));
+ $('#site').textContent=foe.map;$('#army').textContent=names[foe.lord]+'군';$('#foeSummary').textContent=foe.line;$('#plan').textContent=plan[2];
+ document.querySelectorAll('.opts button').forEach((e,i)=>e.setAttribute('aria-pressed',String(i===army)));
+ document.querySelectorAll('.friendly button').forEach((e,i)=>e.setAttribute('aria-pressed',String(i===formation)));
+ board.replaceChildren();
+ for(let n=0;n<100;n++){
+  const id=units.get(n),enemy=n<40,row=Math.floor(n/10),col=n%10;
+  const tile=document.createElement(id===undefined?'div':'button');
+  tile.className='tile'+((row+col)%2?' dark':'')+(enemy?' foe':'')+(['','','',' edge1',' buffer',' buffer',' edge2'][row]||'');
+  if(id!==undefined){
+   const troop=id>=8&&id<=11,team=enemy?names[foe.lord]+'군':'유비군';
+   tile.className+=' occupied'+(troop?' troop':'')+(units.has(n+10)?' above':'')+(units.has(n-10)?' touching':'');
+   tile.dataset.at=n;tile.dataset.unit=id;
+   const loc=String.fromCharCode(65+col)+(row+1);
+   tile.setAttribute('aria-label',team+' '+names[id]+' '+loc);tile.title=team+' '+names[id]+' · '+loc;
+   tile.append(fig(id));
+   if(!troop){const cap=document.createElement('span');cap.className='name';cap.textContent=names[id];tile.append(cap)}
+   tile.onclick=()=>display(id,team+' '+loc,n);
+  }
+  board.append(tile)
+ }
+ display(foe.lord,'상대 군주',foe.spots[0]);
+}
+function buildButtons(container,data,kind,label,pic,handler){data.forEach((ob,i)=>{
+ let b=document.createElement('button');b.className=kind;if(pic)b.append(fig(pic(ob)));
+ b.append(label(ob));b.onclick=()=>handler(i);$(container).append(b);
+})}
+buildButtons('.opts',enemies,'opt',ob=>names[ob.lord],ob=>ob.lord,i=>{army=i;draw();move(false)});
+buildButtons('.friendly',plans,'opt',ob=>ob[0],null,i=>{formation=i;draw();move(true);display(ours[[0,3,7][i]],'유비군 · '+plans[i][0],plans[i][1][[0,3,7][i]])});
+buildButtons('#units',[8,9,10,11],'unit',id=>names[id],id=>id,i=>display(i+8,i===1||i===2?'아군 사거리':'양쪽 병사 표시'));
+const wrap=$('.gridwrap'),scene=$('.scene');
+function move(mine){if(scene.classList.contains('mag')){wrap.scrollTop=mine?wrap.scrollHeight:0;wrap.scrollLeft=(wrap.scrollWidth-wrap.clientWidth)/2;$('#zone').textContent=mine?'적진 보기':'아군 보기'}}
+$('#zone').onclick=()=>move(wrap.scrollTop<(wrap.scrollHeight-wrap.clientHeight)/2);
+$('#zoom').onclick=()=>{const on=scene.classList.toggle('mag');$('#zoom').textContent=on?'− 전체':'＋ 확대';$('#zoom').setAttribute('aria-pressed',String(on));move(true)};
+draw();
+</script>
+</body>
+</html>
