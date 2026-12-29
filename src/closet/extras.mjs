@@ -36,7 +36,11 @@ export const HATS = [
   X('화관','Flower crown',(a,b)=>stroke('M190 168Q300 92 410 168','#5f9a57',7)+[[196,162,13],[222,146,15],[250,132,16],[280,124,18],[316,124,18],[350,132,16],[378,146,15],[404,162,13]].map(([x,y,r],i)=>flower(x,y,r,i%2?a:b,'#ffe27a',line(i%2?a:b))).join('')+shape('M236 128Q226 114 238 108Q246 118 236 128ZM364 128Q374 114 362 108Q354 118 364 128ZM298 110Q290 96 300 90Q310 98 298 110Z','#8fcf7f','#3f7f4f',1.8)),
   X('면사포','Veil',(a,b)=>[[262,122],[286,114],[314,114],[338,122]].map(([x,y],i)=>flower(x,y,13,i%2?a:b,'#ffe27a',line(i%2?a:b))).join(''),{back:a=>`<g opacity=".6">${shape('M300 74C420 74 452 210 466 420C478 560 486 640 470 700Q300 740 130 700C114 640 122 560 134 420C148 210 180 74 300 74Z',lite(a,.55),line(a),2)}</g>`}),
   X('산타 모자','Santa hat',(a,b)=>shape('M200 150C206 80 272 44 338 52C404 60 446 104 452 168C436 138 414 126 396 132C394 138 396 146 398 152Z',a,line(a),2.8)+union([[196,158,16],[222,146,16],[250,136,16],[280,131,16],[312,131,16],[342,136,16],[372,146,16],[400,158,16]].map(([x,y,r])=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`),b,line(b),2.4)+dot(452,180,17,b,` stroke="${line(b)}" stroke-width="2.4"`)),
-  X('고글','Goggles',(a,b)=>stroke('M184 188Q300 112 416 188',line(b),15)+stroke('M184 188Q300 112 416 188',b,10)+both(oval(334,140,28,21,'#bfe6f5',` stroke="${line(a)}" stroke-width="9"`)+oval(334,140,28,21,'none',` stroke="${a}" stroke-width="5"`)+stroke('M320 134Q326 126 338 126','#fff',4))+stroke('M300 134V142',a,7))
+  X('고글','Goggles',(a,b)=>stroke('M184 188Q300 112 416 188',line(b),15)+stroke('M184 188Q300 112 416 188',b,10)+both(oval(334,140,28,21,'#bfe6f5',` stroke="${line(a)}" stroke-width="9"`)+oval(334,140,28,21,'none',` stroke="${a}" stroke-width="5"`)+stroke('M320 134Q326 126 338 126','#fff',4))+stroke('M300 134V142',a,7)),
+  X('꽃 정원 보닛','Garden bonnet',(a,b)=>shape('M170 211C136 12 444 -8 430 211Q301 64 170 211Z',a,line(a),3)+both(stroke('M300 109Q212 115 174 210',b,16)+[0,1,2].map(i=>flower(423-i*19,185-i*27,21,b,GOLD,line(b))).join(''))+bow(300,96,36,b,line(b),crease(b)),{cap:1}),
+  X('스타 바이저','Star visor',(a,b)=>shape('M187 143Q292 87 413 143L420 187Q300 139 180 187Z',a,line(a),3)+shape('M185 162Q304 120 415 164Q404 204 302 188Q212 180 185 162Z',b,line(b),3,' opacity=".85"')+shape(star(366,149,24),GOLD,line(a))),
+  X('비행사 모자','Pilot cap',(a,b)=>shape('M184 153Q139 87 227 77Q292 28 378 77Q455 80 416 153Z',a,line(a),3)+shape('M185 146Q300 104 415 146Q296 226 185 146Z',line(a),line(a))+stroke('M187 136Q300 103 413 136',b,10)+both(shape('M300 108L360 83Q349 112 300 121Z',GOLD,line(a)))+shape(heart(300,107,21),b,line(b)),{cap:1}),
+  X('산호 왕관','Coral crown',(a,b)=>both(stroke('M300 128Q366 113 378 46M340 104Q327 73 340 60M353 90Q395 85 406 55M373 62L362 33',line(a),14)+stroke('M300 128Q366 113 378 46M340 104Q327 73 340 60M353 90Q395 85 406 55M373 62L362 33',a,9)+pearl(406,54,8)+pearl(339,60,7)+gem(365,103,13,b))+shape(star(300,100,35,.62),b,line(b))+pearl(300,100,11))
 ]
 // These sit over the crown, so a tuft of hair under them stays flat.
 for (const i of [1,2,3,4,5,6,7,8,9,11,12,15,16,17,20,24]) HATS[i].cap=1
@@ -68,7 +72,11 @@ export const PINS = [
   X('번개 핀','Bolt clips',(a,b)=>shape('M392 140L370 174H384L374 202L404 164H389L402 140Z',a,line(a),2.2)),
   X('초승달과 별','Moon and star',(a,b)=>shape('M396 140Q366 152 378 184Q388 200 408 194Q388 186 388 166Q388 150 396 140Z',a,line(a),2.2)+shape(star(410,164,9),b,line(b),1.8)),
   X('메이드 헤드드레스','Maid band',(a,b)=>shape(`M198 172C206 106 394 106 402 172L390 ${150}${''}C376 116 224 116 210 150Z`,a,line(a),2.4)+[...Array(9).keys()].map(i=>{ const t=Math.PI*(1-(i+.5)/9), x=CX+Math.cos(t)*104, y=172-Math.sin(t)*66; return dot(x,y-4,14,'#fff',` stroke="${line('#ffffff')}" stroke-width="2"`) }).join('')+stroke('M204 168C214 112 386 112 396 168',a,9)),
-  X('반짝이 가루','Hair glitter',(a,b)=>[[232,120,9],[262,98,6],[300,106,10],[340,98,7],[372,124,9],[218,156,6],[388,160,6],[282,130,5],[326,128,5]].map(([x,y,r],i)=>shape(sparkle(x,y,r),i%2?a:b,'#fff',.8)).join(''))
+  X('반짝이 가루','Hair glitter',(a,b)=>[[232,120,9],[262,98,6],[300,106,10],[340,98,7],[372,124,9],[218,156,6],[388,160,6],[282,130,5],[326,128,5]].map(([x,y,r],i)=>shape(sparkle(x,y,r),i%2?a:b,'#fff',.8)).join('')),
+  X('달꽃 핀','Moon bloom',(a,b)=>shape('M399 97a34 34 0 1 0 12 55Q361 155 399 97Z',a,line(a))+flower(367,148,20,b,GOLD,line(b))+gem(392,168,10,a)),
+  X('픽셀 별핀','Pixel star',(a,b)=>both(shape('M388 123h12v15h16v14h-16v16h-12v-16h-15v-14h15Z',a,line(a))+shape(star(365,129,13),b,line(b)))),
+  X('종이비행기 핀','Plane clip',(a,b)=>shape('M173 150L245 105 228 169 207 151 235 118 198 147Z',a,line(a))+stroke('M213 149L222 155',b,5)+shape(heart(185,171,10),b,line(b))),
+  X('불가사리 핀','Starfish clip',(a,b)=>shape(star(390,148,37,.42,5,13),a,line(a))+pearl(390,148,8)+[0,1,2].map(i=>dot(370-i*10,162+i*5,4,b)).join(''))
 ]
 const both0 = s => s+`<g transform="scale(-1 1)">${s}</g>`
 
@@ -128,7 +136,11 @@ export const EARRINGS = [
   X('체리','Cherries',a=>both(stroke('M405 258L399 276M405 258L412 278','#5f9a57',2)+dot(398,280,6.4,a,` stroke="${line(a)}" stroke-width="1.7"`)+dot(413,282,6.4,a,` stroke="${line(a)}" stroke-width="1.7"`))),
   X('술 장식','Tassels',a=>both(dot(405,264,4,GOLD,' stroke="#8a6420" stroke-width="1.4"')+stroke('M399 270V306M403 270V310M407 270V310M411 270V306',a,2.6))),
   X('나비','Butterflies',a=>both(place(both0(shape('M0 0C5 -13 18 -13 16 -3C15 3 7 3 0 0ZM0 1C7 2 13 7 10 12C6 16 1 8 0 1Z',a,line(a),1.5)),405,276))),
-  X('귀찌 이어폰','Earbuds',a=>both(shape(rect(398,240,13,26,6),a,line(a),2)))
+  X('귀찌 이어폰','Earbuds',a=>both(shape(rect(398,240,13,26,6),a,line(a),2))),
+  X('은방울꽃','Lily bells',(a,b)=>both(stroke('M405 258q14 10 4 23',a,4)+shape('M396 294Q409 257 422 294Q408 301 396 294Z',b,line(b),2)+pearl(409,299,4))),
+  X('네온 고리','Orbit rings',(a,b)=>both(stroke('M408 259l13 20 -14 18 -12 -19Z',line(a),7)+stroke('M408 259l13 20 -14 18 -12 -19Z',a,4)+gem(409,278,6,b))),
+  X('봉투 귀걸이','Love mail',(a,b)=>both(stroke('M405 259v18',GOLD,3)+shape(rect(393,275,24,17,2),a,line(a),2)+shape(heart(405,282,7),b))),
+  X('물방울 진주','Pearl drops',(a,b)=>both(pearl(405,261,5)+shape('M405 265Q431 300 405 300Q380 300 405 265Z',a,line(a),2)+gem(405,288,7,b)))
 ]
 
 // ---------- necklaces and scarves ----------
@@ -210,7 +222,11 @@ export const ITEMS = [
   X('편지','Letter',(a,b)=>shape(rect(-24,-28,48,34,4),a,line(a),2.2)+stroke('M-23 -26L0 -8L23 -26',line(a),2)+shape(heart(0,-8,7),b,line(b),1.6)),
   X('농구공','Basketball',(a,b)=>dot(0,-14,23,a,` stroke="${line(a)}" stroke-width="2.6"`)+stroke('M-23 -14H23M0 -37V9M-16 -30Q0 -14 -16 2M16 -30Q0 -14 16 2',line(a),2.2)),
   X('접는 부채','Folding fan',(a,b)=>shape('M0 6L-56 -34C-34 -72 34 -72 56 -34Z',a,line(a),2.4)+stroke('M0 6L-42 -48M0 6L-24 -58M0 6V-62M0 6L24 -58M0 6L42 -48',crease(a),1.8)+flower(-18,-38,8,b,'#ffe27a')+flower(16,-42,8,b,'#ffe27a')+dot(0,4,4,GOLD)),
-  X('전자 기타','Guitar',(a,b)=>place(shape(rect(-4,-92,8,66,2),'#c98a52','#6b4526',2)+shape(rect(-7,-106,14,16,3),b,line(b),2)+shape('M-16 -30C-30 -34 -34 -16 -24 -8C-36 4 -34 30 -14 32C0 34 12 36 20 24C28 10 24 -2 20 -8C30 -18 24 -34 14 -28Q0 -20 -16 -30Z',a,line(a),2.5)+shape('M-10 -14Q8 -16 10 4Q8 22 -8 20Q-16 4 -10 -14Z',b,line(b),1.8)+stroke('M-2 -90V14M2 -90V14','#fff',1.2),0,-4,24,1.5))
+  X('전자 기타','Guitar',(a,b)=>place(shape(rect(-4,-92,8,66,2),'#c98a52','#6b4526',2)+shape(rect(-7,-106,14,16,3),b,line(b),2)+shape('M-16 -30C-30 -34 -34 -16 -24 -8C-36 4 -34 30 -14 32C0 34 12 36 20 24C28 10 24 -2 20 -8C30 -18 24 -34 14 -28Q0 -20 -16 -30Z',a,line(a),2.5)+shape('M-10 -14Q8 -16 10 4Q8 22 -8 20Q-16 4 -10 -14Z',b,line(b),1.8)+stroke('M-2 -90V14M2 -90V14','#fff',1.2),0,-4,24,1.5)),
+  X('유리 등불','Glass lantern',(a,b)=>stroke('M-16 21Q0 -27 16 21',line(a),4)+shape('M-20 17H20L15 66H-15Z',lite(b,.5),line(a))+shape(sparkle(0,41,14),GOLD)+shape(rect(-21,15,42,9,3),a,line(a))+shape(rect(-18,62,36,8,3),a,line(a))),
+  X('미러볼 응원봉','Disco wand',(a,b)=>stick(a,18,-30,8)+dot(0,-43,23,line(a))+dot(0,-43,21,a)+stroke('M-20 -43H20M-17 -54H17M-17 -32H17M0 -64V-22M-11 -60V-26M11 -60V-26',b,2.3)+shape(sparkle(10,-56,12),'#fff'),{tall:104}),
+  X('날개 편지','Winged letter',(a,b)=>both0(shape('M20 -24L54 -38Q54 -15 24 -11Z',b,line(b)))+shape(rect(-28,-34,56,39,4),a,line(a))+stroke('M-26 -32L0 -11 26 -32',line(a))+shape(heart(0,-13,8),b),{tall:119}),
+  X('조개 마이크','Shell mic',(a,b)=>stick(a,24,-25,8)+shape('M-7 -15Q-38 -43 -18 -44Q-13 -57 0 -48Q13 -57 18 -44Q38 -43 7 -15Z',b,line(b))+stroke('M-14 -40L-3 -21M14 -40L3 -21M0 -42V-23',a,2.6)+pearl(0,-18,6))
 ]
 // Big enough to hide the face when the hand is this close to its middle.
 for (const i of [8,9,20,28]) ITEMS[i].tall=100
@@ -229,7 +245,11 @@ export const BAGS = [
   X('천사 날개 가방','Winged bag',(a,b)=>both(stroke('M334 380Q352 420 348 470',line(a),11)+stroke('M334 380Q352 420 348 470',a,7)),{back:(a,b)=>both(shape('M376 420C410 384 442 392 452 410C440 414 438 424 440 432C428 430 422 440 422 450C408 446 390 452 380 460Z','#fff',line(b),2.3))+shape(rect(214,374,172,166,34),a,line(a),2.8)}),
   X('사각 숄더백','Shoulder bag',(a,b)=>stroke('M338 384Q372 440 362 494',line(a),7)+stroke('M338 384Q372 440 362 494',a,4)+shape(rect(330,490,66,46,6),a,line(a),2.6)+stroke('M330 506H396',line(a),2)+shape(rect(356,500,14,12,3),GOLD,'#8a6420',1.7)),
   X('딸기 가방','Strawberry bag',(a,b)=>stroke('M264 382L358 506',b,4)+shape('M330 516C326 552 348 574 360 574C372 574 394 552 390 516C376 502 344 502 330 516Z',a,line(a),2.6)+shape('M334 514L346 524L352 508L360 522L368 508L374 524L386 514Q376 500 360 502Q344 500 334 514Z','#6fbf7c','#2d7a46',2)+[[346,534],[360,540],[374,534],[352,552],[368,552]].map(([x,y])=>oval(x,y,1.7,2.6,'#fff0b8')).join('')),
-  X('투명 응원 가방','Clear tote',(a,b)=>stroke('M340 384Q376 440 366 486',a,5)+`<g opacity=".6">${shape(rect(332,484,64,64,6),lite(a,.7),line(a),2.4)}</g>`+shape(heart(352,518,9),b,line(b),1.6)+shape(star(376,526,9),a,line(a),1.6)+dot(362,536,6,'#fff',` stroke="${line(b)}" stroke-width="1.6"`))
+  X('투명 응원 가방','Clear tote',(a,b)=>stroke('M340 384Q376 440 366 486',a,5)+`<g opacity=".6">${shape(rect(332,484,64,64,6),lite(a,.7),line(a),2.4)}</g>`+shape(heart(352,518,9),b,line(b),1.6)+shape(star(376,526,9),a,line(a),1.6)+dot(362,536,6,'#fff',` stroke="${line(b)}" stroke-width="1.6"`)),
+  X('꽃바구니','Flower basket',(a,b)=>stroke('M264 382L362 512',line(a),6)+shape('M324 515H397L386 563H334Z',a,line(a))+stroke('M333 529H389M336 544H385M354 518V562M371 518V562',lite(a),4)+[0,1,2].map(i=>flower(337+i*22,i===1?501:512,16,b,GOLD,line(b))).join('')),
+  X('카세트 가방','Cassette bag',(a,b)=>stroke('M332 383L236 511',line(a),7)+shape(rect(199,497,86,60,8),a,line(a))+shape(rect(205,504,74,33,4),b,line(a))+dot(224,520,11,line(a))+dot(258,520,11,line(a))+stroke('M218 548H264',b,4)),
+  X('날개 우편 가방','Winged satchel',(a,b)=>stroke('M271 380L359 520',line(a),7)+shape('M380 526L431 491Q430 530 384 539Z',b,line(b))+shape(rect(322,498,77,62,10),a,line(a))+shape('M322 502L360 534 399 502Z',b,line(b))+shape(heart(360,529,11),GOLD,line(a))),
+  X('진주 조개백','Oyster bag',(a,b)=>stroke('M335 384L242 520','#fff',7,' stroke-dasharray="1 8"')+shape('M208 525Q204 496 225 503Q242 483 259 503Q280 496 276 525L253 554H231Z',a,line(a))+stroke('M217 513L237 546M242 502V544M267 513L247 546',b,4)+pearl(242,546,9))
 ]
 
 // ---------- wings and tails, drawn behind everything ----------

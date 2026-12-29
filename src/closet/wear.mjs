@@ -34,7 +34,11 @@ export const COLLARS = [
   C('퍼 카라','Fur collar',vee,(g,a,b)=>union([[-34,384,15],[-28,402,14],[-18,418,13],[-6,432,12],[34,384,15],[28,402,14],[18,418,13],[6,432,12]].map(([x,y,r])=>`M${CX+x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`),lite(b,.3),line(b),2)+both(stroke('M330 380l5 5M322 402l5 4M312 420l4 4',crease(b),1.6))),
   C('레이스 요크','Lace yoke',crew,(g,a,b)=>`<g opacity=".82">${shape('M274 378C278 390 288 394 300 394C312 394 322 390 326 378L351 388C350 402 348 410 346 418'+frill(346,254,416,5,9,10)+'C252 410 250 402 249 388Z',lite(b,.55),line(b),1.8)}</g>`+[...Array(7).keys()].map(i=>dot(264+i*12,404+(i===0||i===6?-4:i===3?4:2),2.2,b)).join('')),
   C('한복 깃','Hanbok collar',[['M',4,434],['L',25,377]],(g,a,b)=>shape('M326 374L339 382L302 446L262 470L256 452L292 434Z',b,line(b),2.3)+shape('M274 374L261 382L290 430L300 418Z',b,line(b),2.3)+shape('M325 374L331 378L296 436L290 432Z','#fff','#b9aec4',1.6)+shape('M275 374L269 378L292 414L298 408Z','#fff','#b9aec4',1.6)),
-  C('나비넥타이','Bow tie',deep,(g,a,b)=>wings('#ffffff')+bow(300,400,15,b,line(b),crease(b),false))
+  C('나비넥타이','Bow tie',deep,(g,a,b)=>wings('#ffffff')+bow(300,400,15,b,line(b),crease(b),false)),
+  C('꽃잎 깃','Petal collar',crew,(g,a,b)=>both(shape('M300 394Q318 392 325 374L351 390Q352 408 326 403Q325 427 300 415Z',b,line(b),2))+flower(300,406,10,a,GOLD,line(a))),
+  C('트랙 칼라','Track collar',vee,(g,a,b)=>both(stroke('M275 376L300 429',b,8)+stroke('M269 380L295 436',b,3))+dot(300,430,6,SILVER)),
+  C('윙 칼라','Wing tips',crew,(g,a,b)=>both(shape('M300 392Q318 388 324 369L349 378L340 390L351 398L326 401L316 416Z',b,line(b),2)+dot(316,401,3,GOLD))),
+  C('물결 깃','Wave collar',crew,(g,a,b)=>shape('M264 382Q300 416 336 382L344 397Q334 421 322 411Q312 432 300 417Q285 432 278 411Q266 422 256 397Z',b,line(b),2)+dot(300,408,6,'#fff'))
 ]
 
 // ---------- sleeves ----------
@@ -59,7 +63,11 @@ export const SLEEVES = [
   V('배색 래글런','Raglan',1,u=>18-4*u,{contrast:1,cuff:[14.5,8]}),
   V('줄무늬 소매','Striped long',1,u=>18-4*u,{stripes:1}),
   V('한복 소매','Hanbok sleeve',.98,u=>17+17*Math.sin(Math.PI*Math.min(1,u*.86))**1.2,{cuff:[15,12],white:1}),
-  V('손등 덮는 소매','Sweater paws',1.16,u=>20-1.5*u,{fold:1,cuff:[18,12]})
+  V('손등 덮는 소매','Sweater paws',1.16,u=>20-1.5*u,{fold:1,cuff:[18,12]}),
+  V('튤립 소매','Tulip',.33,u=>17+12*Math.sin(u*2.3),{frill:1}),
+  V('트랙 소매','Track stripes',.63,u=>20-4*u,{stripes:1,cuff:[18,9]}),
+  V('비행복 소매','Pilot cuffs',.88,u=>19+6*Math.sin(u*3.1),{cuff:[20,17],contrast:1}),
+  V('해파리 소매','Jelly bells',.75,u=>16+16*u**2,{frill:1,sheer:1})
 ]
 function drawSleeve(g, arm, style, fill, a, b, fore=false) {
   if (!style.t1) return ''
@@ -212,7 +220,11 @@ export const BOTTOMS = [
   Bt('찢어진 청바지','Ripped jeans',(g,f,a,b)=>pants(g,{t1:.96,w:legW(30,25),cuff:[26,10],each:(s,k)=>[.34,.52].map((t,i)=>{ const p=k.at(t); return place(shape('M-13 -5L12 -7L14 4L-11 7Z',g.look.skin,line(a),1.6)+stroke('M-12 -1L13 -3M-11 3L13 1','#fff',1.8),p.x+(i?3:-3)*s,p.y,s*4) }).join('')},f,a,b),{long:1}),
   Bt('레깅스','Leggings',(g,f,a,b)=>pants(g,{t1:.93,w:legW(26.5,15.5),folds:0,each:(s,k)=>stroke(through([.02,.25,.5,.75,.92].map(t=>k.side(t,-s*(22-t*10)))),b,5)},f,a,b),{long:1}),
   Bt('바지 위 치마','Skirt over pants',(g,f,a,b)=>pants(g,{t1:1,w:legW(28,30),open:1},b,b,a)+skirt(g,{y1:584,w1:88,style:'pleat'},f,a,b)+band(484,45,11,a),{skirt:1,wide:{y1:584,w1:88,style:'pleat'}}),
-  Bt('시스루 오버 스커트','Sheer overskirt',(g,f,a,b)=>pants(g,{t1:.17,w:legW(29,29)},f,a,b)+`<g opacity=".5">${skirt(g,{y1:758,w1:128,sag:12},lite(b,.2),b,b)}</g>`+band(484,45,12,b)+buckle(490,GOLD),{skirt:1,wide:{y1:758,w1:128,sag:12}})
+  Bt('시스루 오버 스커트','Sheer overskirt',(g,f,a,b)=>pants(g,{t1:.17,w:legW(29,29)},f,a,b)+`<g opacity=".5">${skirt(g,{y1:758,w1:128,sag:12},lite(b,.2),b,b)}</g>`+band(484,45,12,b)+buckle(490,GOLD),{skirt:1,wide:{y1:758,w1:128,sag:12}}),
+  Bt('꽃잎 단치마','Petal skirt',(g,f,a,b)=>skirt(g,{y1:632,w1:118,style:'pleat'},f,a,b)+band(482,45,14,b)+[-2,-1,0,1,2].map(x=>flower(300+x*43,621-3*x*x,15,b,GOLD,line(b))).join(''),{skirt:1,wide:{y1:632,w1:118}}),
+  Bt('별 옆선 바지','Star track pants',(g,f,a,b)=>pants(g,{t1:.96,w:legW(30,26),cuff:[26,12],each:(s,k)=>stroke(through([.08,.35,.6,.93].map(t=>k.side(t,-s*18))),b,7)+[.22,.46,.7].map(t=>shape(star(...k.side(t,-s*10),11),b,line(b),1.5)).join('')},f,a,b),{long:1}),
+  Bt('비행 반바지','Flight shorts',(g,f,a,b)=>pants(g,{t1:.32,w:legW(31,37),cuff:[37,14],each:(s,k)=>{const p=k.at(.19);return place(shape(rect(-18,-14,36,23,4),b,line(b),2)+stroke('M-17 -10L0 2 17 -10',line(b))+dot(0,2,3,GOLD),p.x,p.y)}},f,a,b)),
+  Bt('물결 치마','Tide skirt',(g,f,a,b)=>skirt(g,{y1:695,w1:119},f,a,b)+band(482,46,9,b)+[0,1,2].map(i=>place(stroke('M-105 0q17 -19 35 0t35 0t35 0t35 0t35 0t35 0',i===1?lite(b):b,8),300,629+i*23,0,.96+i*.045)).join(''),{skirt:1,wide:{y1:695,w1:119}})
 ]
 function norigae(x,y) { return stroke(`M${x} ${y}v16`,'#b3123c',2.4)+shape(flowerRing(x,y+22,8),'#7fd0b0','#2d7a63',2)+stroke(`M${x-4} ${y+32}v32M${x} ${y+32}v36M${x+4} ${y+32}v32`,'#e0245e',3) }
 const flowerRing=(x,y,r)=>star(x,y,r,.8,6)
@@ -255,7 +267,11 @@ export const TOPS = [
   Tp('점프수트','Jumpsuit',{y1:492,e:4,suit:1,over:(g,a,b)=>band(480,46,12,b)+buckle(486)}),
   Tp('치어리더','Cheer uniform',{y1:490,e:2,arm:'tank',dress:{y0:484,w0:45,y1:592,w1:98,style:'pleat',count:9,trim:1},over:(g,a,b)=>stroke('M256 440L300 466L344 440',b,8)+stroke('M255 454L300 480L345 454',lite(b,.7),3.4)}),
   Tp('턱시도 드레스','Tuxedo dress',{y1:490,e:3,dress:{y0:484,w0:46,y1:620,w1:92},over:(g,a,b)=>shape('M300 480L278 392L300 398L322 392Z','#fff','#a89db0',2)+[424,444,464].map(y=>dot(300,y,2.6,'#40384a')).join('')+both(shape('M300 482L325 378L342 388L334 424Z',b,line(b),2.3))+band(480,46,10,b)}),
-  Tp('인어 비늘 드레스','Scale dress',{y1:492,e:0,arm:'tube',dress:{y0:486,w0:44,y1:700,w1:96,style:'mermaid'},scales:1,over:(g,a,b)=>both(shape('M300 408C314 396 338 398 348 412C344 434 316 438 300 420Z',b,line(b),2.3)+stroke('M306 416L312 402M316 424L326 402M330 428L340 408',crease(b),1.6))})
+  Tp('인어 비늘 드레스','Scale dress',{y1:492,e:0,arm:'tube',dress:{y0:486,w0:44,y1:700,w1:96,style:'mermaid'},scales:1,over:(g,a,b)=>both(shape('M300 408C314 396 338 398 348 412C344 434 316 438 300 420Z',b,line(b),2.3)+stroke('M306 416L312 402M316 424L326 402M330 428L340 408',crease(b),1.6))}),
+  Tp('겹꽃 드레스','Double bloom gown',{y1:490,e:3,dress:{y0:484,w0:46,y1:684,w1:135,style:'lolita',tiers:3},over:(g,a,b)=>both(shape('M300 485Q369 516 391 586Q325 585 300 485Z',b,line(b))+stroke('M308 498Q329 552 380 578',lite(b,.6),3))+band(478,46,12,b)+flower(300,489,20,b,GOLD,line(b))}),
+  Tp('번개 유니폼','Bolt jersey',{e:10,y1:548,over:(g,a,b)=>both(shape('M246 397L300 433 300 452 250 423Z',b,line(b),2)+stroke('M256 438L300 464',b,5))}),
+  Tp('우편 조끼','Postal vest',{shirt:1,y1:503,over:(g,a,b)=>both(stroke('M271 395L300 426',b,6)+shape(rect(311,443,25,23,3),b,line(a),2)+stroke('M311 448l12 7 13 -7',line(a)))+dot(300,436,3,GOLD)}),
+  Tp('진주 무대복','Pearl tunic',{y1:490,e:3,dress:{y0:484,w0:46,y1:637,w1:102,style:'pleat',count:13},over:(g,a,b)=>both(shape('M300 490Q365 498 389 597Q357 588 340 550Q345 590 300 619Z',b,line(b),2)+stroke('M303 491Q347 516 358 552',lite(b),3))+band(478,46,12,b)+[0,1,2,3,4].map(i=>dot(268+i*16,482+Math.sin(i*.78)*6,5,'#fff',' stroke="#b39eb0"')).join('')})
 ]
 function hoodFront(a,b) { return both(shape('M300 408C314 404 326 392 330 372C344 376 352 386 348 398C338 418 316 424 300 420Z',a,line(a),2.4))+stroke('M290 414Q286 436 289 452M310 414Q314 434 311 456',lite(b,.3),3.4)+dot(289,454,3,b)+dot(311,458,3,b) }
 const hoodBack = a => shape('M228 392C226 356 262 336 300 336C338 336 374 356 372 392Q300 420 228 392Z',shade(a,.24),line(a),2.6)
@@ -286,7 +302,11 @@ export const DECOS = [
   D('번개','Lightning',b=>shape('M306 414L284 446H298L290 472L318 436H303L312 414Z',b,line(b),2)),
   D('꽃 코사지','Corsage',b=>flower(324,416,15,b,'#ffe27a',line(b))+flower(338,430,9,lite(b,.4),'#ffe27a',line(b))+shape('M312 428Q306 440 314 446Q320 438 312 428Z','#6fbf7c','#2d7a46',1.6)),
   D('명찰','Name badge',b=>shape(rect(308,424,34,16,4),'#fff',line(b),1.8)+stroke('M314 432H336',b,3.4)),
-  D('응원 배지','Pin badges',b=>dot(272,428,8,b,` stroke="${line(b)}" stroke-width="1.8"`)+shape(heart(272,428,4),'#fff')+dot(284,444,6,'#ffd34d',' stroke="#8a6420" stroke-width="1.6"')+shape(star(284,444,3.8),'#fff'))
+  D('응원 배지','Pin badges',b=>dot(272,428,8,b,` stroke="${line(b)}" stroke-width="1.8"`)+shape(heart(272,428,4),'#fff')+dot(284,444,6,'#ffd34d',' stroke="#8a6420" stroke-width="1.6"')+shape(star(284,444,3.8),'#fff')),
+  D('꽃줄기','Rose stem',c=>stroke('M290 466Q310 454 303 432M299 453l-11 -6M300 449l11 -9',c,4)+flower(302,430,14,c,GOLD,line(c))),
+  D('스피커','Woofer',c=>shape(rect(282,420,36,48,5),c,line(c))+dot(300,450,13,line(c))+dot(300,450,7,lite(c))+dot(300,430,5,'#fff')),
+  D('우표 배지','Postage badge',c=>shape(rect(307,414,30,36,3),'#fff',line(c),2,' stroke-dasharray="3 3"')+shape(rect(311,418,22,28),c)+shape(heart(322,432,9),'#fff')),
+  D('진주 사슬','Pearl chains',c=>both(stroke('M300 434Q318 469 340 420',c,3)+[0,1,2,3,4,5].map(i=>dot(300+7*i,434+14*Math.sin(i*.6)-i*2,4,'#fff',' stroke="'+line(c)+'"')).join(''))+shape(star(300,432,10),c,line(c)))
 ]
 
 // Overalls always go over the top; a peplum, a corset or a jeogori always stays outside.
@@ -351,7 +371,11 @@ export const OUTERS = [
   O('오픈 셔츠','Open shirt',{y1:548,e:12,sleeve:sl(.5,u=>21+4*u),over:(g,a,b)=>both(shape('M318 372L342 386L334 408L314 392Z',lite(a,.18),line(a),2.3))}),
   O('레이스 숄','Lace shawl',{y1:474,e:40,flare:12,gap:34,cape:1,lace:1,late:1,over:(g,a,b)=>flower(300,424,13,b,'#ffe27a',line(b))}),
   O('연미복','Tailcoat',{y1:742,e:8,flare:44,gap:30,tail:1,sleeve:sl(1,u=>20-3*u,{cuff:[20,16]}),over:(g,a,b)=>lapel(b,478,24)+both(dot(334,494,4,GOLD,' stroke="#8a6420" stroke-width="1.5"')+stroke('M336 500Q360 610 390 716',GOLD,3))}),
-  O('떡볶이 코트','Duffle coat',{y1:618,e:14,flare:8,gap:6,hood:1,sleeve:sl(1,u=>22-2*u),over:(g,a,b)=>[436,476,516].map(y=>stroke(`M284 ${y}H316`,b,3)+shape(rect(282,y-4,13,8,4),'#d9a066','#6b4526',1.8)+dot(316,y,3.4,b)).join('')+both(shape(rect(330,540,34,36,6),a,line(a),2.1)+shape(rect(328,536,38,12,4),shade(a,.1),line(a),2.1))+both(shape('M306 402C324 396 328 386 330 372C346 376 354 388 348 402C340 418 320 426 306 422Z',a,line(a),2.4))})
+  O('떡볶이 코트','Duffle coat',{y1:618,e:14,flare:8,gap:6,hood:1,sleeve:sl(1,u=>22-2*u),over:(g,a,b)=>[436,476,516].map(y=>stroke(`M284 ${y}H316`,b,3)+shape(rect(282,y-4,13,8,4),'#d9a066','#6b4526',1.8)+dot(316,y,3.4,b)).join('')+both(shape(rect(330,540,34,36,6),a,line(a),2.1)+shape(rect(328,536,38,12,4),shade(a,.1),line(a),2.1))+both(shape('M306 402C324 396 328 386 330 372C346 376 354 388 348 402C340 418 320 426 306 422Z',a,line(a),2.4))}),
+  O('덩굴 볼레로','Ivy bolero',{y1:461,gap:25,e:14,sleeve:sl(.38,u=>22+5*u),over:(g,a,b)=>both(stroke('M321 382L326 461',b,5)+flower(336,411,14,b,GOLD,line(b))+flower(343,436,9,b,GOLD,line(b)))}),
+  O('레이싱 재킷','Racing jacket',{y1:526,e:14,gap:10,sleeve:sl(1,u=>22-5*u,{cuff:[18,12],stripes:1}),over:(g,a,b)=>both(shape('M310 404L364 386 361 417 310 440Z',b,line(b),2)+stroke('M312 452L351 435',b,6)+stroke('M312 390V525',SILVER,3)+shape(star(334,415,11),a))+hemL(518,b,14)}),
+  O('항공 코트','Air mail coat',{y1:592,e:16,gap:17,flare:15,sleeve:sl(1,u=>21-2*u,{cuff:[20,12]}),over:(g,a,b)=>lapel(b,462,17)+both(shape(rect(333,505,34,42,6),b,line(b),2)+stroke('M333 514l17 11 17 -11',line(b))+dot(349,526,4,GOLD)+dot(324,456,4,GOLD)+dot(324,484,4,GOLD))}),
+  O('파도 망토','Foam cape',{y1:594,e:33,flare:49,gap:42,cape:1,over:(g,a,b)=>both(stroke('M331 391Q340 470 345 579',b,6)+[0,1,2,3].map(i=>dot(361+i*25,570,6,'#fff',' stroke="'+line(b)+'"')).join(''))+stroke('M248 391Q300 440 352 391',b,9)+shape(star(300,415,16),GOLD,line(a))})
 ]
 const hemL=(y,c,e=10)=>both(shape(`M322 ${y+4}Q344 ${y+3} ${n(CX+wAt(y)+e)} ${y}V${y+10}Q344 ${y+13} 322 ${y+14}Z`,c,line(c),2.2))
 function panel(o, back=false) {
@@ -452,7 +476,11 @@ export const SHOES = [
   Sh('털부츠','Snow boots',(a,b)=>shape('M-18 -5C-21 7 -24 15 -23 27C-22 33 22 33 23 27C24 15 21 7 18 -5Z',a,line(a),2.4)+sole(shade(a,.35),3,24),{shaft:[.7,20],fur:1}),
   Sh('롤러스케이트','Roller skates',(a,b)=>shape('M-15 -4C-18 7 -21 14 -20 24H20C21 14 18 7 15 -4Z',a,line(a),2.4)+laces(b)+shape(rect(-20,23,40,6,2),'#d5d9e6','#6d7388',2)+dot(-12,35,6.6,b,` stroke="${line(b)}" stroke-width="2"`)+dot(12,35,6.6,b,` stroke="${line(b)}" stroke-width="2"`)+dot(-12,35,2.2,'#fff')+dot(12,35,2.2,'#fff'),{shaft:[.82,17.5]}),
   Sh('꽃신','Hanbok shoes',(a,b)=>shape('M-15 12C-20 18 -20 26 -14 31Q-4 33 0 26Q4 33 14 31C20 26 20 18 15 12Q0 22 -15 12Z',a,line(a),2.4)+stroke('M-15 13Q0 23 15 13',b,3.4)+dot(-10,25,2.6,b)+dot(10,25,2.6,b),{low:1}),
-  Sh('날개 운동화','Winged sneakers',(a,b)=>shape('M14 2C26 -8 36 -8 42 -2C36 0 36 4 34 6C30 6 30 10 27 12C22 12 18 14 14 12Z','#fff',line(b),2)+shape('M-15 0C-18 9 -21 16 -20 27H20C21 16 18 9 15 0Q0 6 -15 0Z',a,line(a),2.4)+shape(star(0,16,8),b,line(b),1.6)+sole('#ffffff',4))
+  Sh('날개 운동화','Winged sneakers',(a,b)=>shape('M14 2C26 -8 36 -8 42 -2C36 0 36 4 34 6C30 6 30 10 27 12C22 12 18 14 14 12Z','#fff',line(b),2)+shape('M-15 0C-18 9 -21 16 -20 27H20C21 16 18 9 15 0Q0 6 -15 0Z',a,line(a),2.4)+shape(star(0,16,8),b,line(b),1.6)+sole('#ffffff',4)),
+  Sh('장미 플랫','Rose flats',(a,b)=>shape(low,a,line(a))+flower(0,16,11,b,GOLD,line(b))+sole(shade(a),2,20),{low:1}),
+  Sh('불빛 스케이트','Glow skates',(a,b)=>shape('M-16 -6L-22 24H22L16 -6Z',a,line(a))+shape(star(0,10,11),b)+sole(b,6)+[-13,0,13].map(x=>dot(x,36,6,line(b))+dot(x,36,4,b)).join(''),{shaft:[.78,18],trim:1}),
+  Sh('파일럿 부츠','Pilot boots',(a,b)=>shape('M-16 -3L-20 26Q0 34 20 26L16 -3Z',a,line(a))+sole(shade(a),5)+stroke('M-15 4L16 15',b,7)+shape(rect(2,6,12,10,2),'none',GOLD),{shaft:[.64,20],trim:1,lace:1}),
+  Sh('진주 샌들','Pearl sandals',(a,b)=>shape(low,a,line(a))+sole(b,4)+[-12,0,12].map(x=>dot(x,14,5,'#fff',' stroke="'+line(b)+'"')).join(''),{low:1,ribbon:1})
 ]
 export function shoe(g, leg) {
   const L=g.look, k=SHOES[L.shoe], a=L.shoeA, b=L.shoeB, f=leg.foot, s=leg.leg, wool=SOCKS[L.sock]

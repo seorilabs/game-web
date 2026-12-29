@@ -218,6 +218,6 @@ export function shuffle(show, groups, r=Math.random) {
   }
   // A prop neither behind the back nor over the face. Only what is being shuffled gives way: the arms if they may move, otherwise the props.
   if (hides(next)||blocks(next)) { if (groups.includes('pose')) next.arm=0; else if (groups.includes('extra')) next.itemL=next.itemR=0 }
-  if (groups.includes('stage')) { if (set.scene===SCENES.length-1) set.scene=2; if (!set.frame) set.frame=1 }
+  if (groups.includes('stage')) { if (set.scene===27) set.scene=2; if (!set.frame) set.frame=1 }
   return {...show,set,members:show.members.map((m,i)=>i===show.at?{...m,look:next}:m)}
 }

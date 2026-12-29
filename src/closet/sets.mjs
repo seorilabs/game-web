@@ -35,7 +35,19 @@ export const OUTFITS = [
   W('마법소녀','Magical girl',{top:27,sleeve:11,collar:9,deco:3,shoe:8,sock:0},'#ffffff','#ff5f94','#ff9fbe','#ffffff','#ff9fbe','#ffffff','#ff5f94','#ffffff'),
   W('포근 잠옷','Cozy pajamas',{top:7,sleeve:8,collar:8,topP:18,deco:1,bottom:18,bottomP:18,shoe:15,tuck:0},'#cfe6ff','#ffffff','#cfe6ff','#ffffff','#cfe6ff','#ffffff','#ffffff','#ffd9e4'),
   W('정원 요정','Garden fairy',{top:13,sleeve:13,collar:4,topP:10,deco:20,bottom:28,shoe:16},'#d9f5c9','#ff9fbe','#9fdf8a','#ffffff','#9fdf8a','#ffffff','#9fdf8a','#ffffff'),
-  W('카페 알바','Cafe shift',{top:23,sleeve:14,collar:10,sock:4,shoe:6},'#6f4a26','#ffffff','#6f4a26','#f7efe4','#6f4a26','#f7efe4','#24202c','#ffffff')
+  W('카페 알바','Cafe shift',{top:23,sleeve:14,collar:10,sock:4,shoe:6},'#6f4a26','#ffffff','#6f4a26','#f7efe4','#6f4a26','#f7efe4','#24202c','#ffffff'),
+  W('저녁 정원사','Dusk gardener',{top:7,sleeve:20,collar:18,bottom:29,topP:25,shoe:22,sock:11},'#fff5eb','#6ab48e','#6ab48e','#ff9fbe','#ffffff','#fff5eb','#46785b','#ffa3be'),
+  W('달꽃 왈츠','Moonflower waltz',{top:34,topP:24,sleeve:20,collar:18,deco:23,shoe:22},'#b9a2ff','#fff1cf','#ffffff','#ffc21f','#ffffff','#ffffff','#855cc2','#ffcfa1'),
+  W('장미 연주자','Rose recital',{top:8,collar:12,outer:21,bottom:17,shoe:12,outerP:25},'#fff0e5','#e493b1','#38284c','#fff1cf','#923961','#ffadc9'),
+  W('스피드 스타','Speed star',{top:35,sleeve:21,collar:19,bottom:30,shoe:23},'#24202c','#7fdcd8','#412665','#ff5f94','#ff5f94','#ffffff','#af30ad','#70ffdc'),
+  W('비트 믹서','Beat mixer',{top:3,tuck:0,sleeve:3,deco:24,bottom:21,bottomP:26,shoe:3},'#ff8c42','#24202c','#363566','#6f68c0','#f4f0ff','#7fdcd8','#fff1de','#6836c7'),
+  W('네온 크루','Neon crew',{top:1,outer:22,bottom:1,bottomP:27,sock:10,shoe:23},'#ffffff','#226bff','#24202c','#5178bf','#2358c8','#ffdf6b','#1861a4','#ffdf6b'),
+  W('첫 비행','Maiden flight',{top:36,sleeve:22,collar:20,deco:25,bottom:31,shoe:24},'#3a6596','#fff6db','#314669','#ffc450','#ffffff','#f7efe4','#905635','#ffcb64'),
+  W('속달 우편','Express mail',{top:22,topP:28,sleeve:14,collar:20,shoe:6,sock:3},'#fff7ed','#f46a51','#ffffff','#88cfe1','#ffffff','#ffffff','#bf4741','#ffd68d'),
+  W('구름 정비사','Sky mechanic',{top:1,topP:29,outer:23,bottom:18,shoe:24},'#ffffff','#3278b9','#694733','#f7efe4','#bd6045','#ffc66a','#694733','#ffd9b2'),
+  W('파도 지휘자','Wave conductor',{top:7,collar:21,outer:24,bottom:17,shoe:8},'#ecfffa','#30b2bd','#0f4866','#8fc1ff','#18729c','#8bf3e3','#133c70','#82eedf'),
+  W('진주 독창회','Pearl aria',{top:37,sleeve:23,collar:21,deco:26,topP:31,shoe:25},'#ff9fbe','#fff7ea','#ffffff','#b9a2ff','#ffffff','#ffffff','#9c6994','#ffdfb9'),
+  W('심해 무용수','Deep sea dancer',{top:13,sleeve:23,collar:21,bottom:32,bottomP:30,shoe:25},'#d9fbff','#59ccd2','#6343ac','#9aa6fc','#ffffff','#ffffff','#87cddb','#d7ffff')
 ]
 
 // ---------- concepts ----------
@@ -83,7 +95,15 @@ export const CONCEPTS = [
   K('first-live','첫 생방송','First live show','빨간 불이 켜지면, 큐!','When the red light goes on: cue!',where('방송국 세트 배경','Broadcast set backdrop',22),any('마이크 준비','A microphone ready',['item',1,2],['pin',17]),any('명찰이나 사원증','A name tag or staff pass',['deco',21],['neck',14]),any('노래하거나 웃는 입','A singing or smiling mouth',['mouth',10,1,2,13])),
   K('rainy-song','비 오는 날의 노래','Rainy day song','빗방울이 박자를 맞춰 줘요.','Raindrops keep the beat.',any('비옷이나 트렌치코트','A raincoat or trench coat',['outer',16,6]),item('우산 들기','Hold an umbrella',19),any('장화','Rain boots',['shoe',17]),any('비 내리는 효과','Rain effect',['effect',11])),
   K('picnic','무지개 소풍','Rainbow picnic','도시락보다 노래를 먼저 챙겼어요.','We packed a song before the lunch.',any('밀짚모자나 버킷햇','A straw or bucket hat',['hat',15,3]),print('깅엄이나 꽃무늬','Gingham or flowers',4,10,17),any('샌들이나 운동화','Sandals or sneakers',['shoe',14,1,2,3,15,21]),where('무지개나 꽃밭 배경','Rainbow or flower field backdrop',21,20)),
-  K('grand-prize','대상 시상식','Grand prize night','올해의 신인상은 바로…!','And the rookie of the year is…!',item('트로피 들기','Hold the trophy',22),any('드레스나 연미복','A gown or tailcoat',['top',24,25,26,32,33,21],['outer',19]),any('귀걸이','Earrings',['earring',1,2,3,4,5,6,7,8,9,10,11,12,13]),where('레드카펫 배경','Red carpet backdrop',23))
+  K('grand-prize','대상 시상식','Grand prize night','올해의 신인상은 바로…!','And the rookie of the year is…!',item('트로피 들기','Hold the trophy',22),any('드레스나 연미복','A gown or tailcoat',['top',24,25,26,32,33,21],['outer',19]),any('귀걸이','Earrings',['earring',1,2,3,4,5,6,7,8,9,10,11,12,13]),where('레드카펫 배경','Red carpet backdrop',23)),
+  K('moon-waltz','달꽃이 피면','Moonflower ball','꽃봉오리가 피는 순간에 맞춰 춤춰요.','Dance as the moonflowers open.',where('달빛 온실','Moon garden',28),any('겹꽃 드레스','Double bloom gown',['top',34]),any('튤립 소매','Tulip sleeves',['sleeve',20]),any('은방울꽃 귀걸이','Lily bells',['earring',15])),
+  K('firefly-walk','반딧불 산책','Firefly stroll','작은 등불로 정원 길을 밝혀요.','Light a path through the garden.',item('유리 등불','Glass lantern',29),any('정원 보닛','Garden bonnet',['hat',26]),any('반딧불 효과','Fireflies',['effect',13]),any('장미 플랫','Rose flats',['shoe',22])),
+  K('night-race','야간 레이스','Night race','빛이 지나간 자리에 별이 남아요.','Leave a trail of stars.',where('네온 롤러장','Neon rink',29),any('레이싱 재킷','Racing jacket',['outer',22]),any('별 옆선 바지','Star track pants',['bottom',30]),any('스케이트','Skates',['shoe',23,19])),
+  K('first-dj','첫 디제잉','First DJ set','첫 곡에 맞춰 미러볼이 돌아가요.','Spin the disco ball on the first beat.',any('카세트 가방','Cassette bag',['bag',13]),any('지그재그 뱅','Zigzag crop',['bangs',19]),item('미러볼 응원봉','Disco wand',30),any('빛의 궤적','Laser trails',['effect',14])),
+  K('sky-post','하늘 우편','Sky delivery','구름 너머로 첫 팬레터를 배달해요.','Deliver fan mail across the clouds.',where('구름 우체국','Sky post',30),any('비행사 모자','Pilot cap',['hat',28]),any('날개 우편 가방','Winged satchel',['bag',14]),any('파일럿 부츠','Pilot boots',['shoe',24])),
+  K('paper-flight','종이비행기','Paper flight','편지를 접어 날려 봐요.','Send a note on a paper plane.',item('날개 편지','Winged letter',31),any('우표 배지','Postage badge',['deco',25]),any('종이비행기 핀','Plane clip',['pin',26]),any('항공 우표 테두리','Air mail frame',['frame',15])),
+  K('shell-choir','조개 합창단','Shell choir','파도가 밀려오면 함께 노래해요.','Sing together as the tide comes in.',where('산호 극장','Coral theater',31),item('조개 마이크','Shell mic',32),any('물결 치마','Tide skirt',['bottom',32]),any('산호 왕관','Coral crown',['hat',29])),
+  K('jelly-ball','해파리 무도회','Jellyfish ball','바닷속 빛을 따라 천천히 돌아요.','Twirl in the underwater glow.',any('진주 무대복','Pearl tunic',['top',37]),any('해파리 소매','Jelly bells',['sleeve',23]),any('진주 샌들','Pearl sandals',['shoe',25]),any('바다 햇살','Sea light',['effect',16]))
 ]
 // The same day number everywhere, from the UTC date the arcade already uses for its daily puzzle.
 export const dayNumber = (now=Date.now()) => Math.floor(now/864e5)

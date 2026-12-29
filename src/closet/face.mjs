@@ -189,7 +189,11 @@ export const MARKS = [
   {name:['눈물방울','Teardrop'],f:c=>shape('M356 282Q366 296 356 301Q346 296 356 282Z',c,'#fff',2)},
   {name:['반짝이','Glitter'],f:c=>both([[56,284,7],[70,276,5],[82,286,8],[68,294,5]].map(([x,y,r])=>shape(sparkle(CX+x,y,r),c)).join(''))},
   {name:['초승달','Crescent'],f:c=>shape('M388 272Q372 282 386 298Q364 294 370 278Q376 268 388 272Z',c,'#fff',2)},
-  {name:['코 반창고','Nose strip'],own:1,f:()=>shape('M280 270H320Q324 276 320 282H280Q276 276 280 270Z','#fff','#a99fb8',2)+stroke('M292 271V281M308 271V281','#d3c9de',1.4)}
+  {name:['코 반창고','Nose strip'],own:1,f:()=>shape('M280 270H320Q324 276 320 282H280Q276 276 280 270Z','#fff','#a99fb8',2)+stroke('M292 271V281M308 271V281','#d3c9de',1.4)},
+  {name:['이슬 꽃잎','Petal trail'],f:c=>flower(365,280,6,c,'#fff',line(c))+dot(377,275,2.6,c)+dot(355,285,2,c)},
+  {name:['네온 줄무늬','Neon slashes'],f:c=>both(stroke('M357 285l7 -9m2 10l9 -12m1 9l6 -8',c,3.6))},
+  {name:['우표 하트','Heart stamp'],f:c=>shape('M361 273l20 4 -4 17 -20 -4Z','#fff',line(c),1.7,' stroke-dasharray="2 2"')+shape(heart(369,283,6),c)},
+  {name:['진주 별자리','Pearl cluster'],f:c=>both(shape(sparkle(377,269,6),c)+dot(368,275,3,c)+dot(360,278,2,c)+dot(377,269,1.8,'#fff'))}
 ]
 export const mark = look => MARKS[look.mark].f(look.markColor,look.skin)
 

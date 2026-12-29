@@ -1,4 +1,5 @@
 // Places members on a scene and turns the result into files: photo card, group poster, cut-out PNG and paper doll sheet.
+import {prepare} from './backdrops.mjs'
 import {doll} from './doll.mjs'
 import {SCENES,EFFECTS,FRAMES} from './scene.mjs'
 import {n} from './shape.mjs'
@@ -73,6 +74,7 @@ export async function changed(a, b, item) {
 const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:Math.round(w),height:Math.round(h)})
 const blob=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('png')),'image/png'))
 export async function cardPng(show, kind) {
+  if (kind!=='cut') await prepare(SCENES[show.set.scene].art)
   const f=FORMATS[kind], img=await picture(cardSvg(show,kind)), c=canvas(f.w,f.h)
   c.getContext('2d').drawImage(img,0,0,f.w,f.h)
   return blob(c)
