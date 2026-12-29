@@ -1892,6 +1892,20 @@ def ladder(browser,name):
     p.keyboard.press('Key'+'AWDS'[i])
     cells=check(cells,points,i)
     points=score()
+    # The tiles are as large as in the original game (about 106px in a wide window, 58px on a phone) or close to it,
+    # and a wide window still shows the whole board with its ladder and buttons at once.
+    for (width,height),least in {(1280,650):90,(1280,720):104,(1280,800):106,(1024,768):106,(1536,730):106,(1920,1080):106,
+                                 (768,1024):100,(390,844):75,(320,568):58}.items():
+        p.set_viewport_size({'width':width,'height':height})
+        layout(p)
+        tile=tab('.being span').first.evaluate('b=>b.offsetWidth')
+        assert tile>=least,(width,height,tile)
+        if width>height:
+            for part in ('#mini-board','#score','#help','.bottom'):
+                box=tab(part).bounding_box()
+                assert box['y']+box['height']<=height,(width,height,part)
+        assert grid()==cells
+    p.set_viewport_size({'width':390,'height':844})
     # The language changes the words, not the round.
     tab('#language').click()
     assert grid()==cells
