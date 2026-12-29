@@ -21,6 +21,7 @@
 | 2026-12-28 | [언어별 주소와 검색](2026-12-28-language-urls/design.md) · [테스트 계획](2026-12-28-language-urls/test-plan.json) | 저장소 소유자가 추천안 1~3번 승인 | 세션 승인(2026-12-28)으로 병합과 웹 공개까지 | [PR #22](https://github.com/seorilabs/game-web/pull/22) |
 | 2026-12-29 | [개울 돌탑](2026-12-29-mini-brook-cairns/design.md) · [테스트 계획](2026-12-29-mini-brook-cairns/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #24](https://github.com/seorilabs/game-web/pull/24) |
 | 2026-12-29 | [생명 사다리](2026-12-29-mini-life-ladder/design.md) · [테스트 계획](2026-12-29-mini-life-ladder/test-plan.json) | 저장소 소유자가 시안 세 가지 중 진화를 선택 | 세션 승인(2026-12-29)으로 병합과 웹 공개까지 | [PR #25](https://github.com/seorilabs/game-web/pull/25) |
+| 2026-12-29 | [삼국지 오토체스 v2](2026-12-29-three-kingdoms/design.md) · [테스트 계획](2026-12-29-three-kingdoms/test-plan.json) | 나무 장수와 10×10 전장 | [1411cce](https://github.com/seorilabs/game-web/commit/1411ccea61264550a388033a699ae2dc5b554283) 사용자 승인, 웹 공개까지 | [구현과 검수 #27](https://github.com/seorilabs/game-web/issues/27) |
 
 ## 예약 작업 미니게임의 공개 승인
 

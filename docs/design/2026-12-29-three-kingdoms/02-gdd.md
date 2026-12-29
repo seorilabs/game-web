@@ -1,6 +1,7 @@
 # 게임 디자인 문서
 
-- 문서 상태: draft
+- 문서 상태: approved
+- 승인 근거: 2026-12-29 사용자 대화 “승인하고 웹공개까지 진행” (v2, 1411cce, L3 개발 검수 및 웹 공개)
 - Source of truth: 원정 규칙 v2. 모집과 적 편성은 [05](05-economy-content-liveops.md)에 둔다.
 
 ## 경험 타임라인

@@ -24,6 +24,7 @@
     { "id": "burrow-line", "core": true, "paths": ["play/burrow-line/**", "src/mini/burrow-line*", "assets/burrow-line.svg"] },
     { "id": "brook-cairns", "core": true, "paths": ["play/brook-cairns/**", "src/mini/brook-cairns*", "assets/brook-cairns.svg", "assets/share/brook-cairns.png"] },
     { "id": "life-ladder", "core": true, "paths": ["play/life-ladder/**", "src/mini/life-ladder*", "assets/life-ladder.svg", "assets/share/life-ladder.png"] },
+    { "id": "three-kingdoms", "core": true, "paths": ["play/three-kingdoms/**", "src/three-kingdoms/**", "assets/three-kingdoms/**", "assets/share/three-kingdoms.png"] },
     { "id": "debut-closet", "core": true, "paths": ["play/debut-closet/**", "src/closet/**", "assets/closet.css", "assets/debut-closet.*"] }
   ]
 }

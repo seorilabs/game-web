@@ -1,6 +1,6 @@
 # 삼국지 오토체스
 
-2026-12-29-three-kingdoms v2. 기준 커밋은 `c3361a598be616104d225d2935f5d01dbbcf2e6a`다. **나무 장수 A안 확정**. 아래 전투 규칙과 [검수 및 공개 계획](test-plan.json)은 검토 대기 중이다.
+2026-12-29-three-kingdoms v2. 기준 커밋은 `c3361a598be616104d225d2935f5d01dbbcf2e6a`다. **나무 장수 A안 확정**. 사용자가 2026-12-29 전투 규칙과 [검수 및 공개 계획](test-plan.json)을 승인했다. [실행 티켓 #27](https://github.com/seorilabs/game-web/issues/27)
 
 [10×10 전장 시안 열기](concepts/v2/board.html) · [처음 선택한 그림](concepts/wood-wide.webp)
 
