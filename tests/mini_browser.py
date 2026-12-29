@@ -1979,14 +1979,14 @@ def ladder(browser,name):
         tab('#mini-board').wait_for()
     def whole():
         """The result fits its dialog in both languages, also on phones held sideways."""
-        for width,height in ((844,390),(667,375),(320,568),(390,844)):
+        for width,height in ((844,390),(844,340),(667,375),(320,568),(390,844)):
             p.set_viewport_size({'width':width,'height':height})
             for _ in range(2):
                 assert p.evaluate('(d=>d.scrollHeight<=d.clientHeight&&d.getBoundingClientRect().bottom<=innerHeight)(document.querySelector("dialog"))'),(width,height)
                 # The page behind the dialog is out of reach, so its language button is pressed from a script.
                 tab('#language').evaluate('b=>b.click()')
-    # Losing keeps the points, and a quick second press where the result opens is ignored.
-    lay([3,4,3,4, 4,3,4,3, 3,4,3,4, 6,7,8,0],4820)
+    # Losing keeps the points, and a quick second press where the result opens is ignored. The mammoth has the longest line.
+    lay([3,4,3,4, 4,3,4,3, 3,4,3,4, 6,7,9,0],4820)
     expect(tab('#best')).to_contain_text('—')
     tab('[data-pick="2"]').focus()
     p.keyboard.press('Enter')
@@ -1995,7 +1995,7 @@ def ladder(browser,name):
     p.wait_for_timeout(200)
     expect(tab('dialog')).to_be_visible()
     expect(tab('#outcome')).to_contain_text('이번 판 끝')
-    assert tab('#result').inner_text()=='원숭이까지\n4,820점'
+    assert tab('#result').inner_text()=='매머드까지\n4,820점'
     assert tab('#summary').inner_text()=='빈칸도, 합칠 짝도 없어요.\n최고 기록 4,820점'
     capture(p,name+'-ladder-lost')
     whole()
