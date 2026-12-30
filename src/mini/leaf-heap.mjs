@@ -65,7 +65,7 @@ function leaf(s,i,t,lit){
   const [fill,line,d]=n>=0?art[n]:[]
   const picture=n<0?'':`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="${d}" fill="${fill}" stroke="${line}" stroke-width="2" stroke-linejoin="round"/>
     <path d="M24 ${n===1?44:45}V${n===1?17:12}" stroke="${line}" stroke-width="1.8" stroke-linecap="round"/></svg>`
-  const cls='leaf'+(n<0?' none':' k'+n)+(lit.has(i)?' grp':'')+(s.fell.includes(i)?' fell':'')
+  const cls='leaf'+(n<0?' none':' k'+n)+(i===s.cursor?' pick':'')+(lit.has(i)?' grp':'')+(s.fell.includes(i)?' fell':'')
   return `<button type="button" data-pick="${i}" class="${cls}" tabindex="${i===s.cursor?0:-1}" aria-label="${label(s,i,t)}"${done?' disabled':''}>${picture}</button>`
 }
 
@@ -149,7 +149,7 @@ export default {
     if(s.note==='empty') return t('빈자리예요. 잎을 누르세요.','That spot is empty. Tap a leaf.')+again
     if(s.note==='swept'){
       const {n:size,gain}=s.last
-      return t(`${size}장을 쓸어 ${gain}점! `,`Swept ${size} for ${points(gain,t)}! `)+(s.sweeps===1
+      return t(`${size}장을 쓸어 ${points(gain,t)}! `,`Swept ${size} for ${points(gain,t)}! `)+(s.sweeps===1
         ?t('위의 잎은 내려오고 빈 줄은 왼쪽으로 붙어요.','Leaves above fall and empty columns close to the left.')
         :t(`남은 잎 ${count(s.leaves)}장`,leftover(count(s.leaves))))+again
     }

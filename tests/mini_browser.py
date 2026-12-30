@@ -2415,6 +2415,18 @@ def leaf(browser,name):
     tab('#warning').wait_for()
     spot(48).tap()
     expect(tab('#score')).to_contain_text('2,962점')
+    # On a short landscape screen the whole result dialog fits, buttons included (review 2).
+    p.set_viewport_size({'width':844,'height':390})
+    p.reload()
+    # The heap itself as a Tab stop shows the picked leaf (review 2).
+    tab('#mini-board').focus()
+    p.keyboard.press('Tab')
+    p.keyboard.press('Shift+Tab')
+    assert p.evaluate('document.activeElement.id')=='mini-board'
+    assert tab('.leaf.pick').evaluate('e=>getComputedStyle(e).outlineStyle')=='solid'
+    spot(48).tap()
+    expect(tab('dialog')).to_be_visible()
+    assert tab('dialog').evaluate('d=>d.scrollHeight<=d.clientHeight'),tab('dialog').evaluate('d=>[d.scrollHeight,d.clientHeight]')
     assert not errors,errors
     p.close()
     print(name,'PASS leaf heap first tap, lone leaf, sweep, keys, language, round end, win, new round, record and blocked storage',flush=True)
