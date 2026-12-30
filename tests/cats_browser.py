@@ -122,7 +122,7 @@ def lists(new, name):
           const s=document.querySelector('#grid .part span'), out=[]
           for (const x of [...TABS.flatMap(t=>t.items).flatMap(i=>i.list??[]),...BREEDS,...OUTFITS]) { if (!x?.name) continue
             s.textContent=x.name[1]; let at=0
-            for (const word of x.name[1].split(/[ -]/)) { const r=document.createRange(); r.setStart(s.firstChild,at); r.setEnd(s.firstChild,at+=word.length); at++; if (new Set([...r.getClientRects()].filter(q=>q.width>1).map(q=>Math.round(q.top))).size>1) out.push(x.name[1]) } }
+            for (const word of x.name[1].split(/[ -]/)) { const r=document.createRange(); r.setStart(s.firstChild,at); r.setEnd(s.firstChild,at+=word.length); at++; if (new Set([...r.getClientRects()].filter(q=>q.width).map(q=>Math.round(q.top))).size>1) out.push(x.name[1]) } }
           return out }''')
         assert not split, (w, split)
     # Words of the other game never show up here.
