@@ -76,7 +76,7 @@ export const TABS = [
 ]
 // Regions of the figure the stage can frame: center x, center y, height, least width.
 export const ZOOMS = {head:[300,250,470,470],body:[300,560,400,440],wear:[300,590,470,470],legs:[300,690,310,400],feet:[300,725,190,330],full:null}
-const open=look=>{ const s=SHOES[look.shoe]; return !!(s.none||s.bare||s.low) }
+const open=look=>{ const s=SHOES[look.shoe]; return !!(s.none||s.bare) }
 // Why a change might not show, with the slot to clear.
 export function hidden(item, look) {
   if (item.needs==='top'&&!look.top) return {text:['상의를 먼저 골라 주세요','Pick a top first'],go:'wear/top'}

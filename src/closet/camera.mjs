@@ -49,11 +49,11 @@ export function pack(list, s, [W,H]=PAGE, head=170) {
 }
 
 // size: ground, where the shoes rest; tall, from there to the tip of the tallest hat, which has to fit above the floor line;
-// alone and each, the width one figure needs by itself and in a group; gap, how far apart a group stands; face, its height and the radius effects
+// alone and each, the width one figure needs by itself and in a group; gap and back, how far apart a group stands sideways and in depth; face, its height and the radius effects
 // keep clear; near, the crop that measures head parts and the tallest thumbnail it is for; stand, the paper foot that is folded back.
 export function camera({doll,SCENES,EFFECTS,FRAMES,pieces,size,credit}) {
   function spots(count, formation, w, h, foot=.93, side=0) {
-    const raw=[...Array(count).keys()].map(i=>count>1?LINES[formation](i,count).map((v,k)=>k?v:v*size.gap):[0,0,1]), high=Math.max(...raw.map(r=>r[1]+size.tall*r[2])), wide=Math.max(...raw.map(r=>Math.abs(r[0])*2+(count===1?size.alone:size.each)*r[2]))
+    const raw=[...Array(count).keys()].map(i=>count>1?LINES[formation](i,count).map((v,k)=>v*[size.gap,size.back??1,1][k]):[0,0,1]), high=Math.max(...raw.map(r=>r[1]+size.tall*r[2])), wide=Math.max(...raw.map(r=>Math.abs(r[0])*2+(count===1?size.alone:size.each)*r[2]))
     const s=Math.min((w-side*2)/wide,h*(foot-.012)/high)
     return raw.map(([x,back,k],i)=>({i,back,s:s*k,x:w/2+x*s-300*s*k,y:h*foot-back*s-size.ground*s*k})).sort((a,b)=>b.back-a.back)
   }

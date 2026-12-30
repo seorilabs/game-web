@@ -12,6 +12,8 @@ export const wide=y=>{ let i=1; while (i<TRUNK.length-1&&TRUNK[i][0]<y) i++; con
 
 // ---------- pose ----------
 // arm: [elbow, wrist] offsets for the right side of the screen. front: drawn over the head. behind: under the trunk.
+// A hand that is hidden or on the hip cannot hold anything.
+export const busy=hand=>hand==='hide'||hand==='hip'
 const rest={p:[[114,526],[128,576]],hand:'relax'}
 const A=(ex,ey,wx,wy,hand,o={})=>({p:[[ex,ey],[wx,wy]],hand,...o}), P=(ko,en,r,l=rest,o={})=>N(ko,en,{r,l,...o})
 export const ARMS=[
@@ -20,14 +22,14 @@ export const ARMS=[
   P('만세','Hooray',A(126,474,180,412,'open',{front:1}),A(126,474,180,412,'open',{front:1})),
   P('양손 활짝','Ta-da',A(120,516,172,498,'open'),A(120,516,172,498,'open')),
   P('배 위에 손','Hands on belly',A(120,536,46,562,'cup',{front:1}),A(120,536,46,562,'cup',{front:1})),
-  P('한 손 허리','Hand on hip',A(136,526,92,574,'hide'),rest),
-  P('양손 허리','Hands on hips',A(136,526,92,574,'hide'),A(136,526,92,574,'hide')),
+  P('한 손 허리','Hand on hip',A(136,526,100,574,'hip'),rest),
+  P('양손 허리','Hands on hips',A(136,526,100,574,'hip'),A(136,526,100,574,'hip')),
   P('볼에 손','Hands on cheeks',A(128,478,122,398,'cup',{front:1}),A(128,478,122,398,'cup',{front:1})),
   P('뒷짐','Hands behind',A(104,526,70,580,'hide',{behind:1}),A(104,526,70,580,'hide',{behind:1})),
-  P('콕 가리키기','Pointing',A(122,490,178,452,'point',{front:1}),A(136,526,92,574,'hide')),
+  P('콕 가리키기','Pointing',A(122,490,178,452,'point',{front:1}),A(136,526,100,574,'hip')),
   P('노래하기','Singing',A(120,500,76,440,'fist',{front:1,tilt:-26})),
   P('춤추기','Dance',A(124,480,174,424,'open',{front:1}),A(124,526,176,550,'open')),
-  P('살금살금','Tiptoe paws',A(112,520,98,470,'drop',{front:1}),A(112,520,98,470,'drop',{front:1})),
+  P('살금살금','Tiptoe paws',A(127,504,152,452,'drop',{front:1}),A(127,504,152,452,'drop',{front:1})),
   P('응원하기','Cheer',A(126,474,172,408,'fist',{front:1,tilt:12}),A(120,508,132,452,'fist',{front:1,tilt:-8})),
   P('하트 만들기','Hand heart',A(120,530,24,520,'curve',{front:1}),A(120,530,24,520,'curve',{front:1}),{heart:1}),
   P('쭉 뻗기','Wide stretch',A(128,474,188,476,'open'),A(128,474,188,476,'open')),
@@ -93,7 +95,7 @@ export const MORPHS=[
   M('물결 비단','Waves',{f:[44,26,(a,b)=>stroke('M0 8q11 -10 22 0t22 0M0 21q11 -10 22 0t22 0',b,4)]}),
   M('번개','Lightning',{art:(a,b)=>shape('M286 146L330 146L308 196L332 196L280 282L296 218L272 218Z',b)+both(shape('M410 480L362 512L384 520L340 566L380 556L350 610L412 548L386 544L420 500Z',b)),bands:5,ring:.4,wavy:1}),
   M('꽃밭','Blossoms',{f:[66,66,(a,b)=>flower(18,18,13,b,'#ffe27a')+flower(50,50,9,mix(b,'#ffffff',.4),'#ffe27a')+dot(50,14,2.4,b)+dot(14,50,2.4,b)]}),
-  M('은하수','Galaxy',{art:(a,b)=>`<path d="M120 420Q240 240 480 150L480 240Q300 300 160 440Z" fill="${b}" opacity=".45"/><path d="M190 760Q280 600 420 470L420 580Q330 660 260 770Z" fill="${b}" opacity=".45"/>`+[[170,190,9],[250,170,6],[352,176,10],[430,220,6],[214,300,6],[400,320,9],[300,226,5],[236,480,8],[370,500,6],[214,590,6],[384,610,9],[250,690,7],[350,704,5],[324,560,5]].map(([x,y,r])=>shape(sparkle(x,y,r*1.6),lite(b,.65))).join('')+[[200,230],[280,190],[380,250],[330,300],[240,540],[360,560],[230,640],[372,668]].map(([x,y])=>dot(x,y,2.2,'#fff')).join(''),bands:3,ring:.3}),
+  M('은하수','Galaxy',{art:(a,b)=>[120,88,58,30].map(w=>stroke('M90 424Q210 400 296 250T520 128M170 770Q250 700 300 596T450 440',b,w,' opacity=".17"')).join('')+[[170,190,9],[250,170,6],[352,176,10],[430,220,6],[214,300,6],[400,320,9],[300,226,5],[236,480,8],[370,500,6],[214,590,6],[384,610,9],[250,690,7],[350,704,5],[324,560,5]].map(([x,y,r])=>shape(sparkle(x,y,r*1.6),lite(b,.65))).join('')+[[200,230],[280,190],[380,250],[330,300],[240,540],[360,560],[230,640],[372,668]].map(([x,y])=>dot(x,y,2.2,'#fff')).join(''),bands:3,ring:.3}),
   M('카모','Camo',{f:[88,88,(a,b)=>`<path d="M6 12Q26 -3 38 15T68 20Q59 41 35 35T6 12Z" fill="${b}"/><path d="M50 50Q70 41 85 59T65 82Q44 79 50 50Z" fill="${mix(a,b,.5)}"/><path d="M3 56Q20 47 29 64T9 82Q-6 73 3 56Z" fill="${shade(b,.3)}"/>`]}),
   M('마름모','Diamonds',{f:[40,56,(a,b)=>`<path d="M20 6L34 28L20 50L6 28Z" fill="${b}"/><path d="M20 18L27 28L20 38L13 28Z" fill="${a}"/>`]}),
   M('얼음 결정','Frost',{f:[64,64,(a,b)=>place(stroke('M0 -13V13M-11 -6.5L11 6.5M-11 6.5L11 -6.5M-4 -10L0 -6L4 -10M-4 10L0 6L4 10',b,2.6),18,20)+place(stroke('M0 -9V9M-7.6 -4.4L7.6 4.4M-7.6 4.4L7.6 -4.4',b,2.4),48,50)]}),
@@ -139,7 +141,8 @@ export function flesh(g,d,fill,base,inner='',w=2.8) {
 }
 
 // ---------- head ----------
-// seat: where a hat rests. jaw: the lowest point of the chin. back: drawn behind the head, over: on top of the skin.
+// seat: where a hat rests. low: the same once a hat covers a tall casque. reach: how far it sticks out from the middle, for a helmet. flat: hardly a dip between the eyes.
+// jaw: the lowest point of the chin. back: drawn behind the head, over: on top of the skin.
 const H=(ko,en,cmds,o={})=>N(ko,en,{d:half(cmds),seat:164,jaw:432,...o})
 const bulge=[['M',0,160],['C',26,158,48,147,78,150],['C',124,155,154,190,156,232]]
 const thorns=(list,c)=>list.map(([x,y,a,s=1])=>place(shape('M-9 5Q-4 -10 0 -25Q4 -10 9 5Q0 9 -9 5Z',c,line(c),2.3),CX+x,y,a,s)).join('')
@@ -147,17 +150,17 @@ export const HEADS=[
   H('둥글 게코','Round gecko',[...bulge,['C',157,250,164,258,168,286],['C',176,344,142,400,88,420],['C',58,431,30,433,0,433]]),
   H('볏도마뱀붙이','Crested gecko',[['M',0,166],['C',22,164,44,150,74,150],['C',122,152,158,188,160,234],['C',162,266,154,286,146,306],['C',130,350,98,420,40,430],['Q',20,434,0,434]],{over:(g,c)=>both([[62,150,-14],[84,146,0],[106,152,14],[126,166,30],[142,186,46],[152,210,62]].map(([x,y,a],i)=>place(shape('M-6 5Q-4 -8 0 -17Q4 -8 6 5Z',c,line(c),2.1),CX+x,y+4,a,1-i*.04)).join(''))}),
   H('통통 볼살','Chubby cheeks',[...bulge,['C',157,252,184,270,186,316],['C',188,384,132,424,66,430],['Q',30,434,0,434]]),
-  H('카멜레온 투구','Chameleon casque',[...bulge,['C',157,252,150,280,146,310],['C',138,370,96,424,44,432],['Q',20,435,0,435]],{seat:128,back:(g,c)=>shape('M196 236C190 150 236 84 300 62C364 84 410 150 404 236Z',g.skin.fill,g.skin.edge,2.8)+stroke('M300 70V176M300 74C262 100 236 150 232 190M300 74C338 100 364 150 368 190',crease(g.skin.base),2.6,' opacity=".7"')+both([[8,62,10],[34,74,30],[60,94,44],[82,122,58],[96,154,68]].map(([x,y,a])=>place(shape('M-7 5Q0 -16 7 5Z',c,line(c),2),CX+x,y,a)).join(''))}),
-  H('턱수염 드래곤','Bearded dragon',[...bulge,['C',157,252,170,266,172,296],['C',174,346,138,396,84,416],['C',56,428,30,431,0,431]],{back:(g,c)=>both(shape('M448 270C492 300 500 356 470 392L482 408L454 412L452 430L426 424L416 444L392 430L374 450L300 440V330Z',mix(g.skin.base,c,.45),line(g.skin.base),2.8)+stroke('M456 330Q466 360 450 390M432 356Q438 386 420 408',crease(g.skin.base),2.4,' opacity=".6"')),over:(g,c)=>both(thorns([[170,274,74,.8],[175,300,86,.9],[172,328,98,.95],[162,356,112,.9],[146,380,128,.85]],lite(g.skin.base,.35)))}),
+  H('카멜레온 투구','Chameleon casque',[...bulge,['C',157,252,150,280,146,310],['C',138,370,96,424,44,432],['Q',20,435,0,435]],{seat:128,low:162,reach:222,back:(g,c)=>shape('M196 236C190 150 236 84 300 62C364 84 410 150 404 236Z',g.skin.fill,g.skin.edge,2.8)+stroke('M300 70V176M300 74C262 100 236 150 232 190M300 74C338 100 364 150 368 190',crease(g.skin.base),2.6,' opacity=".7"')+both([[8,62,10],[34,74,30],[60,94,44],[82,122,58],[96,154,68]].map(([x,y,a])=>place(shape('M-7 5Q0 -16 7 5Z',c,line(c),2),CX+x,y,a)).join(''))}),
+  H('턱수염 드래곤','Bearded dragon',[...bulge,['C',157,252,170,266,172,296],['C',174,346,138,396,84,416],['C',56,428,30,431,0,431]],{reach:226,back:(g,c)=>both(shape('M448 270C492 300 500 356 470 392L482 408L454 412L452 430L426 424L416 444L392 430L374 450L300 440V330Z',mix(g.skin.base,c,.45),line(g.skin.base),2.8)+stroke('M456 330Q466 360 450 390M432 356Q438 386 420 408',crease(g.skin.base),2.4,' opacity=".6"')),over:(g,c)=>both(thorns([[170,274,74,.8],[175,300,86,.9],[172,328,98,.95],[162,356,112,.9],[146,380,128,.85]],lite(g.skin.base,.35)))}),
   H('이구아나','Iguana',[['M',0,158],['C',24,156,46,146,76,149],['C',122,154,152,188,154,232],['C',155,264,160,280,160,308],['C',158,366,122,418,54,430],['Q',24,434,0,434]],{back:(g,c)=>shape('M252 410C244 456 262 500 300 506C338 500 356 456 348 410Z',g.skin.plain,g.skin.edge,2.8)+stroke('M276 440Q300 462 324 440M282 466Q300 480 318 466',crease(g.skin.base),2.2,' opacity=".6"'),over:(g,c)=>both(dot(434,356,15,lite(g.skin.base,.45),` stroke="${g.skin.edge}" stroke-width="2.4"`)+dot(430,351,5,'#fff',' opacity=".6"')+dot(408,380,8,lite(g.skin.base,.3),` stroke="${g.skin.edge}" stroke-width="2"`)),late:1}),
-  H('목도리도마뱀','Frilled lizard',[...bulge,['C',157,252,158,268,158,296],['C',156,350,116,412,52,428],['Q',24,433,0,433]],{wideback:1,back:(g,c)=>{ let rim='', ribs=''; const at=(a,r)=>[300+Math.cos(a)*r,300+Math.sin(a)*r*.94]
+  H('목도리도마뱀','Frilled lizard',[...bulge,['C',157,252,158,268,158,296],['C',156,350,116,412,52,428],['Q',24,433,0,433]],{reach:240,back:(g,c)=>{ let rim='', ribs=''; const at=(a,r)=>[300+Math.cos(a)*r,300+Math.sin(a)*r*.94]
     for (let i=0;i<=18;i++) { const t=(i/18*280-230)*Math.PI/180, [x,y]=at(t,i%2?236:214); rim+=(i?'L':'M')+pt(x,y); if (i%2) ribs+=`M${pt(...at(t,150))}L${pt(...at(t,222))}` }
     return shape(rim+'L380 440L220 440Z',c,line(c),3)+stroke(ribs,crease(c),3.4,' opacity=".7"')+shape((()=>{ let d=''; for (let i=0;i<=18;i++) { const t=(i/18*280-230)*Math.PI/180; d+=(i?'L':'M')+pt(...at(t,186)) } return d+'L360 420L240 420Z' })(),mix(c,g.skin.base,.55),null,0,' opacity=".8"') }}),
-  H('뿔도마뱀','Horned lizard',[...bulge,['C',157,252,178,268,180,302],['C',180,360,140,410,72,424],['C',46,431,24,432,0,432]],{back:(g,c)=>both(thorns([[128,176,34,2.3],[152,212,52,1.9],[172,256,70,1.6]],c)),over:(g,c)=>both(thorns([[180,300,88,1],[176,334,102,1],[162,366,120,1]],c))}),
-  H('파란혀 스킨크','Blue-tongue skink',[['M',0,154],['C',34,150,64,150,92,160],['C',134,174,158,206,158,248],['C',158,290,158,330,142,366],['C',122,408,76,430,0,432]],{seat:158}),
+  H('뿔도마뱀','Horned lizard',[...bulge,['C',157,252,178,268,180,302],['C',180,360,140,410,72,424],['C',46,431,24,432,0,432]],{reach:226,back:(g,c)=>both(thorns([[128,176,34,2.3],[152,212,52,1.9],[172,256,70,1.6]],c)),over:(g,c)=>both(thorns([[180,300,88,1],[176,334,102,1],[162,366,120,1]],c))}),
+  H('파란혀 스킨크','Blue-tongue skink',[['M',0,154],['C',34,150,64,150,92,160],['C',134,174,158,206,158,248],['C',158,290,158,330,142,366],['C',122,408,76,430,0,432]],{seat:158,flat:1}),
   H('바다이구아나','Marine iguana',[...bulge,['C',157,254,166,276,166,306],['C',164,364,128,412,64,428],['Q',28,433,0,433]],{over:(g,c)=>[[0,196,0,1.1],[-24,202,-16,.9],[24,202,16,.9],[-12,220,-8,.8],[12,220,8,.8]].map(([x,y,a,s])=>place(shape('M-9 6Q-6 -12 0 -20Q6 -12 9 6Q0 11 -9 6Z',lite(g.skin.base,.35),g.skin.edge,2.2),300+x,y,a,s)).join('')}),
   H('날도마뱀','Flying dragon',[...bulge,['C',157,252,152,276,150,300],['C',146,350,110,410,44,430],['Q',20,434,0,434]],{back:(g,c)=>shape('M264 404C240 460 262 540 300 566C338 540 360 460 336 404Z',c,line(c),2.6)+stroke('M300 420V548M282 430Q276 480 292 530M318 430Q324 480 308 530',crease(c),2.2,' opacity=".6"'),late:1}),
-  H('꼬마 용','Baby dragon',[...bulge,['C',157,252,170,268,172,298],['C',172,352,136,404,80,422],['C',54,431,28,432,0,432]],{back:(g,c)=>both(shape('M424 196C452 164 470 118 462 74C500 116 498 184 452 236Z',c,line(c),2.6)+stroke('M466 118Q476 122 484 118M464 146Q476 152 488 146M452 176Q466 184 480 176',crease(c),2.4)+shape('M456 250C500 234 528 246 544 268C526 270 520 280 518 296C500 288 484 294 474 306Z',g.skin.plain,g.skin.edge,2.6)+shape('M466 262Q500 252 522 266Q500 274 488 288Z',c,null,0,' opacity=".7"'))})
+  H('꼬마 용','Baby dragon',[...bulge,['C',157,252,170,268,172,298],['C',172,352,136,404,80,422],['C',54,431,28,432,0,432]],{reach:266,back:(g,c)=>both(shape('M424 196C452 164 470 118 462 74C500 116 498 184 452 236Z',c,line(c),2.6)+stroke('M466 118Q476 122 484 118M464 146Q476 152 488 146M452 176Q466 184 480 176',crease(c),2.4)+shape('M456 250C500 234 528 246 544 268C526 270 520 280 518 296C500 288 484 294 474 306Z',g.skin.plain,g.skin.edge,2.6)+shape('M466 262Q500 252 522 266Q500 274 488 288Z',c,null,0,' opacity=".7"'))})
 ]
 export const headBack=g=>{ const h=HEADS[g.look.head]; return h.back&&!h.late?h.back(g,g.look.crestA):'' }
 export const throat=g=>{ const h=HEADS[g.look.head]; return h.back&&h.late?h.back(g,g.look.crestA):'' }
@@ -184,7 +187,7 @@ const CR=(ko,en,f,o={})=>N(ko,en,{f,...o})
 // seat y is added by the caller: 0,0 is the crown.
 export const CRESTS=[
   NONE,
-  CR('등지느러미','Fin crest',(a,b)=>shape('M-14 8C-20 -30 -8 -62 14 -78C10 -50 16 -34 26 -26C20 -10 18 0 16 8Z',a,line(a),2.5)+stroke('M-4 2Q-6 -28 8 -58M6 4Q6 -16 16 -26',b,3)),
+  CR('등지느러미','Fin crest',(a,b)=>shape('M-40 10C-38 -16 -28 -44 4 -70Q8 -60 6 -52Q16 -54 22 -48Q20 -40 18 -34Q28 -34 34 -26Q30 -18 28 -12Q36 -10 40 -2Q38 6 34 10Q0 18 -40 10Z',a,line(a),2.5)+stroke('M-26 4Q-20 -30 0 -54M-10 6Q-4 -20 14 -40M8 6Q12 -8 26 -22M22 6L32 -2',b,3)),
   CR('가시 볏','Spiky crest',(a,b)=>row([[-44,2,-30,.8],[44,2,30,.8],[-23,-4,-15,1],[23,-4,15,1],[0,-8,0,1.25]],(x,y,r,s)=>place(shape('M-10 8Q-6 -20 0 -36Q6 -20 10 8Q0 12 -10 8Z',a,line(a),2.3)+stroke('M0 0V-20',b,2.6),x,y,r,s))),
   CR('모히칸','Mohawk',(a,b)=>shape('M-18 10C-34 -20 -30 -40 -18 -50C-18 -40 -12 -34 -8 -34C-12 -56 -2 -74 12 -84C8 -66 12 -56 18 -52C22 -58 30 -60 36 -58C26 -42 30 -20 18 10Q0 16 -18 10Z',a,line(a),2.6)+stroke('M-8 4Q-16 -14 -14 -28M2 4Q-4 -30 6 -58M10 4Q14 -20 20 -36',b,3)),
   CR('동글 돌기','Bumps',(a,b)=>row([[-46,6,8],[46,6,8],[-24,-2,11],[24,-2,11],[0,-6,14]],(x,y,r)=>dot(x,y,r,a,` stroke="${line(a)}" stroke-width="2.3"`)+dot(x-r*.3,y-r*.35,r*.3,lite(b,.3)))),
@@ -217,10 +220,10 @@ export const TAILS=[
   TL('잎사귀 꼬리','Leaf tail',{w:t=>t<.3?30-34*t:20+38*Math.sin(Math.PI*Math.min(1,(t-.3)/.7))**.9-20*((t-.3)/.7)**3,t1:.98,point:1,vein:1}),
   TL('가시 꼬리','Spiny tail',{w:t=>38-24*t,t1:.9,round:1,spikes:1}),
   TL('두 갈래 꼬리','Forked tail',{t1:.7,w:t=>36-14*t,fork:1}),
-  TL('짧은 꼬리','Stubby tail',{t1:.4,w:t=>40-16*t,round:1}),
+  TL('짧은 꼬리','Stubby tail',{t1:.4,near:.52,w:t=>40-16*t,round:1}),
   TL('물고기 꼬리','Fish tail',{t1:.8,w:t=>36-24*t,at:.8,tip:(a,b,s)=>shape('M-8 10C-40 -6 -54 -40 -44 -62C-26 -50 -10 -40 0 -26C10 -40 26 -50 44 -62C54 -40 40 -6 8 10Q0 14 -8 10Z',b,line(b),2.6)+stroke('M-4 -2Q-22 -20 -32 -46M4 -2Q22 -20 32 -46',crease(b),2.2)}),
   TL('용 꼬리','Dragon tail',{t1:.92,w:t=>38-28*t,ridge:1,at:.92,tip:(a,b)=>shape('M0 14L-22 -14L-10 -14L0 -44L10 -14L22 -14Z',b,line(b),2.5)}),
-  TL('하트 꼬리','Heart tail',{t1:.9,w:t=>34-26*t,at:.9,tip:(a,b)=>shape(heart(0,-22,20),b,line(b),2.5)+oval(-9,-28,4,6,'#fff',' opacity=".6"')}),
+  TL('하트 꼬리','Heart tail',{t1:.9,w:t=>34-26*t,at:.9,tip:(a,b)=>shape(heart(0,-14,25),b,line(b),2.5)+oval(-11,-22,4.4,6.6,'#fff',' opacity=".6" transform="rotate(28 -11 -22)"')}),
   TL('별 꼬리','Star tail',{t1:.9,w:t=>34-26*t,at:.9,tip:(a,b)=>shape(star(0,-20,27),b,line(b),2.5)}),
   TL('솜뭉치 꼬리','Pompom tail',{t1:.88,w:t=>34-25*t,at:.88,tip:(a,b)=>union([[-13,-10,14],[13,-10,14],[-11,-30,14],[11,-30,14],[0,-20,17]].map(([x,y,r])=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`),b,line(b),2.4)}),
   TL('불꽃 꼬리','Flame tail',{t1:.86,w:t=>36-24*t,at:.86,tip:(a,b)=>shape('M-14 10C-34 -12 -20 -28 -20 -46C-8 -40 -6 -32 -4 -26C-4 -44 6 -60 16 -68C14 -48 34 -34 24 -8Q20 10 0 13Q-8 13 -14 10Z',b,line(b),2.5)+shape('M-6 6C-12 -8 -2 -16 2 -28C6 -16 16 -10 10 6Q2 9 -6 6Z','#ffe27a')}),
@@ -229,12 +232,12 @@ export const TAILS=[
   TL('꽃봉오리 꼬리','Blossom tail',{t1:.88,w:t=>32-24*t,at:.88,tip:(a,b)=>flower(0,-14,27,b,'#ffe27a',line(b))}),
   TL('번개 꼬리','Bolt tail',{t1:.62,w:t=>36-22*t,at:.62,tip:(a,b)=>shape('M-14 10L-20 -26L-2 -20L-12 -58L34 -86L18 -50L38 -44L10 -20L18 6Z',b,line(b),2.6)}),
   TL('구름 꼬리','Cloud tail',{cloud:1}),
-  TL('여우 꼬리','Bushy tail',{w:t=>18+44*Math.sin(Math.PI*Math.min(1,t*1.05))**.8*(t<.5?1:1),t1:1,point:1,dip:1}),
+  TL('여우 꼬리','Bushy tail',{w:t=>t<.5?18+44*Math.sin(Math.PI*t)**.8:62*(1-((t-.5)/.5)**1.7)**.8,t1:1,point:1,dip:1}),
   TL('상어 꼬리','Shark tail',{t1:.84,w:t=>38-24*t,fin:1,at:.84,tip:(a,b)=>shape('M-10 12C-22 -20 -30 -48 -42 -66C-18 -56 -4 -42 4 -24C16 -34 28 -38 40 -38C32 -18 22 2 10 12Z',a,line(a),2.6)})
 ]
 export function tailPath(g) {
   const T=TAILS[g.look.tail]
-  if (!T.curl) return {k:g.sk.tail,t1:T.t1??1,w:T.w}
+  if (!T.curl) return {k:g.sk.tail,t1:T.t1??1,w:T.w,near:T.near}
   // A chameleon's spiral, wound from the last stretch of whatever way the tail goes.
   const k=g.sk.tail, e=k.at(.56), s=g.sk.side, a0=e.angle*Math.PI/180, turn=-s, cx=e.x+Math.cos(a0+turn*Math.PI/2)*50, cy=e.y+Math.sin(a0+turn*Math.PI/2)*50, pts=[0,.14,.28,.42].map(t=>{ const p=k.at(t); return [p.x,p.y] })
   for (let i=0;i<=13;i++) { const a=a0-turn*Math.PI/2+turn*i*.62, r=50*(1-i/13)**.8+6; pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]) }
@@ -242,7 +245,7 @@ export function tailPath(g) {
 }
 export function tail(g) {
   const T=TAILS[g.look.tail], m=g.skin.morph, a=g.skin.base, b=g.look.crestA, edge=g.skin.edge, {k,t1,w,steps=24}=tailPath(g), at=u=>w(u)
-  if (T.cloud) return union([.1,.21,.32,.43,.54,.65,.75,.85,.94].map((t,i)=>{ const p=k.at(t), r=(i%2?33:39)-i*2.4; return `M${n(p.x-r)} ${n(p.y)}a${n(r)} ${n(r)} 0 1 0 ${n(2*r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2*r)} 0Z` }),g.skin.plain,edge,2.6)+[.2,.45,.7].map(t=>{ const p=k.at(t); return stroke(`M${n(p.x-12)} ${n(p.y-8)}q10 -12 22 -4`,crease(a),2.4,' opacity=".6"') }).join('')
+  if (T.cloud) return union([...Array(15).keys()].map(i=>{ const r=i>13?34:33-i*.9, [x,y]=k.side(.06+i*.064,i>13?0:(i%2?1:-1)*(19-i*.5)); return `M${n(x-r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2*r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2*r)} 0Z` }),g.skin.plain,edge,2.6)+[.2,.45,.7].map(t=>{ const p=k.at(t); return stroke(`M${n(p.x-12)} ${n(p.y-8)}q10 -12 22 -4`,crease(a),2.4,' opacity=".6"') }).join('')
   const d=k.path(at,0,t1,{round:T.round,point:T.point,steps}), inner=[]
   // The morph runs along the tail instead of being cut off by it.
   if (m.bands) { const c=m.bands; for (let i=1;i<=c;i++) { const t=.12+(t1-.14)*(i-.5)/c, size=k.total*t1/c*(m.ring??.5)*.8; inner.push(shape(k.band(at(t/t1)+3,t,size,m.wavy?.9:.3),g.skin.mark)) } }
@@ -300,7 +303,7 @@ export const TOES=[
   N('발톱 매니큐어','Painted nails',{r:7.6,nail:1}),
   N('별 발끝','Star tips',{r:7.6,star:1})
 ]
-const HANDS={relax:[-46,-16,14,44],open:[-62,-21,20,60],fist:[-40,-14,12,38],cup:[-38,-13,12,36],drop:[-34,-12,11,32],curve:[-30,-8,14,36],point:[-6,40,64,88],peace:[-20,16,66,92],hide:[]}
+const HANDS={relax:[-46,-16,14,44],open:[-62,-21,20,60],fist:[-40,-14,12,38],cup:[-38,-13,12,36],hip:[-46,-16,14,44],drop:[-34,-12,11,32],curve:[-30,-8,14,36],point:[-6,40,64,88],peace:[-20,16,66,92],hide:[]}
 function finger(g,t,a,len,wid,foot=false) {
   const c=g.skin.base, e=g.skin.edge, r=foot?t.r*1.38:t.r, q=a*Math.PI/180, x=Math.sin(q)*len, y=Math.cos(q)*len
   const inkBack=stroke(`M0 0L${pt(x,y)}`,e,wid+5.4)+dot(x,y,r+2.7,e), skinTop=stroke(`M0 0L${pt(x,y)}`,c,wid)+dot(x,y,r,c)
@@ -311,7 +314,7 @@ function finger(g,t,a,len,wid,foot=false) {
 const web=(g,list,len,k)=>shape('M0 0L'+list.map(a=>pt(Math.sin(a*Math.PI/180)*len,Math.cos(a*Math.PI/180)*len)).join(`Q${0} ${n(len*k)} `).replace(/Q0 [\d.-]+ /g,'L')+'Z',mix(g.skin.base,g.look.belly,.45),g.skin.edge,2.4)
 export function paw(g,arm,holding,glove) {
   if (arm.hand==='hide') return ''
-  const t=TOES[g.look.toe], e=arm.strip.at(1), kind=holding?'fist':arm.hand, turn=e.angle-90+(arm.turn??0)*arm.s, len=(t.short?15:21)*(kind==='fist'||kind==='cup'||kind==='curve'?.8:1)
+  const t=TOES[g.look.toe], e=arm.strip.at(1), kind=holding?'fist':arm.hand, turn=e.angle-90+(arm.turn??0)*arm.s, len=(t.short?15:21)*(kind==='fist'||kind==='cup'||kind==='hip'||kind==='curve'?.8:1)
   if (glove) return place(glove(kind),e.x,e.y,turn,[arm.s*-1,1])
   const f=HANDS[kind].map((a,i)=>finger(g,t,a,(kind==='peace'||kind==='point')&&i>(kind==='peace'?1:0)?len*.62:kind==='point'||kind==='peace'?len*1.25:len,8.6))
   return place((t.web?web(g,HANDS[kind],len+1,.8):'')+f.map(v=>v.back).join('')+oval(0,3,16.4,14,g.skin.edge)+f.map(v=>v.front).join('')+oval(0,3,13.8,11.4,g.skin.base),e.x,e.y,turn,[arm.s*-1,1])

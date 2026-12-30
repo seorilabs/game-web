@@ -106,7 +106,7 @@ export const BOTTOMS=[
   Bt('나뭇잎 치마','Leaf skirt',(g,f,a,b)=>[[-108,28],[-72,18],[-36,9],[0,0],[36,-9],[72,-18],[108,-28]].map(([x,r])=>leaf(300+x,610,180+r*.9,2.35,b)).join('')+[[-90,24],[-54,13],[-18,4],[18,-4],[54,-13],[90,-24]].map(([x,r])=>leaf(300+x,604,180+r*.9,2.05,a)).join('')+band(596,14,b,5),{skirt:1}),
   Bt('꽃잎 치마','Petal skirt',(g,f,a,b)=>[[-104,31],[104,-31],[-62,16],[62,-16],[0,0]].map(([x,r],i)=>place(cloth(g,'M-34 -4C-62 40 -46 100 0 116C46 100 62 40 34 -4Z',i%2?f:lite(a,.2),a,{folds:'M0 12V88M-16 20Q-26 52 -18 80M16 20Q26 52 18 80'}),300+x*.86,606,r)).join('')+band(596,16,b,5)+flower(300,614,17,b,GOLD,line(b)),{skirt:1}),
   Bt('알껍데기 바지','Eggshell shorts',(g,f,a,b)=>cloth(g,`M184 640L200 610L218 634L238 602L262 636L284 606L306 636L328 604L350 634L372 604L396 634L414 612L416 640C424 700 372 730 300 730C228 730 176 700 184 640Z`,f,a,{extra:petals([[220,668,10],[262,700,7],[340,660,8],[386,690,11],[300,672,6]],([x,y,r])=>oval(x,y,r,r*.8,b,' opacity=".55"'))+stroke('M230 640l12 18l-8 14l14 16',crease(a),2.4)})),
-  Bt('블루머','Bloomers',(g,f,a,b)=>pants(g,{t1:.62,w:u=>43+3*Math.sin(u*3),e:7,cuff:[38,9],fly:0,belt:b},f,a,b)+both(bow(372,726,10,b,line(b),crease(b),false))),
+  Bt('블루머','Bloomers',(g,f,a,b)=>pants(g,{t1:.62,w:u=>43+3*Math.sin(u*3),e:7,cuff:[45,10],fly:0,belt:b,each:(s,k)=>{ const p=k.at(.58); return bow(p.x,p.y,11,b,line(b),crease(b),false) }},f,a,b)),
   Bt('반바지','Shorts',(g,f,a,b)=>pants(g,{t1:.66,w:legW(38,40),open:1},f,a,b)),
   Bt('농구 반바지','Basketball shorts',(g,f,a,b)=>pants(g,{t1:.78,w:legW(39,43),e:6,fly:0,on:both(stroke('M404 604Q410 660 386 724',b,9)),belt:b},f,a,b)+stroke('M294 620Q290 640 292 652M306 620Q310 642 308 656',lite(b,.4),3.6)),
   Bt('슬랙스','Slacks',(g,f,a,b)=>pants(g,{t1:.95,w:legW(37,33),belt:b,each:(s,k)=>stroke(through([.4,.6,.8,.93].map(t=>k.side(t,0))),crease(a),1.8,' opacity=".7"')},f,a,b)+buckle(612,SILVER),{long:1}),
@@ -277,11 +277,15 @@ export function outer(g) {
   const s=o.shut?cloth(g,d,f,a,{folds:''}):both(side())
   return (o.sheer?`<g opacity=".42">${s}</g>`+both(stroke(d,line(a),2.2)):s)+o.over(g,a,b)
 }
+// A cape has no sleeves, so it hangs over an arm that is lifted in front of it. A short sleeve is hidden then.
+const DRAPE={t0:0,t1:.52,w:u=>22+9*u,fold:1,open:1,outer:1}
+export const drapes=(look,arm)=>!!OUTERS[look.outer].cape&&arm.front&&SLEEVES[look.sleeve].t1<.6
 export function outerSleeve(g, arm) {
-  const L=g.look, o=OUTERS[L.outer], v=o.sleeve
+  const L=g.look, o=OUTERS[L.outer], v=o.sleeve??(o.cape&&arm.front?DRAPE:null)
   if (o.none||!v) return ''
   if (v.fur) return fluffy(arm.strip.setIn(arm.s,u=>v.w(u)*FIT.wide,v.t1,...FIT.over.map(([x,y])=>[CX+arm.s*x,y])).d,L.outerA)
   let out=drawSleeve(g,arm,v,g.fill.outer,L.outerA,L.outerB,false,FIT)
+  if (o.lace) return `<g opacity=".88">${out}</g>`
   if (v.quilt) out+=stroke([.22,.42,.62,.82].map(t=>{ const w=v.w(t)*FIT.wide-2, m=arm.strip.at(t+.05); return `M${pt(...arm.strip.side(t,w))}Q${pt(m.x,m.y)} ${pt(...arm.strip.side(t,-w))}` }).join(''),crease(L.outerA),2.4)
   return out
 }
@@ -304,7 +308,7 @@ export function top(g) {
   if (t.suit) out+=pants(g,{t1:t.short?.6:.92,w:legW(36+t.e*.4,(t.short?37:33)+t.e*.4),e:t.e,waist:0,fly:0,cuff:t.short?null:[36+t.e*.4,9],open:t.short},f,a,b)
   const neck=t.arm==='tube'||t.hood?crew:t.shirt&&!c.halter?vee:c.neck
   // A one-piece runs on to the hips, and without sleeves any armhole follows the shoulder.
-  const cut=c.halter&&t.arm==='tank'?'halter':t.arm==='full'&&!L.sleeve?'tank':t.arm, y1=t.suit?694:t.y1
+  const cut=c.halter&&t.arm==='tank'?'halter':t.arm==='full'&&!L.sleeve?'tank':t.arm, y1=t.suit?694:tucked(L)&&!t.hem?Math.min(t.y1,604):t.y1
   const d=bodice(neck,y1,t.e,{arm:cut,hem:t.hem})
   // A one-piece has no hem line where the body meets the legs.
   const body=t.suit?shape(d,f)+cloth(g,d,f,a,{folds:foldsOf(500,t.e),w:0})+sides(neck,cut,y1,t.e,a):cloth(g,d,f,a,{folds:t.folds?t.folds(t.y1,t.e):foldsOf(t.y1,t.e)})
@@ -357,7 +361,7 @@ export const SHOES=[
   Sh('털 슬리퍼','Fluffy slides',(a,b)=>union([[-30,4,13],[-12,-3,14],[10,-3,14],[30,4,13],[0,8,14]].map(([x,y,r])=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`),a,line(a),2.3)+stroke('M-18 0l4 6M4 -4l3 7M22 2l2 6',crease(a),2.2)+sole(b,4,45),{bare:1}),
   Sh('발레 슈즈','Ballet shoes',(a,b)=>shape(low,a,line(a),2.5)+stroke('M-30 -4L22 -30M30 -4L-22 -30',b,5),{low:1}),
   Sh('장화','Rain boots',(a,b)=>shape(wrap,a,line(a),2.5)+oval(-20,4,6,9,'#fff',' opacity=".55"')+sole(b,3,45),{shaft:[.5,37],trim:1}),
-  Sh('털부츠','Snow boots',(a,b)=>shape(wrap,a,line(a),2.5)+sole(shade(a,.35),3,45)+stroke('M-30 4Q0 14 30 4',crease(a),2.4,' stroke-dasharray="6 5"'),{shaft:[.58,36],fur:1}),
+  Sh('털부츠','Snow boots',(a,b)=>shape(wrap,a,line(a),2.5)+sole(shade(a,.35),3,45)+stroke('M-30 4Q0 14 30 4',crease(a),2.4,' stroke-dasharray="6 5"'),{shaft:[.76,36],fur:1}),
   Sh('롤러스케이트','Roller skates',(a,b)=>`<g transform="translate(0 -7)">${shape(wrap,a,line(a),2.5)+laces(b)+shape(rect(-38,18,76,8,3),'#d5d9e6','#6d7388',2.2)}</g>`+[-24,24].map(x=>dot(x,19,9.6,b,` stroke="${line(b)}" stroke-width="2.3"`)+dot(x,19,3.2,'#fff')).join('')),
   Sh('꽃신','Hanbok shoes',(a,b)=>shape(low,a,line(a),2.5)+stroke('M-35 -4Q0 14 35 -4',b,5)+dot(-24,14,4,b)+dot(24,14,4,b)+dot(0,17,4,b),{low:1}),
   Sh('날개 운동화','Winged sneakers',(a,b)=>shape('M32 -6C52 -28 74 -26 82 -14C74 -12 72 -4 66 0C60 0 58 8 52 10C44 10 36 12 30 8Z','#fff',line(b),2.3)+shape(wrap,a,line(a),2.5)+shape(star(0,4,13),b,line(b),1.9)+sole('#ffffff',4)),
@@ -374,7 +378,7 @@ const sockFoot='M-26 -16C-42 -6 -42 12 -32 18Q0 25 32 18C42 12 42 -6 26 -16Q0 -8
 // Bare foot, sock and shoe of one leg.
 export function feet(g, k) {
   const L=g.look, s=SOCKS[L.sock], a=L.sockA, b=L.sockB, S=SHOES[L.shoe], sa=L.shoeA, sb=L.shoeB, strip=k.leg, skin=!g.hide?.body
-  const on=inner=>place(inner,k.foot.x,k.foot.y,k.foot.turn,[k.s,1]), c=s.odd&&k.s<0?b:a, open=S.bare||S.low||S.none
+  const on=inner=>place(inner,k.foot.x,k.foot.y,k.foot.turn,[k.s,1]), c=s.odd&&k.s<0?b:a, open=S.bare||S.low||S.none, long=BOTTOMS[L.bottom].long&&!BOTTOMS[L.bottom].skirt||TOPS[L.top].suit&&!TOPS[L.top].short
   let out='', over=''
   if (!s.none) {
     const t0=s.odd&&k.s<0?.7:s.t0, w=u=>LEGW(t0+(1.04-t0)*u)+1.4+(s.bulk?4+5*Math.sin(u*3):s.warm?4+4*u:0), t1=s.warm?.94:1.04, d=strip.path(w,t0,t1)
@@ -389,13 +393,15 @@ export function feet(g, k) {
   }
   const bareFoot=s.none||s.warm||s.alpha||s.net
   if (open) {
-    if (bareFoot) { if (skin) out+=foot(g,k) } else if (s.toes) out+=on([-27,-10,9,26].map((x,i)=>dot(x,12-Math.abs(x)*.12,10.4,i%2?b:c,` stroke="${line(c)}" stroke-width="2.3"`)).join('')+shape('M-26 -16C-38 -8 -38 4 -32 8Q0 16 32 8C38 4 38 -8 26 -16Q0 -8 -26 -16Z',c)+stroke('M-26 -16C-38 -8 -38 4 -34 8M26 -16C38 -8 38 4 34 8',line(c),2.3))
+    if (bareFoot&&S.low) { if (skin) out+=on(oval(0,-3,29,14,g.skin.edge)+oval(0,-3,26.2,11.4,g.skin.base)) }
+    else if (bareFoot) { if (skin) out+=foot(g,S.f?{...k,foot:{...k.foot,y:k.foot.y-6}}:k) } else if (s.toes) out+=on([-27,-10,9,26].map((x,i)=>dot(x,12-Math.abs(x)*.12,10.4,i%2?b:c,` stroke="${line(c)}" stroke-width="2.3"`)).join('')+shape('M-26 -16C-38 -8 -38 4 -32 8Q0 16 32 8C38 4 38 -8 26 -16Q0 -8 -26 -16Z',c)+stroke('M-26 -16C-38 -8 -38 4 -34 8M26 -16C38 -8 38 4 34 8',line(c),2.3))
     else out+=on(shape(sockFoot,c,line(c),2.4)+stroke('M-20 14Q0 19 20 14',crease(c),2.2))
     if (s.alpha) out+=on(`<g opacity="${s.alpha}">${shape(sockFoot,c,line(c),2.3)}</g>`)
     if (s.net) out+=on(stroke('M-34 -4L26 18M-20 -12L36 12M34 -4L-26 18M20 -12L-36 12M-36 8L-6 20M36 8L6 20',c,1.8))
   } else if (skin&&s.none&&!S.f) out+=foot(g,k)
   if (S.f) {
-    if (S.shaft) { const [t0,w0]=S.shaft, w=u=>w0+(31-w0)*u
+    // Long trousers fall over the shaft of a boot.
+    if (S.shaft&&!long) { const [t0,w0]=S.shaft, w=u=>w0+(31-w0)*u
       out+=cloth(g,strip.path(w,t0,1.08),sa,sa,{dim:.24})
       if (S.trim) out+=shape(strip.band(w0+1.6,t0,9,.25),sb,line(sb),2.2)
       if (S.ring) out+=[t0,t0+.24].map(t=>shape(strip.band(w0+2,t,8,.25),sb,line(sb),2.1)).join('')

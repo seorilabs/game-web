@@ -1,7 +1,7 @@
 // Lizard faces. The eye is built from numbers, so every shape takes every pupil, lash and color.
 import {CX,shape,stroke,dot,oval,star,heart,sparkle,flower,place,both,both0,pt,n} from '../closet/shape.mjs'
 import {line,shade,lite,mix,lum,contrast} from '../closet/color.mjs'
-import {N,NONE,EYE,HEADS} from './body.mjs'
+import {N,NONE,EYE,HEADS,GOLD} from './body.mjs'
 
 // w,h: half size. i,o: height of the inner and outer corner. tl,tr / bl,br: how full the upper and lower edge is on each side.
 const E=(ko,en,w,h,i,o,t,b,x={})=>N(ko,en,{w,h,i,o,t,b,...x})
@@ -71,7 +71,7 @@ export const BROWS=[
   B('일자 눈썹','Straight',c=>stroke('M-18 0H20',c,6.4)),
   B('화난 눈썹','Angry',c=>stroke('M-20 8L20 -5',c,7)),
   B('걱정 눈썹','Worried',c=>stroke('M-20 -6Q2 -6 20 7',c,6)),
-  B('짱구 눈썹','Bold',c=>stroke('M-18 3Q0 -9 22 2',c,12)),
+  B('굵은 눈썹','Bold',c=>stroke('M-18 3Q0 -9 22 2',c,12)),
   B('점 눈썹','Dots',c=>oval(0,0,9,7,c)),
   B('한쪽만 쓱','One raised',(c,s)=>s>0?stroke('M-18 -8Q0 -20 20 -6',c,6.4):stroke('M-18 3Q0 0 20 5',c,6.4)),
   B('번개 눈썹','Bolt',c=>stroke('M-20 2L-6 -6L-2 3L22 -5',c,5.4)),
@@ -179,7 +179,7 @@ export const MARKS=[
   Q('나뭇잎 스티커','Leaf sticker',c=>shape('M414 338C412 314 432 302 452 304C452 326 436 342 414 338Z',c,'#fff',3)+stroke('M418 334L442 312',lite(c,.6),2.2),SIDE),
   Q('이마 소용돌이','Swirl mark',c=>stroke('M300 206C306 198 316 208 306 216C292 222 282 206 292 194C304 184 324 194 320 212',c,5),BROW),
   Q('반짝 이마','Glitter brow',c=>[[-40,196,8],[-14,184,11],[16,186,8],[42,198,10],[0,208,6]].map(([x,y,r],i)=>shape(sparkle(300+x,y,r),i%2?'#fff':c)).join(''),BROW),
-  Q('동전 이마','Lucky coin',c=>dot(300,204,17,c,` stroke="${line(c)}" stroke-width="2.4"`)+`<circle cx="300" cy="204" r="12" fill="none" stroke="${line(c)}" stroke-width="1.6"/>`+shape('M295 199h10v10h-10Z',line(c)),BROW),
+  Q('동전 이마','Lucky coin',c=>dot(300,204,18,GOLD,` stroke="${line(GOLD)}" stroke-width="2.4"`)+`<circle cx="300" cy="204" r="13" fill="none" stroke="${line(GOLD)}" stroke-width="1.6"/>`+shape('M295 199h10v10h-10Z',c,line(GOLD),1.6),BROW),
   Q('딸기 스티커','Berry sticker',c=>shape('M438 332C420 322 418 304 430 304Q438 300 446 304C458 304 456 322 438 332Z',c,'#fff',3)+shape('M428 305L438 296L448 305L438 311Z','#5fae5a')+dot(432,314,1.4,'#ffe27a')+dot(443,314,1.4,'#ffe27a')+dot(438,322,1.4,'#ffe27a'),SIDE)
 ]
 
@@ -211,7 +211,7 @@ function eye(g,s) {
   return place(under+out,x,y)
 }
 export function features(g) {
-  const l=g.look, base=l.muzzle===5?l.skinA:l.belly, ink=contrast(base,line(base))<2.6?lite(base,.72):line(base), browInk=contrast(l.skinA,l.browColor)<1.25?mix(l.browColor,lum(l.skinA)>.5?'#1a1420':'#ffffff',.5):l.browColor
+  const l=g.look, base=[5,6].includes(l.muzzle)?l.skinA:l.belly, ink=contrast(base,line(base))<2.6?lite(base,.72):line(base), browInk=contrast(l.skinA,l.browColor)<1.25?mix(l.browColor,lum(l.skinA)>.5?'#1a1420':'#ffffff',.5):l.browColor
   const E=EYESHAPES[l.eye], brow=BROWS[l.brow].f
   const id=g.id+'h', skin=(CHEEKS[l.cheek].f?.(l.blush)??'')
   // Blush and stickers stay on the face, however narrow it is.

@@ -30,7 +30,7 @@ export const OUTFITS = [
   W('학교 가는 길','Off to school',{top:7,sleeve:7,collar:11,bottom:2,bottomP:5,outer:2,sock:3,shoe:6},'#ffffff','#e0245e','#1f8f58','#f7efe4','#17307d','#ffffff','#24202c'),
   W('축구 시간','Soccer time',{top:17,sleeve:2,deco:7,bottom:16,sock:9,shoe:1,tuck:0},'#e0245e','#ffffff','#ffffff','#e0245e','#e0245e','#ffffff','#24202c','#ffffff','#e0245e','#ffffff','#ffffff'),
   W('동네 농구','Street hoops',{top:4,sleeve:0,deco:6,bottom:17,sock:7,shoe:2,tuck:0},'#8a63f0','#ffdf6b','#8a63f0','#ffdf6b','#8a63f0','#ffdf6b','#ffffff','#8a63f0'),
-  W('록 스타','Rock star',{top:1,sleeve:2,deco:8,bottom:24,outer:5,shoe:9},'#ffffff','#24202c','#565062','#d9d5de','#24202c','#d9d5de','#24202c','#d9d5de','#ffffff','#24202c','#e0245e'),
+  W('록 스타','Rock star',{top:1,sleeve:2,deco:6,bottom:24,outer:5,shoe:9},'#ffffff','#24202c','#565062','#d9d5de','#24202c','#d9d5de','#24202c','#d9d5de','#ffffff','#24202c','#e0245e'),
   W('설날 한복','New Year hanbok',{top:35,sleeve:18,collar:16,sock:1,shoe:17},'#ffdf6b','#e0245e','#e0245e','#ffffff','#ffffff','#ffffff','#e0245e','#ffc21f'),
   W('선비 나들이','Scholar stroll',{top:16,sleeve:18,collar:16,bottom:19,outer:14,shoe:17},'#ffffff','#17307d','#cfe6ff','#ffffff','#127f9c','#ffffff','#24202c','#ffffff'),
   W('등불 축제','Lantern festival',{top:36,sleeve:1,collar:6,bottom:9,shoe:13},'#e0245e','#ffc21f','#b3123c','#ffc21f','#e0245e','#ffc21f','#b3123c','#ffc21f'),

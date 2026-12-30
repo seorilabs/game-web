@@ -96,6 +96,11 @@ test('lizard: shuffles stay dressed, drawable, shareable and leave locked tabs a
 })
 
 test('lizard: share codes round-trip, keep their meaning and are not mistaken for a Debut Closet link', () => {
+  // A link somebody already sent, wearing the last part of every list. If this fails, a list or field was reordered: append instead.
+  const old=decode('TAbstIjroZ0BAAolKmEVBwAUGhMEBuqyjOy9lABiCx8H_xI0VjJIBwcTNkgTBxMRCVIACQUKMgoHF18MBwsNFAgRBQQEAS8XFRsIJwAOHCckExknEwAOAA4ZCQAoCAAcGgATBQgVCAAPAAczCAAzCAAOCAANCAAXCAAVCAATDCp9LA'), worn={...old.members[0].look,...old.set}
+  assert.equal([old.group,old.members[0].name].join(),'초록,게코')
+  assert.equal(Object.entries({...LOOK,...SET}).filter(([,[l]])=>l).map(([k,[l]])=>l[worn[k]].name[0]).join('|'),'꼬마 용|나뭇결|마른 땅|콧수염|점박이 배|꽃잎 볏|상어 꼬리|별 발끝|네모 눈|과녁|꽃잎 속눈썹|잎사귀 눈썹|콧수염 코|혀 날름|연지 곤지|해적 줄|딸기 스티커|치즈!|한 발 앞으로|많이 왼쪽|왼쪽으로 번쩍|상의를 안으로|우편 조끼|해파리 소매|꽃목걸이 깃|멜빵|달걀|작업 앞치마|달걀|파도 망토|달걀|발가락 양말|젤리 슈즈|바람개비 모자|안테나 머리띠|마스크|턱받이|꽃 팔찌|알|알|곤충 채집통|훌라후프|해님 후광|캐릭터 스티커|아기 공룡|투명|물안개|수조 유리|꼭 붙어서')
+  assert.deepEqual([worn.skinA,worn.eyeR,worn.buddyB,worn.sceneA],['#123456','#e0245e','#8a63f0','#8a63f0'])
   const s=freshShow(); s.group='초록 <b>'; s.members=[{name:'게코🦎',look:{...base(),topA:'#123456',top:33}},{name:'',look:base()}]; s.set.scene=9
   assert.deepEqual(decode(encode(s)),s); assert.match(encode(s),/^[\w-]+$/); assert.ok(encode(freshShow()).length<200)
   for (const bad of ['','abc','A'.repeat(40),encode(s).slice(0,60),'가나다'.repeat(20)]) assert.equal(decode(bad),null)
@@ -127,7 +132,7 @@ test('lizard: a tall prop never ends up over the face without a word', () => {
     assert.ok(!inFace(choose({...base(),arm},k,i),k))
     const l={...base(),[k]:i,arm}; if (inFace(l,k)) { assert.equal(hidden({key:'arm'},l).clear,k); assert.equal(hidden({key:k},l).clear,'arm') } } }) })
   const over=(item,pose,k='itemR')=>inFace({...base(),[k]:at(ITEMS,item),arm:at(LOOK.arm[0],pose)},k)
-  assert.deepEqual([over('Umbrella','Singing'),over('Kite','Hands on cheeks'),over('Umbrella','Relaxed'),over('Kite','Wave'),over('Microphone','Singing')],[true,true,false,false,false])
+  assert.deepEqual([over('Umbrella','Singing'),over('Kite','Hands on cheeks'),over('Umbrella','Relaxed'),over('Kite','Wave'),over('Microphone','Singing'),over('Umbrella','Hands on belly'),over('Toy sword','Hands on belly')],[true,true,false,false,false,true,false])
 })
 
 test('lizard: outfits, body colors and color sets only touch what they say', () => {

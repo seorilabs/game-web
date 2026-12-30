@@ -21,4 +21,4 @@ export function pieces(look) {
   ].filter(Boolean)
 }
 export const {spots,compose,footOf,cardSvg,changed,cardPng,paperPng} = camera({doll,SCENES,EFFECTS,FRAMES,pieces,credit:'Lizard Closet · game.seorilabs.com',
-  size:{ground:786,tall:800,alone:640,each:620,gap:1.36,face:[300,190],near:[70,-20,460,500,440],stand:[196,208]}})
+  size:{ground:786,tall:800,alone:640,each:620,gap:1.36,back:.7,face:[300,190],near:[70,-20,460,500,440],stand:[196,208]}})

@@ -43,8 +43,8 @@ export const NECKS=[
 ]
 
 // ---------- gloves. hand: what replaces the paw, drawn from the wrist down ----------
-const mitten=(c,k)=>{ const f=k==='fist'||k==='cup'||k==='curve'; return shape(f?'M-15 -6C-22 8 -20 26 0 28C20 26 22 8 15 -6Z':'M-14 -6C-22 10 -22 34 -4 38C14 40 22 22 16 -6Z',c,line(c),2.4)+shape(f?'M12 0C24 -2 28 10 18 16C12 16 9 10 12 0Z':'M12 0C26 -6 34 6 24 18C17 22 10 14 12 0Z',c,line(c),2.2) }
-const fingers=(c,k)=>{ const f=k==='fist'||k==='cup'||k==='curve', L=f?16:26; return union((k==='relax'?[-46,-16,14,44]:k==='open'?[-62,-21,20,60]:[-38,-13,12,36]).map(r=>{ const t=r*Math.PI/180, x=Math.sin(t)*L, y=4+Math.cos(t)*L, w=8.6; return `M${pt(x*.2-Math.cos(t)*w,y*.2+Math.sin(t)*w)}L${pt(x-Math.cos(t)*w,y+Math.sin(t)*w)}A${w} ${w} 0 0 0 ${pt(x+Math.cos(t)*w,y-Math.sin(t)*w)}L${pt(x*.2+Math.cos(t)*w,y*.2-Math.sin(t)*w)}Z` }).concat('M-16 -4a16 15 0 1 0 32 0a16 15 0 1 0 -32 0Z'),c,line(c),2.3) }
+const mitten=(c,k)=>{ const f=k==='fist'||k==='cup'||k==='hip'||k==='curve'; return shape(f?'M-15 -6C-22 8 -20 26 0 28C20 26 22 8 15 -6Z':'M-14 -6C-22 10 -22 34 -4 38C14 40 22 22 16 -6Z',c,line(c),2.4)+shape(f?'M12 0C24 -2 28 10 18 16C12 16 9 10 12 0Z':'M12 0C26 -6 34 6 24 18C17 22 10 14 12 0Z',c,line(c),2.2) }
+const fingers=(c,k)=>{ const f=k==='fist'||k==='cup'||k==='hip'||k==='curve', L=f?16:26; return union((k==='relax'?[-46,-16,14,44]:k==='open'?[-62,-21,20,60]:[-38,-13,12,36]).map(r=>{ const t=r*Math.PI/180, x=Math.sin(t)*L, y=4+Math.cos(t)*L, w=8.6; return `M${pt(x*.2-Math.cos(t)*w,y*.2+Math.sin(t)*w)}L${pt(x-Math.cos(t)*w,y+Math.sin(t)*w)}A${w} ${w} 0 0 0 ${pt(x+Math.cos(t)*w,y-Math.sin(t)*w)}L${pt(x*.2+Math.cos(t)*w,y*.2-Math.sin(t)*w)}Z` }).concat('M-16 -4a16 15 0 1 0 32 0a16 15 0 1 0 -32 0Z'),c,line(c),2.3) }
 export const GLOVES=[
   NONE,
   N('흰 장갑','Short gloves',{t0:.84,w:20,hand:fingers}),
@@ -74,7 +74,7 @@ export function glove(g,arm) {
   if (k.puff) return at(puff([[-15,0,10],[-6,4,10.6],[6,4,10.6],[15,0,10]],a)+stroke('M-14 3l3 -5M0 6V-1M14 3l-3 -5',crease(a),2))
   if (k.bow) return shape(s.band(wr,.82,9,.2),a,line(a),2.2)+at(bow(0,3,17,a,line(a),crease(a)))
   if (k.watch) return arm.s<0?'':shape(s.band(wr+.6,.8,12,.2),a,line(a),2.2)+orb(s.at(.8).x,s.at(.8).y,13,b,2.6)+stroke(`M${n(s.at(.8).x)} ${n(s.at(.8).y-8)}v8h6`,line(b),2.4)
-  if (k.spike) return at([-14,0,14].map(x=>place(shape('M-7 2L0 -17L7 2Z',b,line(b),2),x,6-x*x*.01,x*2+180)).join(''))+shape(s.band(wr+.6,.82,17,.2),a,line(a),2.3)
+  if (k.spike) return at([-1,1].map(q=>place(shape('M-7 3L0 -16L7 3Z',b,line(b),2),q*15,6,q*90)).join(''))+shape(s.band(wr+.6,.8,17,.2),a,line(a),2.3)+at([-9,0,9].map(x=>place(shape('M-5 4L0 -9L5 4Z',b,line(b),1.8),x,7-x*x*.012)).join(''))
   if (k.bloom) return shape(s.band(wr,.82,6,.2),LEAF,line(LEAF),1.8)+at(flower(0,3,15,a,b,line(a)))
   return at(shape(`M-19 -8Q0 -1 19 -8L27 10${frill(27,-27,10,5,8,5)}Z`,a,line(a),2.3)+stroke('M-19 -8Q0 -1 19 -8',b,5))
 }
@@ -83,8 +83,10 @@ export function glove(g,arm) {
 const stick=(c,y0,y1,w=6)=>rope(`M0 ${y0}V${y1}`,c,w)
 const bug=(c)=>oval(0,0,10,5.4,c,` stroke="${line(c)}" stroke-width="1.8"`)+orb(-11,-1,5,c,1.8)+dot(-13,-2,1.4,INK)+stroke('M4 -3L12 -14L17 3M-14 -5L-22 -12M-12 -6L-17 -15M-2 5L-5 10M3 5L2 11',line(c),1.8)
 const PICK=[1,6,7,8,9,10,11,12,13,14,17,18,19,20,21,22,23,24,25,26,27,28,29]
+// tall: how far up a long prop reaches. The shared ones have another measure, so theirs is given here.
+const UP={4:145,5:155,13:124,14:97,22:168}
 export const ITEMS=[
-  NONE,...PICK.map(i=>SHARED[i]),
+  NONE,...PICK.map((i,j)=>UP[j+1]?{...SHARED[i],tall:UP[j+1]}:SHARED[i]),
   X('귀뚜라미 간식','Cricket snack',(a,b)=>stick('#c99a5f',14,-58,3.4)+place(bug(a),2,-54,-14,1.25)+place(bug(a),1,-26,10,1.25)),
   X('밀웜 젤리 컵','Mealworm jelly',(a,b)=>shape('M-19 -34H19L14 8H-14Z','#ffffff','#8d9bb5',2.2,' opacity=".75"')+shape('M-17 -26Q-8 -31 0 -26Q8 -21 17 -26L13 6H-13Z',a,line(a),1.8)+stroke('M-8 -14q5 -7 9 0t8 -1M-7 -2q4 -6 8 0',b,4.4)+shape(rect(-22,-39,44,7,3),lite(a,.55),line(a),2)),
   X('과일 컵','Fruit cup',(a,b)=>orb(-9,-36,10,'#ff7a6b')+orb(9,-37,10,'#ffc24a')+orb(0,-46,10,'#8fd16a')+shape('M-20 -34H20L14 8H-14Z',a,line(a),2.3)+stroke('M-17 -22H17',b,5)),
@@ -96,7 +98,7 @@ export const ITEMS=[
   X('수박 조각','Watermelon slice',(a,b)=>place(shape('M-34 -40Q0 -16 34 -40Q28 4 0 6Q-28 4 -34 -40Z',b,line(b),2.4)+shape('M-31 -36Q0 -14 31 -36Q24 -6 0 -4Q-24 -6 -31 -36Z','#f3ffe0')+shape('M-28 -34Q0 -14 28 -34Q22 -9 0 -8Q-22 -9 -28 -34Z',a)+[[-13,-20],[0,-14],[13,-20],[-5,-22]].map(([x,y])=>oval(x,y,1.8,3,INK)).join(''),0,8,-10)),
   X('코코넛 음료','Coconut drink',(a,b)=>rope('M4 -26L12 -58L22 -62',b,3.6)+orb(0,-10,25,a,2.6)+oval(0,-28,15,6,'#fffaf0',` stroke="${line(a)}" stroke-width="2"`)+stroke('M-14 -6l3 5M-2 2l3 5M10 -4l3 5',crease(a),2)+flower(-15,-29,8,'#ff9fbe',GOLD,'#a8436f')),
   X('모래 양동이','Sand bucket',(a,b)=>stroke('M-21 -10C-20 -46 20 -46 21 -10',line(b),4.6)+stroke('M-21 -10C-20 -46 20 -46 21 -10',b,2.4)+shape('M-18 -11Q0 -26 18 -11Z','#f0d79a','#b08d45',2)+shape('M-24 -10H24L18 28H-18Z',a,line(a),2.5)+shape(star(0,9,10),b,line(b),1.7)),
-  X('장난감 칼','Wooden sword',(a,b)=>shape('M-6 -10L-7 -78L0 -92L7 -78L6 -10Z',a,line(a),2.4)+stroke('M0 -16V-78',lite(a,.4),2.6)+shape(rect(-19,-12,38,8,4),b,line(b),2.3)+shape(rect(-4.6,-6,9.2,26,4),shade(b,.2),line(b),2.2),{tall:92}),
+  X('장난감 칼','Toy sword',(a,b)=>shape('M-6 -10L-7 -78L0 -92L7 -78L6 -10Z',a,line(a),2.4)+stroke('M0 -16V-78',lite(a,.4),2.6)+shape(rect(-19,-12,38,8,4),b,line(b),2.3)+shape(rect(-4.6,-6,9.2,26,4),shade(b,.2),line(b),2.2),{tall:92}),
   X('둥근 방패','Round shield',(a,b)=>orb(0,-6,38,a,2.9)+`<circle cx="0" cy="-6" r="28" fill="none" stroke="${b}" stroke-width="5"/>`+shape(star(0,-6,17),b,line(b),2)),
   X('마법 지팡이','Wizard staff',(a,b)=>rope('M4 40C-2 0 4 -40 0 -74',a,6)+rope('M0 -70C-20 -78 -22 -106 0 -112C20 -108 18 -86 4 -88',a,5)+orb(0,-94,9,b,2)+shape(sparkle(18,-112,8),'#fff6c8'),{tall:114}),
   X('그림책','Picture book',(a,b)=>shape('M-34 -40Q-16 -46 0 -36Q16 -46 34 -40V4Q16 -2 0 8Q-16 -2 -34 4Z',a,line(a),2.6)+shape('M-29 -37Q-14 -42 0 -32V3Q-14 -5 -29 -1ZM29 -37Q14 -42 0 -32V3Q14 -5 29 -1Z','#fffdf6','#b8a88c',1.6)+shape(heart(-15,-20,7),b)+stroke('M8 -26Q16 -30 23 -28M8 -17Q16 -21 23 -19M8 -8Q16 -12 23 -10',b,2.4)),
@@ -139,6 +141,7 @@ export const BAGS=[
 // ---------- belts at the waist ----------
 const sash=(y,h,c,o=0)=>{ const p=wide(y)+3+o, q=wide(y+h)+3+o; return shape(`M${n(300-p)} ${y}Q300 ${y+22} ${n(300+p)} ${y}L${n(300+q)} ${y+h}Q300 ${y+h+22} ${n(300-q)} ${y+h}Z`,c,line(c),2.5) }
 const arc=(y,k,f)=>[...Array(k).keys()].map(i=>{ const u=(i/(k-1)*2-1)*.94; return f(300+u*(wide(y)+2),y+11*(1-u*u),i,u) }).join('')
+const hoop=(d,a,b)=>stroke(d,line(a),14)+stroke(d,a,9)+`<path d="${d}" fill="none" stroke="${b}" stroke-width="9" stroke-dasharray="26 34"/>`
 export const BELTS=[
   NONE,
   X('기본 벨트','Belt',(a,b)=>sash(588,17,a)+shape(rect(283,592,34,27,5),'none',line(b),7.6)+shape(rect(283,592,34,27,5),'none',b,4.6)),
@@ -153,11 +156,12 @@ export const BELTS=[
   X('나뭇잎 치마띠','Leaf fringe',(a,b)=>arc(604,13,(x,y,i,u)=>leaf(x,y,180-u*16,1.02,i%2?b:a))+sash(588,13,shade(a,.25))),
   X('노리개','Norigae',(a,b)=>stroke('M356 580V612',b,4)+shape(star(356,610,15,.8,6),a,line(a),2.3)+shape(heart(356,636,11),'#7fd0b0','#2d7a63',2)+stroke('M346 650V708M352 650V714M360 650V714M366 650V708',b,3.8)),
   X('튜브','Swim ring',(a,b)=>shape(`M${n(300-wide(606)-24)} 600C${n(300-wide(606)-24)} 566 204 580 ${n(300-wide(590)+4)} 590Q300 616 ${n(300+wide(590)-4)} 590C396 580 ${n(300+wide(606)+24)} 566 ${n(300+wide(606)+24)} 600C${n(300+wide(606)+24)} 648 372 662 300 662C228 662 ${n(300-wide(606)-24)} 648 ${n(300-wide(606)-24)} 600Z`,a,line(a),2.8)+[[-104,614,-52],[-48,636,-18],[48,636,18],[104,614,52]].map(([x,y,r])=>place(shape(rect(-13,-24,26,48,6),b),300+x,y-2,-r)).join('')+stroke('M190 600Q206 632 250 644','#fff',5,' opacity=".5"')),
-  X('훌라후프','Hula hoop',(a,b)=>`<path d="M112 600C112 640 200 664 300 664C400 664 488 640 488 600" fill="none" stroke="${line(a)}" stroke-width="14" stroke-linecap="round"/><path d="M112 600C112 640 200 664 300 664C400 664 488 640 488 600" fill="none" stroke="${a}" stroke-width="9" stroke-linecap="round"/><path d="M112 600C112 640 200 664 300 664C400 664 488 640 488 600" fill="none" stroke="${b}" stroke-width="9" stroke-dasharray="26 34"/>`)
+  X('훌라후프','Hula hoop',(a,b)=>hoop('M112 602C112 640 200 664 300 664C400 664 488 640 488 602',a,b),{back:(a,b)=>hoop('M112 602C112 566 200 546 300 546C400 546 488 566 488 602',a,b)})
 ]
 
 // ---------- back: wings, shells and capes. The head hides x 118–482 above y 432 ----------
 const CAPE=(d,a,b,h)=>shape(`M236 452C190 500 160 ${h-120} ${300-d} ${h-20}Q${300-d*.5} ${h+14} 300 ${h}Q${300+d*.5} ${h+14} ${300+d} ${h-20}C440 ${h-120} 410 500 364 452Z`,a,line(a),2.9)+stroke(`M${300-d+8} ${h-32}Q${300-d*.5} ${h} 300 ${h-14}Q${300+d*.5} ${h} ${300+d-8} ${h-32}`,b,9)
+const SPIRAL=through([...Array(30).keys()].map(i=>{ const t=.6+i*.42, r=6+i*3.5; return [494-i*1.2+Math.cos(t)*r,490+Math.sin(t)*r] }))
 const knot=(a,b)=>shape('M234 432Q300 466 366 432L362 452Q300 484 238 452Z',a,line(a),2.4)+orb(300,466,12,b,2.2)
 export const WINGS=[
   NONE,
@@ -170,10 +174,10 @@ export const WINGS=[
   X('나뭇잎 날개','Leaf wings',(a,b)=>both(shape('M352 520C380 420 480 360 588 368C590 470 500 552 352 536Z',a,line(a),2.9)+stroke('M362 524C430 476 500 430 572 382M430 478C438 452 440 434 440 420M476 446C486 424 490 408 492 392M452 464C478 468 500 466 520 460M500 430C524 432 542 428 556 420',crease(a),3.4)+orb(560,408,6,b,2))),
   X('무당벌레 날개','Ladybug wings',(a,b)=>both(shape('M350 470C430 420 530 440 556 520C566 590 500 650 420 640C376 600 350 540 350 470Z',a,line(a),3)+[[470,484,17],[520,540,18],[448,560,17],[484,606,14]].map(([x,y,r])=>dot(x,y,r,b)).join(''))),
   X('거북 등껍질','Turtle shell',(a,b)=>egg(300,566,182,158,b,3)+egg(300,560,164,142,a,2.8)+both(stroke('M396 446L420 512L464 536M420 512L404 590L460 622M404 590L392 664',line(a),4.4)+oval(436,476,10,16,'#fff',' opacity=".3" transform="rotate(-34 436 476)"'))),
-  X('달팽이 집','Snail shell',(a,b)=>orb(368,540,152,a,3)+stroke('M368 540C392 504 440 536 420 584C388 634 296 608 294 528C294 450 378 412 450 448',line(a),15)+stroke('M368 540C392 504 440 536 420 584C388 634 296 608 294 528C294 450 378 412 450 448',b,8)),
+  X('달팽이 집','Snail shell',(a,b)=>orb(452,492,124,a,3)+stroke(SPIRAL,line(a),15)+stroke(SPIRAL,b,8.6)),
   X('등 가시','Back spikes',(a,b)=>both([[404,452,38,1.02],[428,508,62,1.16],[438,572,86,1.16],[424,630,112,.96]].map(([x,y,r,s],i)=>place(shape('M-26 14Q-14 -34 0 -62Q14 -34 26 14Z',i%2?b:a,line(i%2?b:a),2.6)+stroke('M-8 8Q-4 -16 0 -32',lite(i%2?b:a,.45),3),x,y,r,s)).join(''))),
   X('스테고 등판','Stego plates',(a,b)=>both([[402,446,36,.9],[436,494,60,1.14],[452,562,84,1.24],[434,628,110,1]].map(([x,y,r,s])=>place(shape('M-16 16L-34 -14L0 -58L34 -14L16 16Z',a,line(a),2.7)+shape('M-9 8L-19 -12L0 -38L19 -12L9 8Z',b),x,y,r,s)).join(''))),
-  X('짧은 망토','Short cape',(a,b)=>CAPE(150,a,b,640),{front:knot}),
+  X('짧은 망토','Short cape',(a,b)=>CAPE(204,a,b,650),{front:knot}),
   X('긴 망토','Long cape',(a,b)=>CAPE(196,a,b,770),{front:knot}),
   X('별밤 망토','Starry cape',(a,b)=>CAPE(188,a,b,756)+[[150,640],[176,560],[430,556],[452,650],[196,706],[404,710],[132,706],[470,712]].map(([x,y],i)=>shape(star(x,y,i%2?9:13),b)).join(''),{front:knot}),
   X('해초 망토','Seaweed cape',(a,b)=>[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(i=>{ const x=300+i*30, d=`M${300+i*12} 450C${x-10} 540 ${x+20} 600 ${x-6} 680Q${x-14} 716 ${x+6} 752`; return stroke(d,line(i%2?b:a),31)+stroke(d,i%2?b:a,25)+stroke(d,crease(i%2?b:a),2.4) }).join(''),{front:knot}),
@@ -194,7 +198,7 @@ export const TDECOS=[
   T('꼬리 리본','Tail bow',(a,b,q)=>q.band(.6,11,a)+q.at(.6,bow(0,0,q.w(.6)*.62+15,a,line(a),crease(a)),0)),
   T('리본 두 개','Two bows',(a,b,q)=>q.at(.5,bow(0,0,q.w(.5)*.4+15,a,line(a),crease(a),false),0)+q.at(.78,bow(0,0,q.w(.78)*.4+14,b,line(b),crease(b),false),0)),
   T('꼬리 링','Tail rings',(a,b,q)=>[.5,.62,.74].map((t,i)=>q.band(t,12,i%2?b:a)).join('')),
-  T('방울','Tail bell',(a,b,q)=>q.band(.7,11,a)+q.at(.7,orb(0,q.w(.7)+12,17,b,2.5)+stroke(`M-14 ${q.w(.7)+13}H14M0 ${q.w(.7)+15}v10`,line(b),2.6),0)),
+  T('방울','Tail bell',(a,b,q)=>q.band(.7,11,a)+q.hang(.7,stroke('M0 -4V8',line(a),5)+orb(0,19,16,b,2.5)+stroke('M-14 20H14M0 22v10',line(b),2.6))),
   T('줄무늬 양말','Tail sock',(a,b,q)=>q.sleeve(.56,.97,a)+[.64,.74,.84].map(t=>q.band(t,10,b,0)).join('')+q.band(.56,14,b)),
   T('털실 토시','Knit warmer',(a,b,q)=>q.sleeve(.46,.72,a)+[.5,.55,.6,.65,.7].map(t=>q.band(t,3,crease(a),0)).join('')+q.band(.46,15,b)+q.band(.72,15,b)),
   T('꽃 화환','Flower garland',(a,b,q)=>[.44,.54,.64,.74,.84].map((t,i)=>q.at(t,leaf(0,0,i%2?70:-70,.5,LEAF)+flower(0,0,16,i%2?a:b,GOLD,line(i%2?a:b)),i%2?q.w(t)*.45:-q.w(t)*.45)).join('')),
@@ -203,12 +207,12 @@ export const TDECOS=[
   T('별 장식','Star studs',(a,b,q)=>[.42,.54,.66,.78,.88].map((t,i)=>q.at(t,shape(star(0,0,14-i),i%2?b:a,line(i%2?b:a),2),0)).join('')),
   T('하트 장식','Heart studs',(a,b,q)=>[.44,.58,.72,.85].map((t,i)=>q.at(t,shape(heart(0,0,13-i),i%2?b:a,line(i%2?b:a),2),0)).join('')),
   T('반창고','Bandage',(a,b,q)=>q.at(.6,place(shape(rect(-31,-10,62,20,9),a,line(a),2.3)+shape(rect(-11,-10,22,20,2),lite(a,.5))+[[-5,-4],[5,-4],[-5,4],[5,4]].map(([x,y])=>dot(x,y,1.8,line(a))).join(''),0,0,62)+place(shape(rect(-31,-10,62,20,9),b,line(b),2.3)+shape(rect(-11,-10,22,20,2),lite(b,.5)),0,0,-58),0)),
-  T('꼬리 팔찌 체인','Charm chain',(a,b,q)=>q.band(.58,8,a)+q.at(.58,[-14,0,14].map((x,i)=>stroke(`M${x} ${n(q.w(.58)*.6)}v14`,line(a),2.6)+(i===1?shape(heart(x,q.w(.58)*.6+22,9),b,line(b),1.9):shape(star(x,q.w(.58)*.6+21,9),b,line(b),1.8))).join(''),0)),
+  T('꼬리 팔찌 체인','Charm chain',(a,b,q)=>[.46,.74].map(t=>q.band(t,8,a)).join('')+q.edge(.46,.76,a)+[.52,.62,.72].map((t,i)=>q.hang(t,stroke('M0 0V9',line(a),2.8)+(i===1?shape(heart(0,18,10),b,line(b),1.9):shape(star(0,18,10.5),b,line(b),1.8)))).join('')),
   T('깃발','Little flag',(a,b,q)=>q.at(.72,rope('M0 6V-84','#c99a5f',4.4)+shape('M3 -84C22 -94 36 -74 60 -84V-48C36 -38 22 -58 3 -48Z',a,line(a),2.5)+shape(star(30,-66,10),b,line(b),1.7),0)),
   T('풍선','Tail balloon',(a,b,q)=>q.at(.8,stroke('M0 0C10 -30 -8 -50 2 -82','#8a8199',2.6)+shape('M-5 -82L2 -92L9 -82Z',a,line(a),2)+egg(2,-126,29,35,a,2.6)+oval(-8,-138,6,9,'#fff',' opacity=".6"')+shape(heart(4,-124,10),b),0)),
   T('나비 친구','Butterfly guest',(a,b,q)=>q.at(.74,both0(shape('M0 0C9 -38 54 -42 50 -14C47 4 20 9 0 2ZM0 2C20 7 38 20 27 34C13 40 2 18 0 2Z',a,line(a),2.4)+dot(31,-18,6,b)+dot(19,22,4,b))+stroke('M0 -10V16',line(a),6),-q.w(.74)-8)),
   T('작은 텐트','Tail tent',(a,b,q)=>q.at(.64,shape('M-44 16L0 -72L44 16Z',a,line(a),2.7)+shape('M-15 16L0 -34L15 16Z',line(a))+stroke('M-32 -8L-44 16M0 -72V-86',line(a),4)+shape('M1 -86L22 -79L1 -72Z',b,line(b),1.9),0)),
-  T('도넛','Doughnut',(a,b,q)=>q.band(.62,33,'#e8b878')+q.band(.62,24,a)+[[-.6,-5],[-.2,6],[.25,-6],[.62,4],[0,-1]].map(([v,o])=>q.at(.62+o*.0016,stroke('M-3 0L3 2',b,3.6),v*q.w(.62))).join('')),
+  T('도넛','Doughnut',(a,b,q)=>q.at(.6,`<path fill-rule="evenodd" d="${ring(0,0,30)}${ring(0,0,9)}" fill="#e8b878" stroke="${line('#e8b878')}" stroke-width="2.4"/><path fill-rule="evenodd" d="M0 -25C8 -30 14 -20 21 -17C28 -8 22 -2 25 6C24 16 14 16 10 23C2 28 -4 20 -12 22C-22 18 -18 8 -25 3C-27 -8 -18 -10 -16 -18C-10 -26 -6 -21 0 -25Z${ring(0,0,11)}" fill="${a}" stroke="${line(a)}" stroke-width="1.8"/>`+[[-13,-12,30],[3,-18,-20],[16,-8,70],[17,7,10],[4,17,60],[-10,14,-30],[-18,1,80]].map(([x,y,r])=>place(stroke('M-3 0H3',b,3.4),x,y,r)).join(''),0)),
   T('방패 비늘','Armor plates',(a,b,q)=>[.4,.5,.6,.7,.8].map(t=>q.at(t,shape('M-17 -7Q0 -24 17 -7Q14 13 0 19Q-14 13 -17 -7Z',a,line(a),2.3)+dot(0,-2,3.4,b),0,1)).join('')),
   T('눈꽃 가루','Glitter tip',(a,b,q)=>[...Array(20).keys()].map(i=>{ const t=.56+(i*37%41)/100, v=((i*53)%17/8-1)*q.w(t); return q.at(t,i%3?dot(0,0,3.4,i%2?a:b):shape(sparkle(0,0,10),i%2?a:'#ffffff'),v) }).join('')),
   T('캐릭터 스티커','Sticker set',(a,b,q)=>q.at(.46,orb(0,0,15,'#ffffff',1.4)+orb(0,0,12,a,1.6)+eyes(0,-1,2.4,4.6)+stroke('M-4 4Q0 8 4 4',line(a),1.9),0)+q.at(.62,shape(star(0,0,17),'#fff','#cfc6d8',1.4)+shape(star(0,0,13),b,line(b),1.6),6)+q.at(.78,shape(heart(0,0,15),'#fff','#cfc6d8',1.4)+shape(heart(0,0,11),a,line(a),1.6),-4))
@@ -216,13 +220,16 @@ export const TDECOS=[
 export function tailDeco(g) {
   const d=TDECOS[g.look.tdeco], a=g.look.tdecoA, b=g.look.tdecoB
   if (d.none) return ''
-  const {k,t1,w=()=>34}=tailPath(g), at=t=>k.at(t*t1), W=t=>Math.max(7,w(t))
+  // Most of a stubby tail is behind the body, so everything moves to the end that shows.
+  const {k,t1,w=()=>34,near=0}=tailPath(g), go=t=>(near+(1-near)*t)*t1, at=t=>k.at(go(t)), W=t=>Math.max(7,w(near+(1-near)*t)), low=t=>k.side(go(t),9)[1]>k.side(go(t),-9)[1]?1:-1
   return d.f(a,b,{w:W,
     // On the tail, off: how far from its middle. turn: follow the direction of the tail.
-    at:(t,s,off=0,turn=0)=>{ const p=k.side(t*t1,off), e=at(t); return place(s,...p,turn?e.angle-90:0,1.24) },
-    band:(t,size,c,edge=2.3)=>shape(k.band(W(t)+(edge?2.4:1),t*t1,size,.3),c,edge?line(c):null,edge),
-    sleeve:(t,u,c)=>shape(k.path(v=>W(t+(u-t)*v)+2,t*t1,u*t1,{round:u>.9}),c,line(c),2.5),
-    wind:(t,u,turns,c,size)=>stroke(through([...Array(30).keys()].map(i=>{ const v=t+(u-t)*i/29; return k.side(v*t1,Math.sin(i/29*Math.PI*2*turns)*W(v)*.95) })),c,size)})
+    hang:(t,s)=>place(s,...k.side(go(t),low(t)*(W(t)+1)),0,1.24),
+    edge:(t,u,c)=>{ const d=through([...Array(9).keys()].map(i=>{ const v=t+(u-t)*i/8; return k.side(go(v),low(v)*(W(v)+2+7*Math.sin(Math.PI*(i%4)/4))) })); return stroke(d,line(c),6)+stroke(d,c,3) },
+    at:(t,s,off=0,turn=0)=>{ const p=k.side(go(t),off), e=at(t); return place(s,...p,turn?e.angle-90:0,1.24) },
+    band:(t,size,c,edge=2.3)=>shape(k.band(W(t)+(edge?2.4:1),go(t),size,.3),c,edge?line(c):null,edge),
+    sleeve:(t,u,c)=>shape(k.path(v=>W(t+(u-t)*v)+2,go(t),go(u),{round:u>.9}),c,line(c),2.5),
+    wind:(t,u,turns,c,size)=>stroke(through([...Array(30).keys()].map(i=>{ const v=t+(u-t)*i/29; return k.side(go(v),Math.sin(i/29*Math.PI*2*turns)*W(v)*.95) })),c,size)})
 }
 
 // ---------- a little friend on the ground, on the side away from the tail ----------
@@ -248,5 +255,5 @@ export const BUDDIES=[
   F('돌멩이 친구','Pet rock',(a,b)=>shape('M-52 0C-60 -34 -38 -60 -4 -62C34 -64 56 -36 50 0Z',a,line(a),2.8)+stroke('M-34 -40Q-22 -52 -6 -52','#fff',5,' opacity=".45"')+[-17,17].map(x=>dot(x,-32,10,'#fff',` stroke="${line(a)}" stroke-width="2"`)+dot(x+2,-31,5.6,INK)).join('')+smile(0,-15,8,line(a))+both0(oval(33,-20,7,4.6,b))),
   F('물고기 어항','Fish bowl',(a,b)=>`<g opacity=".55">${shape('M-30 -84C-72 -58 -58 0 -30 0H30C58 0 72 -58 30 -84Z','#d5f1ff','#7aa3c4',2.8)}</g>`+shape('M-52 -54Q-26 -62 0 -54T52 -54C60 -26 46 -3 30 -2H-30C-46 -3 -60 -26 -52 -54Z','#8fd4ff',null,0,' opacity=".6"')+shape('M-26 -30C-12 -50 14 -48 22 -32L40 -44V-16L22 -28C14 -12 -12 -12 -26 -30Z',a,line(a),2.4)+dot(-12,-33,4,INK)+dot(10,-68,3.4,'#fff')+dot(18,-58,2.6,'#fff')+stroke('M-32 -4Q-38 -20 -30 -30',LEAF,4.4)+oval(0,-84,31,6,'none',' stroke="#7aa3c4" stroke-width="3"')+shape('M-34 -3H34L30 4H-30Z',b,line(b),2)),
   F('눈사람','Snow pal',(a,b)=>orb(0,-28,32,'#fdfeff',2.6)+orb(0,-76,24,'#fdfeff',2.6)+shape('M-22 -62Q0 -50 22 -62L24 -52Q0 -40 -24 -52ZM10 -52L20 -26L8 -24L2 -48Z',a,line(a),2.3)+eyes(0,-80,3.8,8)+shape('M-2 -76L20 -72L-2 -69Z','#ff9a3d','#a8521a',1.6)+shape('M-19 -94L-16 -118H16L19 -94Z',b,line(b),2.4)+shape(rect(-28,-98,56,8,4),b,line(b),2.3)+dot(0,-32,3.4,INK)+dot(0,-18,3.4,INK)),
-  F('아기 공룡','Baby dino',(a,b)=>rope('M24 -14Q52 -10 60 -32',a,15)+[[-38,-104,-20],[-22,-116,0],[34,-64,60],[36,-42,76]].map(([x,y,r])=>place(shape('M-9 6L0 -13L9 6Z',b,line(b),2),x+16,y+6,r)).join('')+shape('M-20 0C-26 -34 -14 -60 6 -58C30 -56 40 -30 32 0Z',a,line(a),2.7)+oval(-2,-22,14,18,lite(a,.55))+shape('M-60 -74C-64 -96 -36 -106 -12 -108C16 -108 26 -90 20 -72C14 -54 -52 -52 -60 -74Z',a,line(a),2.7)+dot(-14,-86,7,'#fff',` stroke="${line(a)}" stroke-width="2"`)+dot(-15,-85,4.4,INK)+dot(-50,-82,2,line(a))+stroke('M-54 -68Q-34 -62 -18 -66',line(a),2.8)+egg(-14,-1,12,6,a,2.2)+egg(24,-1,12,6,a,2.2))
+  F('아기 공룡','Baby dino',(a,b)=>rope('M24 -14Q52 -10 60 -32',a,15)+[[-38,-104,-20],[-22,-116,0],[24,-62,50],[27,-40,68]].map(([x,y,r])=>place(shape('M-9 6L0 -13L9 6Z',b,line(b),2),x+16,y+6,r)).join('')+shape('M-20 0C-26 -34 -14 -60 6 -58C30 -56 40 -30 32 0Z',a,line(a),2.7)+oval(-2,-22,14,18,lite(a,.55))+shape('M-60 -74C-64 -96 -36 -106 -12 -108C16 -108 26 -90 20 -72C14 -54 -52 -52 -60 -74Z',a,line(a),2.7)+dot(-14,-86,7,'#fff',` stroke="${line(a)}" stroke-width="2"`)+dot(-15,-85,4.4,INK)+dot(-50,-82,2,line(a))+stroke('M-54 -68Q-34 -62 -18 -66',line(a),2.8)+egg(-14,-1,12,6,a,2.2)+egg(24,-1,12,6,a,2.2))
 ]

@@ -2,7 +2,7 @@
 // Lists and fields are append-only. Reordering or removing an entry would change looks people already shared.
 import {wardrobe,upTo,from} from '../closet/state.mjs'
 import {PALETTE,EYES as HUMAN} from '../closet/color.mjs'
-import {HEADS,MORPHS,SCALES,MUZZLES,BELLIES,CRESTS,TAILS,TOES,ARMS,LEGS,TILTS,TAILWAYS,skeleton} from './body.mjs'
+import {HEADS,MORPHS,SCALES,MUZZLES,BELLIES,CRESTS,TAILS,TOES,ARMS,LEGS,TILTS,TAILWAYS,skeleton,busy} from './body.mjs'
 import {EYESHAPES,IRISES,LASHES,BROWS,NOSES,MOUTHS,CHEEKS,SHADOWS,MARKS} from './face.mjs'
 import {TOPS,SLEEVES,COLLARS,DECOS,BOTTOMS,OUTERS,SOCKS,SHOES,layers} from './wear.mjs'
 import {HATS,PINS,GLASSES,NECKS,GLOVES,ITEMS,BAGS,BELTS,WINGS,TDECOS,BUDDIES} from './extras.mjs'
@@ -28,7 +28,7 @@ export const OWN={
   hat:{1:'#4a90f0 #ffffff',2:'#ff7a45 #ffffff',3:'#5f6b34 #f7efe4',4:'#4a90f0 #ffdf6b',5:'#e0245e #ffffff',7:'#a9762f #24202c',8:'#371f7a #ff7a45',9:'#24202c #e0245e',10:'#24202c #ff5f94',11:'#ffffff #17307d',12:'#ffc21f #e0245e',13:'#ffc21f #ff5f94',14:'#f0d293 #ff5f94',15:'#f7efe4 #6f4a26',16:'#a9762f #ffd8c2',17:'#ffffff #d9d5de',18:'#e0245e #ffffff',19:'#4a90f0 #ffdf6b',20:'#24202c #ffc21f',
     21:'#9a94a6 #fff2b8',22:'#d9d5de #e0245e',23:'#ffffff #ff7a45',24:'#ff9fbe #ffffff',25:'#4fbf6b #ff9fbe',26:'#e0245e #ffffff',27:'#e0245e #4fbf6b',28:'#4fbf6b #0f5f46',29:'#a9762f #6f4a26',30:'#ffffff #ffdf6b',31:'#4fbf6b #ff9fbe',32:'#4a90f0 #ffffff',33:'#24202c #e0245e',34:'#24202c #e0245e',35:'#24202c #ffc21f',36:'#24202c #7fdcd8',37:'#ffc21f #ffffff',38:'#8fc1ff #ffffff',39:'#ffd9e4 #ff5f94',40:'#ff5f94 #ffdf6b'},
   pin:{4:'#ffffff #ffc21f',5:'#ff9fbe #ffffff',6:'#ff9fbe #ffffff',7:'#ffc21f #ffffff',9:'#8fc1ff #ffffff',10:'#e0245e #24202c',11:'#4fbf6b #ffffff',12:'#4fbf6b #ffffff',13:'#e0245e #4fbf6b',14:'#e0245e #4fbf6b',15:'#d9d5de #ff9fbe',17:'#24202c #ff9fbe',18:'#ffffff #ff9fbe',19:'#a9762f #ffd8c2',20:'#ffdf6b #ffffff',21:'#ffdf6b #ffffff',22:'#ffd8c2 #ff9fbe',23:'#ffdf6b #ff7a45',24:'#ffa77f #fff2b8',25:'#24202c #8fc1ff',26:'#2fb7c4 #ffc21f',27:'#24202c #d9d5de',28:'#ffdf6b #ff5f94'},
-  glasses:{5:'#ff5f94 #ff9fbe',6:'#ffc21f #ffdf6b',8:'#a9762f #cfe6ff',9:'#ffc21f #ffffff',10:'#24202c #ffc21f',11:'#2fb7c4 #ff7a45',12:'#ff7a45 #8fc1ff',13:'#ffffff #e0245e',14:'#8a63f0 #ffc21f',15:'#ff9fbe #ffdf6b',18:'#4fbf6b #d9f5c9',19:'#ffffff #ff9fbe'},
+  glasses:{5:'#ff5f94 #ff9fbe',6:'#ffc21f #ffdf6b',8:'#a9762f #cfe6ff',9:'#ffc21f #ffffff',10:'#24202c #ffc21f',11:'#2fb7c4 #ff7a45',12:'#ff7a45 #8fc1ff',13:'#e0245e #ffffff',14:'#8a63f0 #ffc21f',15:'#ff9fbe #ffdf6b',18:'#4fbf6b #d9f5c9',19:'#ffffff #ff9fbe'},
   neck:{1:'#a9762f #ffc21f',2:'#e0245e #ffc21f',3:'#4a90f0 #ffc21f',4:'#ffffff #d9d5de',5:'#ffc21f #2fb7c4',6:'#6f4a26 #ffffff',7:'#a9762f #ffd9e4',8:'#e0245e #ffffff',9:'#ffffff #ff9fbe',11:'#e0245e #ffffff',12:'#24202c #ffffff',13:'#17307d #ffffff',15:'#ffffff #ff9fbe',16:'#ff5f94 #ffdf6b',17:'#4fbf6b #ffdf6b',18:'#e0245e #ffc21f',19:'#ffc21f #ffffff',20:'#24202c #e0245e',21:'#ffffff #8fc1ff'},
   glove:{3:'#e0245e #ffffff',5:'#e0245e #ffffff',6:'#a9762f #6f4a26',7:'#ff7a45 #ffd8c2',8:'#ffc21f #ffffff',10:'#b9a2ff #ffffff',12:'#24202c #ffffff',13:'#24202c #d9d5de',15:'#ff9fbe #ffffff'},
   itemR:held,itemL:held,
@@ -136,10 +136,10 @@ export function choose(look, key, value) {
   return out
 }
 const side = key => key==='itemR'?1:-1
-export const handHidden = (look,key) => skeleton(look)[side(key)].hand==='hide'
+export const handHidden = (look,key) => busy(skeleton(look)[side(key)].hand)
 export const hides = look => ['itemR','itemL'].some(k=>look[k]&&handHidden(look,k))
-// A tall prop in a hand raised beside the head covers the face.
-export const inFace = (look,key) => { const e=skeleton(look)[side(key)].strip.at(1); return !!ITEMS[look[key]].tall&&Math.abs(e.x-300)<150&&e.y<520 }
+// A tall prop covers the face from a hand beside the head, and a really tall one from the belly too.
+export const inFace = (look,key) => { const arm=skeleton(look)[side(key)], e=arm.strip.at(1), tall=ITEMS[look[key]].tall, off=Math.abs(e.x-300); return !!tall&&!busy(arm.hand)&&(off<140&&e.y<520||off<90&&e.y-9-tall*1.42<395) }
 const blocks = look => inFace(look,'itemR')||inFace(look,'itemL')
 // Clothes only, for matching outfits across the family.
 export const OUTFIT=['tuck','top','sleeve','collar','deco','decoColor','topP','topA','topB','bottom','bottomP','bottomA','bottomB','outer','outerP','outerA','outerB','sock','sockA','sockB','shoe','shoeA','shoeB']
