@@ -1,6 +1,7 @@
 // Line icons on a 24 × 24 grid.
 const i=(d,extra='')=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/>${extra}</svg>`
 export const ICONS = {
+  cat:i('M4.5 11V4l4.5 3.2h6L19.5 4v7c.8 5-2.7 9-7.5 9s-8.3-4-7.5-9ZM9 12v1M15 12v1M10.5 16q1.5 1.2 3 0M2 13l2.6.6M2 17l3.2-.8M22 13l-2.6.6M22 17l-3.2-.8'),
   face:i('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18ZM8.5 10v1M15.5 10v1M8.5 15q3.5 3 7 0'),
   hair:i('M5 21C3 10 5 3 12 3s9 7 7 18h-3c1-4 1-7 0-10c-3 0-6-1-8-3c0 4-1 5-1 7c0 2 0 4 1 6Z'),
   wear:i('M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 3-7 3-8 0Z'),

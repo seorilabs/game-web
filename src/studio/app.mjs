@@ -6,6 +6,8 @@
 //   subs: first list of each tab; dressed: tabs a new character takes from an outfit instead of the dice
 //   portrait, shelf, arrow, hit, zone: where the head and body are, in figure units
 //   told(key, before, next): what to say when a pick changed something else; bare: values that clear a slot, when not 0
+//   backdrops: illustrated places and the collections they belong to; THEMES: plain names to sort outfits by instead
+// An item with custom:'preset' brings its own list of {name, look} to put on at once.
 import {el,t,lang,language} from '../../assets/language.mjs'
 import {box as statsBox} from '../../assets/stats.mjs'
 import {MAX_MEMBERS,NAME_MAX,LOOK_MAX,letters,cleanName,dayNumber} from './looks.mjs'
@@ -17,7 +19,7 @@ export function studio(kit) {
   const {words,doll,compose,cardSvg,cardPng,paperPng,footOf,changed,covered,open,SCENES,PATTERNS,fabric,TABS,ZOOMS,colorsOf,matters,swatches,hidden,
     GROUPS,SCHEMES,choose,tint,wearOutfit,shuffle,freshShow,encode,decode,OUTFITS,CONCEPTS,conceptOf,met}=kit
   // Only a game with illustrated backdrops has something to load.
-  const {collections=[],prepare=async()=>{},ready=()=>true,small}=kit.backdrops??{}
+  const {collections=kit.THEMES??[],prepare=async()=>{},ready=()=>true,small}=kit.backdrops??{}
 
   const box=(()=>{ try { localStorage.getItem('x'); return localStorage } catch { return {getItem:()=>null,setItem(){ throw 0 }} } })()
   const store=open(box), calm=matchMedia('(prefers-reduced-motion:reduce)')
@@ -194,7 +196,7 @@ export function studio(kit) {
     setView(viewNow??target())
   }
   function target() {
-    const z=close&&frame.solo?ZOOMS[item().zoom??TABS.find(x=>x.id===tab).zoom]:null
+    const area=close&&frame.solo?ZOOMS[item().zoom??TABS.find(x=>x.id===tab).zoom]:null, z=typeof area==='function'?area(look()):area
     if (!z) return [0,0,frame.w,frame.h]
     const p=frame.at[0], ratio=frame.w/frame.h, high=Math.min(frame.h,Math.max(z[2],z[3]/ratio)*p.s), wide=high*ratio
     return [Math.max(0,Math.min(frame.w-wide,p.x+z[0]*p.s-wide/2)),Math.max(-40*p.s,Math.min(frame.h-high,p.y+z[1]*p.s-high/2)),wide,high]
@@ -261,9 +263,9 @@ export function studio(kit) {
       const b=button(label,'',()=>{ theme=i-1; drawColors(); drawGrid(true) })
       b.dataset.theme=i-1; b.setAttribute('aria-pressed',theme===i-1); filters.append(b)
     })
-    const parts=collections[theme]?.parts.length, more=button(n(`파츠 ${parts}종`,`${parts} parts`),'soft',themeDialog)
+    const parts=collections[theme]?.parts?.length, more=button(n(`파츠 ${parts}종`,`${parts} parts`),'soft',themeDialog)
     more.id='theme-more'
-    redraw(row,theme<0?[filters]:[filters,more])
+    redraw(row,parts?[filters,more]:[filters])
     const active=filters.children[theme+1]
     filters.scrollLeft=active.offsetLeft-(filters.clientWidth-active.offsetWidth)/2
   }
@@ -347,6 +349,7 @@ export function studio(kit) {
   function thumb(it,k) {
     const l=look(), figure=v=>crop(it.box,v,'g')
     if (it.custom==='outfit') return figure({...l,...OUTFITS[k].look,...it.hide})
+    if (it.custom==='preset') return figure({...l,...it.list[k].look,...it.hide})
     if (it.custom==='scheme') return figure({...tint(l,SCHEMES[k].c),...it.hide})
     if (it.box) return figure({...choose(l,it.key,k),...it.hide,[it.key]:k})
     const s={...show.set,[it.key]:k}
@@ -357,12 +360,12 @@ export function studio(kit) {
   }
   const listOf=it=>it.custom==='outfit'?OUTFITS:it.custom==='scheme'?SCHEMES:it.list
   function current(it) {
-    if (it.custom==='outfit') return OUTFITS.findIndex(o=>Object.entries(o.look).every(([k,v])=>look()[k]===v))
+    if (it.custom==='outfit'||it.custom==='preset') return listOf(it).findIndex(o=>Object.entries(o.look).every(([k,v])=>look()[k]===v))
     if (it.custom==='scheme') return SCHEMES.findIndex(s=>JSON.stringify(tint(look(),s.c))===JSON.stringify(look()))
     return valueOf(it.key)
   }
   function pick(it,k) {
-    if (it.custom==='outfit') return setLook({...look(),...OUTFITS[k].look})
+    if (it.custom==='outfit'||it.custom==='preset') return setLook({...look(),...listOf(it)[k].look})
     if (it.custom==='scheme') return setLook(tint(look(),SCHEMES[k].c))
     if (it.key in show.set) { if (it.key==='formation'&&show.members.length>1&&!together) { together=true; viewNow=null } return commit({...show,set:{...show.set,[it.key]:k}}) }
     const next=choose(look(),it.key,k)
@@ -577,7 +580,7 @@ export function studio(kit) {
     reopen=()=>library('groups',q)
     const cancel=button(n('취소','Cancel'),'soft',reopen); cancel.id='cancel-remove'
     const confirm=button(n('삭제','Delete'),'pop',()=>{
-      if (!store.remove(team)) { library(); return toast(n('삭제하지 못했어요. 목록을 확인해 주세요.','Could not delete. Check the group list.')) }
+      if (!store.remove(team)) { library(); return toast(n('삭제하지 못했어요. 목록을 확인해 주세요.','Could not delete. Check the list.')) }
       if (team.id===saved.id) { loadTeam(store.start()); store.select(saved.id); draw() }
       library()
       toast(say('deleted'),n('되돌리기','Undo'),()=>{

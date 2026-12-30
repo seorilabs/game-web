@@ -1,0 +1,16 @@
+/* Cat Atelier: the same studio in warm cream and pumpkin. Layout stays in closet.css. */
+:root { --pop:#b4501c;--pop-ink:#fff;--soft:#ffecd8;--soft-ink:#7f3b12;--line:#efdcc6;--ink:#3b2a20;--muted:#76614f;--teal:#7f3b12;--mint:#ffecd8;background:#fff8ee }
+#stage,.preview { background:#f6ead9 }
+#concept,.tool,.avatar { color:#3b2a20 }
+.tool.big { color:var(--pop-ink) }
+.tool.flat { color:var(--soft-ink) }
+#concept small { color:#7d5c42 }
+#concept b { color:#a3400f }
+.part,.looks button,.look-one { background:#fdf4e8 }
+@media(prefers-color-scheme:dark) {
+  :root { --pop:#ffb27a;--pop-ink:#361805;--soft:#47311f;--soft-ink:#ffd9b8;--line:#54402f;--ink:#fbf0e4;--muted:#cdb9a6;--teal:#ffd9b8;--mint:#47311f;--card:#2d231b;background:#201a16 }
+  .part,.looks button,.look-one,#stage,.preview { background:#3d3026 }
+  .wishes i,.album i { border-color:#7d634c }
+}
+/* Whole cats are taller than they are wide. */
+:is([data-kind="breed"],[data-kind="coat"],[data-kind="white"],[data-kind="build"],[data-kind="set"],[data-kind="color"]) .part img { aspect-ratio:3/4 }
