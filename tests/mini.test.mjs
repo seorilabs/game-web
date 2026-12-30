@@ -2741,3 +2741,13 @@ test('leaf heap AC-2 a sweep is announced, and a repeated note is read again',as
   g.move(s,'pick',44)
   assert.notEqual(g.message(s,k=>k),a)
 })
+
+test('leaf heap AC-1 review fix: one leaf left is singular in English, and the heap leaves room for the help on a phone',async()=>{
+  const g=await heap(),s=heapOf(g.create(),['2.....','00....'])
+  g.move(s,'pick',48)
+  assert.equal(s.phase,'lost')
+  assert.equal(g.result(s,(_,e)=>e),'1 leaf left\n2 pts')
+  assert.match(g.message(s,(_,e)=>e),/Swept 2 for 2 pts! /)
+  assert.equal(g.result(s,k=>k),'남은 잎 1장\n2점')
+  assert.match(files('play/leaf-heap/index.html'),/@media\(max-width:599px\) \{\s*\[data-game="leaf-heap"\] \.mini \.stage \{ width:min\(100%,max\(264px,calc\(\(100svh - 390px\) \* 2 \/ 3\)\)\)/)
+})

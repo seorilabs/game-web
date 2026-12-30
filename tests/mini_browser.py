@@ -2308,6 +2308,9 @@ def leaf(browser,name):
     # Leaves are square and at least 44px on a phone.
     box=spot(0).bounding_box()
     assert box['width']>=44 and abs(box['width']-box['height'])<1,box
+    # The help that answers every tap starts on screen under the heap (review 1).
+    help_box=tab('#help').bounding_box()
+    assert help_box['y']+help_box['height']<=844,help_box
     capture(p,name+'-leaf-ready')
     # A lone leaf only explains.
     lone=next(i for i in range(54) if len(clump(start,i))==1)

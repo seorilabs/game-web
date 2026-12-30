@@ -39,6 +39,8 @@ function fall(leaves){
   cols.forEach((col,x)=>col.forEach((n,k)=>{ out[at(x,H-col.length+k)]=n }))
   return out
 }
+// One leaf, not one leaves, in English (review 1).
+const leftover=n=>n+(n===1?' leaf left':' leaves left')
 const points=(n,t)=>t(n.toLocaleString('en-US')+'점',n.toLocaleString('en-US')+(n===1?' pt':' pts'))
 const spot=(i,t)=>t(`${Math.floor(i/W)+1}줄 ${i%W+1}칸`,`Row ${Math.floor(i/W)+1}, spot ${i%W+1}`)
 const kind=(k,t)=>t(...names[k])
@@ -136,7 +138,7 @@ export default {
   units:points,
   // Two lines, so a narrow dialog never breaks the points in the middle.
   result:(s,t)=>(s.bonus?t(`낙엽을 모두 쓸었어요! 보너스 ${BONUS}점`,`Every leaf swept! ${BONUS} bonus`)
-    :t(`남은 잎 ${count(s.leaves)}장`,`${count(s.leaves)} leaves left`))+'\n'+points(s.score,t),
+    :t(`남은 잎 ${count(s.leaves)}장`,leftover(count(s.leaves))))+'\n'+points(s.score,t),
   why:(s,t)=>s.phase==='lost'?t('붙은 같은 잎이 더 없어요.','No touching matching leaves are left.'):'',
   message(s,t){
     // Every other note adds an invisible mark so the live hint is read again when its words stay the same.
@@ -149,7 +151,7 @@ export default {
       const {n:size,gain}=s.last
       return t(`${size}장을 쓸어 ${gain}점! `,`Swept ${size} for ${points(gain,t)}! `)+(s.sweeps===1
         ?t('위의 잎은 내려오고 빈 줄은 왼쪽으로 붙어요.','Leaves above fall and empty columns close to the left.')
-        :t(`남은 잎 ${count(s.leaves)}장`,`${count(s.leaves)} leaves left`))+again
+        :t(`남은 잎 ${count(s.leaves)}장`,leftover(count(s.leaves))))+again
     }
     if(!s.sweeps){
       const fine=globalThis.matchMedia?.('(pointer:fine)').matches
@@ -158,7 +160,7 @@ export default {
         (fine?t(' (방향키로 고르고 Enter)',' (arrow keys, then Enter)'):'')
     }
     const groups=new Set(s.leaves.map((_,i)=>group(s.leaves,i)).filter(g=>g.length>1).map(g=>Math.min(...g))).size
-    return t(`남은 잎 ${count(s.leaves)}장 · 쓸 수 있는 무리 ${groups}개`,`${count(s.leaves)} leaves left · ${groups} group${groups===1?'':'s'} to sweep`)
+    return t(`남은 잎 ${count(s.leaves)}장 · 쓸 수 있는 무리 ${groups}개`,`${leftover(count(s.leaves))} · ${groups} group${groups===1?'':'s'} to sweep`)
   },
   paint(s,t){
     // The picker's group lights up while a leaf has keyboard focus (CSS :has), so arrow keys show what Enter sweeps.
