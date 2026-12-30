@@ -24,14 +24,15 @@ const COVERS = [
 ]
 const LOUD={A:'#00c853',B:'#aa00ff',Color:'#00c853'}
 // changed(a,b,item) → how many pixels differ between two looks. Resolves to the same shape as hidden() in menu.mjs, or null.
-export async function covered(item, look, changed) {
+// covers: what may lie on top, as [slot, value without it, text, action, where to go instead].
+export async function covered(item, look, changed, covers=COVERS) {
   const key=item.key, v=look[key], empty=i=>['없음','한 가지 색'].includes(item.list[i].name[0])
   if (!item.box||!item.list||key==='tuck'||empty(v)) return null
   // The part is painted in loud colors first, so white gloves on a white sleeve still count as seen.
   const base={...look}, other=v?0:1
   for (const [s,c] of Object.entries(LOUD)) if (key+s in base) base[key+s]=c
   const seen=fixes=>{ const l={...base,...Object.fromEntries(fixes.map(c=>[c[0],c[1]]))}; return changed(l,{...l,[key]:other},item) }
-  const list=COVERS.filter(([k,to])=>k!==key&&look[k]!==to), now=await seen([]), full=await seen(list), clear=n=>n>=Math.max(6,full*.08)
+  const list=covers.filter(([k,to])=>k!==key&&look[k]!==to), now=await seen([]), full=await seen(list), clear=n=>n>=Math.max(6,full*.08)
   if (clear(now)||!clear(full)) return null
   let found
   for (const c of list) if (clear(await seen([c]))) { found=c; break }

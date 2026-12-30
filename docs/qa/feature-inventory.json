@@ -27,6 +27,7 @@
     { "id": "tally-pads", "core": true, "paths": ["play/tally-pads/**", "src/mini/tally-pads*", "assets/tally-pads.svg", "assets/share/tally-pads.png"] },
     { "id": "amberwatch", "core": true, "paths": ["play/amberwatch/**", "src/amberwatch/**", "assets/amberwatch/**", "assets/share/amberwatch.png", "vendor/godot/**"] },
     { "id": "three-kingdoms", "core": true, "paths": ["play/three-kingdoms/**", "src/three-kingdoms/**", "assets/three-kingdoms/**", "assets/share/three-kingdoms.png"] },
-    { "id": "debut-closet", "core": true, "paths": ["play/debut-closet/**", "src/closet/**", "assets/closet.css", "assets/closet/**", "assets/debut-closet.*"] }
+    { "id": "debut-closet", "core": true, "paths": ["play/debut-closet/**", "src/closet/**", "assets/closet.css", "assets/closet/**", "assets/debut-closet.*"] },
+    { "id": "lizard-closet", "core": true, "paths": ["play/lizard-closet/**", "src/lizard/**", "assets/lizard.css", "assets/lizard-closet.*", "assets/share/lizard-closet.png"] }
   ]
 }

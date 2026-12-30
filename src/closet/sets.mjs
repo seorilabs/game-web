@@ -1,5 +1,6 @@
 // Ready-made outfits and the daily debut concepts.
 import {TABS} from './menu.mjs'
+import {wishes,rota} from './concepts.mjs'
 import {family} from './color.mjs'
 import {TOPS,BOTTOMS,layers} from './wear.mjs'
 import {OUTFIT,LOOK} from './look.mjs'
@@ -51,21 +52,9 @@ export const OUTFITS = [
 ]
 
 // ---------- concepts ----------
-// A wish knows how to check itself, where to find its parts, and one way to meet it (used by tests and hints).
-// Where the menu keeps each slot, so a wish can always take the player there.
-const slotPath={...Object.fromEntries(TABS.flatMap(t=>t.items.flatMap(i=>[[i.key,`${t.id}/${i.key}`],...(i.pattern?[[i.pattern,`${t.id}/${i.key}`]]:[])]))),item:'extra/itemR',pattern:'wear/top'}
-const any = (ko,en,...pairs) => ({text:[ko,en],go:slotPath[pairs[0][0]],
-  test:(l,s)=>pairs.some(([k,...ids])=>(k==='item'?[l.itemR,l.itemL]:k==='pattern'?[l.top?l.topP:0,l.bottom?l.bottomP:0,l.outer?l.outerP:0]:[k in s?s[k]:l[k]]).some(v=>ids.includes(v))),
-  fix:pairs[0][0]==='item'?{itemR:pairs[0][1]}:pairs[0][0]==='pattern'?{topP:pairs[0][1]}:{[pairs[0][0]]:pairs[0][1]}})
-const item = (ko,en,...ids) => any(ko,en,['item',...ids])
-const print = (ko,en,...ids) => any(ko,en,['pattern',...ids])
 // The colors a person sees: main colors of the clothes that are actually worn.
 export const worn = l => [l.top&&'topA',l.bottom&&(!TOPS[l.top].dress||layers(l.top,l.bottom))&&'bottomA',l.outer&&'outerA',l.shoe&&'shoeA'].filter(Boolean).map(k=>family(l[k]))
-const NAMES={white:['흰색','white'],black:['검은색','black'],pink:['분홍','pink'],red:['빨강','red'],blue:['파랑','blue'],green:['초록','green'],purple:['보라','purple'],yellow:['노랑','yellow'],brown:['갈색','brown'],orange:['주황','orange']}
-const HUES={white:'#ffffff',black:'#24202c',pink:'#ff9fbe',red:'#e0245e',blue:'#4a90f0',green:'#4fbf6b',purple:'#8a63f0',yellow:'#ffdf6b',brown:'#6f4a26',orange:'#ff7a45'}
-const tone = (...f) => ({text:[`${f.map(k=>NAMES[k][0]).join('·')} 옷이나 신발 2개`,`2 clothes or shoes in ${f.map(k=>NAMES[k][1]).join(' or ')}`],go:'wear/color',test:l=>worn(l).filter(k=>f.includes(k)).length>1,fix:{topA:HUES[f[0]],shoeA:HUES[f.at(-1)],bottomA:HUES[f[0]]}})
-const where = (ko,en,...ids) => any(ko,en,['scene',...ids])
-const K = (id,ko,en,story,storyEn,...wishes) => ({id,name:[ko,en],story:[story,storyEn],wishes})
+const {any,item,print,tone,where,K} = wishes({TABS,worn})
 
 export const CONCEPTS = [
   K('cool-summer','청량 여름','Cool summer','파도처럼 시원한 여름 데뷔 무대!','A summer debut as fresh as the waves!',tone('blue','white'),any('짧은 치마나 반바지','A short skirt or shorts',['bottom',1,2,3,4,5,6,7,8,9,14,15,16]),any('입을 벌려 활짝 웃기','A wide open smile',['mouth',1,2,13]),where('바다·옥상·하늘 배경','Beach, rooftop or sky backdrop',11,8,13)),
@@ -105,7 +94,5 @@ export const CONCEPTS = [
   K('shell-choir','조개 합창단','Shell choir','파도가 밀려오면 함께 노래해요.','Sing together as the tide comes in.',where('산호 극장','Coral theater',31),item('조개 마이크','Shell mic',32),any('물결 치마','Tide skirt',['bottom',32]),any('산호 왕관','Coral crown',['hat',29])),
   K('jelly-ball','해파리 무도회','Jellyfish ball','바닷속 빛을 따라 천천히 돌아요.','Twirl in the underwater glow.',any('진주 무대복','Pearl tunic',['top',37]),any('해파리 소매','Jelly bells',['sleeve',23]),any('진주 샌들','Pearl sandals',['shoe',25]),any('바다 햇살','Sea light',['effect',16]))
 ]
-// The same day number everywhere, from the UTC date the arcade already uses for its daily puzzle.
-export const dayNumber = (now=Date.now()) => Math.floor(now/864e5)
-export const conceptOf = day => CONCEPTS[((day*11)%CONCEPTS.length+CONCEPTS.length)%CONCEPTS.length]
-export const met = (concept,look,set) => concept.wishes.map(w=>!!w.test(look,set))
+export const conceptOf = rota(CONCEPTS)
+export {dayNumber,met} from './concepts.mjs'

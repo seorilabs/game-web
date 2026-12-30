@@ -147,7 +147,10 @@ def run(browser,name):
     tab('#language').click()
     assert 'Mini Games' in p.title()
     tab('#language').click()
-    assert p.evaluate('Array.from(document.images).every(img=>img.naturalWidth>0)')
+    # Covers far below the screen wait for a scroll, so each one is brought into view first.
+    p.evaluate('''async()=>{ for (const img of document.images) { img.scrollIntoView(); await new Promise(requestAnimationFrame) } }''')
+    p.wait_for_function('Array.from(document.images).every(img=>img.complete&&img.naturalWidth>0)')
+    p.evaluate('scrollTo(0,0)')
     capture(p,name+'-home')
     for slug in GAMES:
         tab('a[href="play/'+slug+'/"]').tap()

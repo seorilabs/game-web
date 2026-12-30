@@ -38,8 +38,8 @@ export const PATTERNS = [
   P('조가비','Seashells',[32,32],(a,b)=>shape('M13 26Q-3 16 6 10Q8 4 13 6Q18 1 22 8Q34 10 19 26Z',b)+stroke('M9 11l6 12m2 0 6 -12m-7 9V8',a,1.6))
 ]
 
-export function fabric(id, kind, a, b) {
-  const p=PATTERNS[kind]
+export function fabric(id, kind, a, b, list=PATTERNS) {
+  const p=list[kind]
   if (p.blend) return {fill:`url(#${id})`,def:`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".12" stop-color="${a}"/><stop offset=".95" stop-color="${b}"/></linearGradient>`}
   if (p.split) return {fill:`url(#${id})`,def:`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="200" y1="0" x2="400" y2="0"><stop offset=".5" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/></linearGradient>`}
   if (!p.f) return {fill:a,def:''}

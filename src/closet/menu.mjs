@@ -5,13 +5,12 @@ import {HATS,PINS} from './extras.mjs'
 import {BACKS,TOPS_HAIR} from './hair.mjs'
 import {doll} from './doll.mjs'
 import {compose} from './card.mjs'
-import {SKINS,HAIRS,EYES,LIPS,PALETTE} from './color.mjs'
+import {SKINS,HAIRS,EYES,LIPS} from './color.mjs'
+import {catalogue} from './catalogue.mjs'
+export {matters,colorsOf}
 
 const calm={outer:0,neck:0,itemR:0,itemL:0,bag:0,arm:0,tilt:0}, dressed={...calm,back:0,side:0,wing:0}, still={arm:0,leg:0,tilt:0}
-const A=['색 1','Color 1'], B=['색 2','Color 2']
-// box: thumbnail crop in figure units; hide: slots cleared in thumbnails so the part itself is visible
-const T = (key,ko,en,box,o={}) => ({key,name:[ko,en],box,list:(LOOK[key]??SET[key])[0],colors:[],hide:{},...o})
-const two = k => [[k+'A',A],[k+'B',B]]
+const {T,two,matters,colorsOf} = catalogue({LOOK,SET,doll,compose,hair:[['hairA',['머리색','Hair'],HAIRS],['hairB',['염색','Dye'],HAIRS],['hairTie',['머리끈','Hair tie']]]})
 const extra = (key,ko,en,box,o={}) => T(key,ko,en,box,{colors:two(key),hide:{...still},...o})
 const bareHead={hat:0,ears:0,pin:0,glasses:0,tilt:0}
 const face=[184,176,232,184]
@@ -34,8 +33,8 @@ export const TABS = [
     T('hairTop','정수리','Crown',[170,10,260,220],{hide:bareHead,hair:1}),
     T('dye','염색','Dye',[60,40,480,600],{hide:{...bareHead,...calm,wing:0},hair:1,zoom:'full'})]},
   {id:'wear',name:['옷','Clothes'],zoom:'body',items:[
-    {key:'set',name:['세트','Outfits'],box:[110,330,380,540],custom:'outfit',colors:[],hide:{},zoom:'full'},
-    {key:'color',name:['컬러 조합','Color sets'],box:[110,330,380,540],custom:'scheme',colors:[],hide:{},zoom:'full'},
+    {key:'set',name:['세트','Outfits'],box:[110,330,380,540],custom:'outfit',colors:[],hide:{arm:0,tilt:0,itemR:0,itemL:0,wing:0,bag:0,back:0,side:0},zoom:'full'},
+    {key:'color',name:['컬러 조합','Color sets'],box:[110,330,380,540],custom:'scheme',colors:[],hide:{arm:0,tilt:0,wing:0,back:0,side:0},zoom:'full'},
     T('top','상의·원피스','Tops & dresses',[120,340,360,400],{colors:two('top'),pattern:'topP',hide:dressed,zoom:'wear'}),
     T('sleeve','소매','Sleeves',[120,350,360,270],{colors:two('top'),pattern:'topP',hide:dressed,needs:'top'}),
     T('collar','카라','Collars',[212,330,176,150],{colors:two('top'),hide:dressed,needs:'top'}),
@@ -70,15 +69,6 @@ export const TABS = [
     T('frame','카드 테두리','Card frames',null,{colors:two('frame')}),
     T('formation','대형','Formation',null)]}
 ]
-const HAIR_COLORS=[['hairA',['머리색','Hair'],HAIRS],['hairB',['염색','Dye'],HAIRS],['hairTie',['머리끈','Hair tie']]]
-// Whether a slot changes the picture as things are now, so the panel never offers a control that does nothing.
-export function matters(show, keys, [x,y]=['#123456','#c0ffee']) {
-  const stage=keys[0] in show.set, draw=v=>{ const patch=Object.fromEntries(keys.map(k=>[k,v]))
-    return stage?compose({...show,set:{...show.set,...patch}},{w:648,h:1001,id:'m',frame:true}).svg:doll({...show.members[show.at].look,...patch},{id:'m'}) }
-  return draw(x)!==draw(y)
-}
-export const colorsOf = (item,show) => { const list=item.hair?HAIR_COLORS:item.colors; return show?list.filter(c=>matters(show,c[3]??[c[0]])):list }
-export const swatches = c => c[2]??PALETTE
 // Regions of the figure the stage can frame: center x, center y, height, least width.
 export const ZOOMS = {head:[300,214,350,330],body:[300,470,330,330],wear:[300,570,540,400],legs:[300,680,430,300],feet:[300,760,230,260],full:null}
 // Why a change might not show, with the slot to clear.
