@@ -215,7 +215,7 @@ export const BOTTOMS = [
   B('프릴 반바지','Frilled shorts',(g,a,b)=>trousers(g,{legs:[.26,44],fill:g.fill.bottom,c:a})+[1,-1].map(s=>{ const e=g.sk[s].leg.at(.26); return place(shape(`M-46 -6H46L50 4${frill(50,-50,4,8,6,3)}Z`,b,line(b),2.4),e.x,e.y,e.angle-90) }).join('')+waistband(b)),
   B('스케이트 치마바지','Skort',(g,a,b)=>trousers(g,{legs:[.3,38],fill:shade(a,.25),c:a})+skirt(g,{...low,hem:566,w1:128,pleats:7},g.fill.bottom,a)+waistband(b),{skirt:1}),
   B('비늘 꼬리 치마','Mermaid tail',(g,a,b)=>shape('M200 504C194 560 232 600 250 622C226 634 196 646 166 648C206 668 262 664 300 644C338 664 394 668 434 648C404 646 374 634 350 622C368 600 406 560 400 504Q300 518 200 504Z',g.fill.bottom,line(a),3)+[528,550,572,594].map((y,r)=>[...Array(6-r).keys()].map(i=>stroke(`M${n(L-(5-r)*16+i*32-16)} ${y}q16 18 32 0`,b,2.6)).join('')).join('')+waistband(b),{skirt:1}),
-  B('물방울 수영복','Swim trunks',(g,a,b)=>trousers(g,{legs:[.42,44],fill:g.fill.bottom,c:a,inside:sideLines(g,b,10,32)})+waistband(b)+stroke('M294 524L286 548M306 524L314 548','#fff',4))
+  B('줄무늬 수영복','Swim trunks',(g,a,b)=>trousers(g,{legs:[.42,44],fill:g.fill.bottom,c:a,inside:sideLines(g,b,10,32)})+waistband(b)+stroke('M294 524L286 548M306 524L314 548','#fff',4))
 ]
 export const bottom = g => { const l=g.look; return BOTTOMS[l.bottom].f?.(g,l.bottomA,l.bottomB)??'' }
 
@@ -325,7 +325,7 @@ export const SHOES = [
   H('축구화','Football boots',(a,b,g)=>base(g,a,stroke('M12 -20L24 26M26 -20L38 26',b,6))+stroke('M-12 -8L6 -2M-12 0L6 6','#fff',3)+[-28,-10,10,28].map(v=>shape(`M${v-5} 22h10l-2 9h-6Z`,b,line(b),1.8)).join('')),
   H('롤러스케이트','Roller skates',(a,b,g)=>base(g,a)+stroke('M-14 -10L14 -4M-14 0L14 6',b,3.4)+shape('M-40 20H40V26H-40Z',SILVER,'#6b7086',2)+[-26,26].map(v=>dot(v,32,9,b,` stroke="${line(b)}" stroke-width="2.4"`)+dot(v,32,3,'#fff')).join(''),{shaft:[.7,6],rim:1}),
   H('카우보이 부츠','Cowboy boots',(a,b,g)=>base(g,a,stroke('M-26 4Q0 -14 26 4',b,3.6))+sole(shade(a,.5),7),{shaft:[.4,6],west:1}),
-  H('마법 부츠','Wizard boots',(a,b,g)=>base(g,a,'',"M-34 -14C-52 -6 -72 -8 -78 -20C-84 -10 -78 14 -56 22H38C52 16 50 -6 34 -14C20 -22 -20 -22 -34 -14Z")+dot(-79,-20,6,b,` stroke="${line(b)}" stroke-width="2"`)+sole(shade(a,.45),5),{shaft:[.56,6],rim:1}),
+  H('마법 부츠','Wizard boots',(a,b,g)=>base(g,a,'',"M34 -14C52 -6 66 -8 72 -20C78 -10 72 14 52 22H-38C-52 16 -50 -6 -34 -14C-20 -22 20 -22 34 -14Z")+dot(73,-20,6,b,` stroke="${line(b)}" stroke-width="2"`)+sole(shade(a,.45),5),{shaft:[.56,6],rim:1}),
   H('레이스업 부츠','Lace-up boots',(a,b,g)=>base(g,a)+sole(shade(a,.5)),{shaft:[.4,5],laces:1}),
   H('구름 슈즈','Cloud shoes',(a,b,g)=>fur0([[-34,8],[-18,-6],[2,-12],[22,-6],[36,8],[20,16],[-4,18],[-24,18]],a,16)+stroke('M-14 2Q-8 -4 -2 2M8 4Q14 -2 20 4',shade(a,.25),2.6)),
   H('별 구두','Star shoes',(a,b,g)=>base(g,a)+shape(star(0,-2,17,.52),b,line(b),2.2)+sole(shade(a,.4),6)),

@@ -180,6 +180,12 @@ def sight(new, name):
         for (let n=0;n<tests.length;n+=8) out.push(...(await Promise.all(tests.slice(n,n+8).map(async i=>[k,list[i].name[1],await changed({...on,[k]:i},{...on,[k]:0},it)]))).filter(x=>x[2]<2)) }
       return out }""")
     assert not faint, faint
+    # Neckwear goes over a mane, and the panel explains a collar that a mane hides.
+    mane = p.evaluate("""async()=>{ const {LOOK,freshShow}=await import('/src/cats/look.mjs'), {TABS}=await import('/src/cats/menu.mjs'), {changed}=await import('/src/cats/card.mjs'), {hidden}=await import('/src/cats/menu.mjs')
+      const l={...freshShow().members[0].look,fur:7,furB:'#5a3626',neckA:'#00c853',neckB:'#aa00ff'}, item=k=>TABS.flatMap(t=>t.items).find(i=>i.key===k), low=[]
+      for (let i=1;i<LOOK.neck[0].length;i++) { const n=await changed({...l,neck:i},{...l,neck:0},item('neck')); if (n<40) low.push([LOOK.neck[0][i].name[1],n]) }
+      return [low,hidden(item('collar'),{...l,neck:0,top:1,collar:1})?.clear] }""")
+    assert mane == [[], 'fur'], mane
 
 
 def rooms(new, name):

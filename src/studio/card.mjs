@@ -44,6 +44,7 @@ export function pack(list, s, [W,H]=PAGE, head=170) {
 //   ground: where the feet rest; tall: ground minus the highest point; wide: width of one alone and of one in a group
 //   lines: formations as [x, how far back, size] in figure units; face: [center y, radius] kept free of effects
 //   close and full: crops [x, y, w, h] for comparing two looks; near(item): whether to compare the close crop
+//   cut: where the feet stand on the cut-out, when things reach below them
 //   base: the paper stand under the feet [x, y offset, width, height]; page: what the sheet is signed with
 export function cards({doll,SCENES,EFFECTS,FRAMES,figure,pieces,prepare=async()=>{}}) {
   // Farther members are drawn first.
@@ -70,7 +71,7 @@ export function cards({doll,SCENES,EFFECTS,FRAMES,figure,pieces,prepare=async()=
       +(frame?plate(w,h,card,s,all?'':people[0].name,show.group):'')}
   }
   // Shoes stand clear of the names and of a frame with a deep lower edge, so two lines of text lift the figure a little.
-  const footOf = (show, kind) => kind==='cut'?.97:Math.min(FRAMES[show.set.frame].floor??1,kind==='card'&&show.group&&show.members[show.at].name?.868:.9)
+  const footOf = (show, kind) => kind==='cut'?figure.cut??.97:Math.min(FRAMES[show.set.frame].floor??1,kind==='card'&&show.group&&show.members[show.at].name?.868:.9)
   function cardSvg(show, kind, id='c') {
     const f=FORMATS[kind], all=kind==='poster', bare=kind==='cut'
     return sheet(f.vw,f.vh,compose(show,{w:f.vw,h:f.vh,id,all,frame:!bare,bare,foot:footOf(show,kind)}).svg,f.w,f.h)

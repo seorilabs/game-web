@@ -4,14 +4,14 @@ import {readFileSync,readdirSync} from 'node:fs'
 import * as closet from '../src/closet/look.mjs'
 import {words as closetWords} from '../src/closet/words.mjs'
 import {words} from '../src/cats/words.mjs'
-import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,freshShow,cleanShow,cleanLook,encode,decode,choose,hides,handHidden,inFace,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/cats/look.mjs'
+import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,freshShow,cleanShow,cleanLook,encode,decode,choose,hides,handHidden,behindHead,inFace,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/cats/look.mjs'
 import {OUTFITS,CONCEPTS,THEMES,conceptOf,met,worn} from '../src/cats/sets.mjs'
 import {BREEDS} from '../src/cats/breeds.mjs'
 import {TABS,ZOOMS,colorsOf,matters,hidden} from '../src/cats/menu.mjs'
 import {covered} from '../src/cats/cover.mjs'
 import {compose,cardSvg,footOf,spots,pieces} from '../src/cats/card.mjs'
 import {doll} from '../src/cats/doll.mjs'
-import {contrast,colorNames,HEX,PALETTE,COATS as FURS,EYES,NOSES} from '../src/cats/color.mjs'
+import {contrast,colorNames,family,HEX,PALETTE,COATS as FURS,EYES,NOSES} from '../src/cats/color.mjs'
 import {WHITES} from '../src/cats/coat.mjs'
 import {MOUTHS,ink} from '../src/cats/face.mjs'
 import {TAILS,ARMS} from '../src/cats/body.mjs'
@@ -126,6 +126,13 @@ test('cats: picking keeps the choice visible', () => {
   const straw=choose(base(),'hat',at(HATS,'Straw hat')), santa=choose(straw,'hat',at(HATS,'Santa hat')); assert.notEqual(straw.hatA,santa.hatA); assert.equal(choose({...straw,hatA:'#4a90f0'},'hat',15).hatA,'#4a90f0')
 })
 
+test('cats: a pattern dresses the cat and tall props stay out from behind the head', () => {
+  for (const [k,cloth] of [['topP','top'],['bottomP','bottom'],['outerP','outer']]) { const l=choose(base(),k,4); assert.equal(l[k],4); assert.ok(l[cloth]>0,k); assert.equal(choose({...base(),[cloth]:2},k,4)[cloth],2); assert.equal(choose(base(),k,0)[cloth],0) }
+  const pose=at(ARMS,'Pretty please'), balloons=at(ITEMS,'Balloons'), l={...base(),itemR:balloons,arm:pose}
+  assert.ok(behindHead(l,'itemR')); assert.ok(hides(l)); assert.equal(hidden(item('itemR'),l).clear,'arm'); assert.equal(choose({...base(),arm:pose},'itemR',balloons).arm,0); assert.equal(choose({...base(),arm:pose},'itemR',at(ITEMS,'Doughnut')).arm,pose)
+  assert.equal(hidden(item('color'),base()).go,'wear/top'); assert.equal(hidden(item('color'),{...base(),top:1}),null)
+})
+
 test('cats: hats press tufts down and hoods cover the ears, and the panel says so', () => {
   const svg=o=>doll({...base(),...o},{id:'h'}), tuft=1
   HATS.forEach((hat,i)=>{
@@ -172,19 +179,23 @@ test('cats: each order can be met, is not met by accident, comes round and leads
 
 test('cats: orders accept every part their words describe', () => {
   const ok=(id,n,k,...names)=>{ for (const en of names) assert.ok(CONCEPTS.find(c=>c.id===id).wishes[n].test({...base(),[k]:at((LOOK[k]??SET[k])[0],en)},{...freshShow().set,...(k in SET?{[k]:at(SET[k][0],en)}:{})}),[id,n,en].join()) }
+  const no=(id,n,o)=>assert.ok(!CONCEPTS.find(c=>c.id===id).wishes[n].test({...base(),...o},freshShow().set),id)
   ok('puss-boots',0,'shoe','Rain boots','Fluffy boots','Cowboy boots','Wizard boots','Lace-up boots','Robot boots','Ski boots','Duck boots')
   ok('puss-boots',1,'hat','Baseball cap','Bucket hat','Straw hat','Witch hat','Top hat','Captain hat','Pirate hat','Gat','Bamboo hat')
-  ok('puss-boots',2,'outer','Short cape','Royal cloak','Lace capelet'); ok('puss-boots',2,'wing','Comet trail')
+  ok('puss-boots',2,'outer','Short cape','Royal cloak','Lace capelet'); no('puss-boots',2,{wing:at(LOOK.wing[0],'Comet trail')})
   ok('spring-picnic',2,'itemL','Treat tube','Fish bun','Doughnut','Churro','Watermelon','Ice cream','Cotton candy','Bubble tea'); ok('spring-picnic',1,'itemR','Bouquet')
   ok('winter-cabin',1,'top','Sweater','Turtleneck','Knit vest','Festive sweater'); ok('winter-cabin',1,'outer','Cardigan','Puffer','Puffer vest')
   ok('library-cat',1,'glasses','Round','Square','Heart','Star','Cat-eye','Monocle','3D glasses','Disguise')
   ok('box-lover',3,'itemR','Feather wand','Yarn ball','Toy mouse','Laser pointer','Teddy bear','Handheld game')
   ok('new-year',1,'pin','Binyeo'); ok('circus-day',2,'hat','Bunny band','Party hat','Antlers'); ok('circus-day',1,'wing','Balloon bunch'); ok('santa-helper',1,'seat','Gift box'); ok('camp-night',1,'itemL','Paper lantern','Glass lantern')
   // What is chosen but cannot be seen does not count.
-  const no=(id,n,o)=>assert.ok(!CONCEPTS.find(c=>c.id===id).wishes[n].test({...base(),...o},freshShow().set),id)
   const sailor=at(LOOK.collar[0],'Sailor'); no('sea-captain',2,{top:0,collar:sailor}); ok('sea-captain',2,'top','Sailor dress'); no('spring-picnic',1,{tail:at(TAILS,'No tail'),charm:4}); ok('spring-picnic',1,'charm','Tail flowers'); no('space-cat',3,{arm:2})
-  ok('moon-roof',2,'eye','Sparkling','Stars'); ok('library-cat',3,'top','Wrap cardigan','Knit vest','School vest'); ok('autumn-leaves',3,'top','Wrap cardigan'); ok('camp-night',3,'sock','Argyle socks'); ok('grand-ball',1,'hat','Crown','Tiny crown','Flower crown'); ok('yarn-party',2,'outer','Cardigan')
+  ok('moon-roof',2,'eye','Sparkling','Stars'); ok('library-cat',3,'top','Wrap cardigan','Knit vest','School vest'); ok('autumn-leaves',3,'top','Wrap cardigan'); ok('camp-night',3,'sock','Argyle socks'); ok('spring-picnic',3,'sock','Argyle socks'); ok('winter-cabin',0,'neck','Knit scarf','Neck scarf','Snood'); ok('fairy-forest',3,'scene','Flower field'); ok('halloween',0,'bottom','Bloomers'); ok('grand-ball',1,'hat','Crown','Tiny crown','Flower crown'); ok('yarn-party',2,'outer','Cardigan')
   assert.ok(CONCEPTS.find(c=>c.id==='camp-night').wishes[3].test({...base(),top:1,topP:at(LOOK.topP[0],'Checkerboard')},freshShow().set))
+  // The brown and lavender of the color list count as brown and purple, on the parts that start in them too.
+  const walk=CONCEPTS.find(c=>c.id==='mushroom-walk').wishes[3], acorn=choose(base(),'hat',at(HATS,'Acorn cap')), green={...acorn,top:1,topA:'#4fbf6b'}
+  assert.equal(family(acorn.hatA),'brown'); assert.ok(walk.test(green)); assert.ok(walk.test(tint({...base(),hat:1,top:1,shoe:1},SCHEMES.find(c=>c.name[1]==='Mossy woods').c)))
+  assert.equal(family('#b9a2ff'),'purple')
   ok('patrol',2,'pal','Mouse'); ok('patrol',2,'itemL','Toy mouse'); ok('patrol',2,'mouth','Toy mouse'); ok('space-cat',1,'hat','Space helmet','Fishbowl hat')
 })
 

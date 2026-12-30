@@ -69,7 +69,7 @@ const muzzle='M300 258C330 256 368 278 370 312C372 344 334 356 300 356C266 356 2
 const bib='M300 330C356 334 360 380 344 418C332 444 316 458 300 468C284 458 268 444 256 418C240 380 244 334 300 330Z', tummy='M300 404C346 404 364 470 362 528C360 586 334 618 300 618C266 618 240 586 238 528C236 470 254 404 300 404Z'
 export const WHITES = [
   {...W('없음','None'),none:1},W('주둥이','Muzzle',muzzle),W('주둥이와 가슴','Muzzle and bib',muzzle,bib),W('콧등까지','Blaze',blaze,bib),W('배','Tummy','',tummy),W('주둥이와 배','Muzzle and tummy',muzzle,tummy),
-  W('온 얼굴 앞쪽','Full front',blaze,'M300 330C370 340 372 440 368 520C364 600 340 640 300 640C260 640 236 600 232 520C228 440 230 340 300 330Z'),
+  W('얼굴부터 배까지','Face to belly',blaze,'M300 330C370 340 372 440 368 520C364 600 340 640 300 640C260 640 236 600 232 520C228 440 230 340 300 330Z'),
   W('가슴 하트','Chest heart','',heart(300,424,48)),W('가슴 별','Chest star','',star(300,424,44,.5)),W('넥타이 무늬','Necktie mark','','M286 356H314L322 384L312 398L326 470L300 498L274 470L288 398L278 384Z')
 ]
 // Paw marks. t: how far up they start on [right arm, left arm, right leg, left leg]; 9 leaves a paw plain.

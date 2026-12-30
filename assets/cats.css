@@ -14,3 +14,5 @@
 }
 /* Whole cats are taller than they are wide. */
 :is([data-kind="breed"],[data-kind="coat"],[data-kind="white"],[data-kind="build"],[data-kind="set"],[data-kind="color"]) .part img { aspect-ratio:3/4 }
+/* A card is shown whole, as most frames are drawn in its corners. */
+[data-kind="frame"] .part img { aspect-ratio:432/667 }

@@ -1,7 +1,7 @@
 // Puts one cat together, back to front, as a single SVG fragment in the 600 wide space.
 import {skeleton,pelt,rim,paw,foot,ears,tail,armWidth,legWidth,low,TORSO,BUILDS,TILTS,TAILS,GROUND,NECK} from './body.mjs'
 import {COATS,WHITES,MITTS} from './coat.mjs'
-import {head,features,tuft,chest} from './face.mjs'
+import {head,mane,features,tuft,chest} from './face.mjs'
 import {fabric} from './fabric.mjs'
 import * as W from './wear.mjs'
 import * as X from './extras.mjs'
@@ -33,8 +33,8 @@ export function doll(look, {id='k'+(++serial),parts}={}) {
   const arm=s=>{ const k=g.sk[s], key=s>0?'itemR':'itemL', item=X.ITEMS[look[key]], over=extra?X.glove(g,k):''
     const out=(fur?armSkin(k):'')+(show('top')?W.sleeve(g,k):'')+(show('outer')?W.outerSleeve(g,k):'')+over
     if (item.none||k.hide||!extra) return out
-    const e=k.strip.at(1), grip=id+'g'+(s>0?'r':'l')
-    return out+place(item.f(look[key+'A'],look[key+'B']),e.x+e.dx*8,e.y+e.dy*8,s*(k.front?6:18),1.28)
+    const prop=item.f(look[key+'A'],look[key+'B']), e=k.strip.at(1), grip=id+'g'+(s>0?'r':'l')
+    return out+place(item.up?place(prop,0,-item.up):prop,e.x+e.dx*8,e.y+e.dy*8,s*(k.front?6:18),1.28)
       +(fur?`<clipPath id="${grip}"><circle cx="${n(e.x+e.dx*16)}" cy="${n(e.y+e.dy*16)}" r="27"/></clipPath><g clip-path="url(#${grip})">${armSkin(k,'g')}${over}</g>`:'') }
   const when=f=>[-1,1].filter(s=>f(g.sk[s])).map(arm).join('')
   const legs=[-1,1].map(s=>{ const k={...g.sk[s],s}, t=mitt[s>0?2:3], l=k.leg, side=s>0?'r':'l'
@@ -56,8 +56,9 @@ export function doll(look, {id='k'+(++serial),parts}={}) {
   const cat=inBody(ex(X.WINGS,'wing')+tailSvg(0)+ex(X.BAGS,'bag','back')+(show('outer')?W.outerBack(g):'')+when(k=>k.behind))
     +onHead(ex(X.HATS,'hat','back')+ex(X.NECKS,'neck','back'))
     +inBody(into(legs.map(l=>l.skin+(over?'':l.shoe)).join(''))+body+(fur?chest(look):'')+(high?top+bottom:bottom+top)+(over?into(legs.map(l=>l.shoe).join('')):'')
-      +(show('outer')&&!W.late(look)?W.outer(g):'')+tailSvg(1)+when(k=>!k.behind&&!k.front&&!k.late)+(show('outer')&&W.late(look)?W.outer(g):'')+ex(X.NECKS,'neck')+ex(X.BAGS,'bag')+when(k=>k.late&&!k.behind))
-    +onHead((fur?ears(id,look,coat,hat.ears===0):'')+(fur?head(id,look,coat)+features(look,id):'')+(fur&&!hat.cap&&!(extra&&X.PINS[look.pin].cap)?tuft(look):'')+ex(X.GLASSES,'glasses')+ex(X.PINS,'pin')+ex(X.HATS,'hat'))
+      +(show('outer')&&!W.late(look)?W.outer(g):'')+tailSvg(1)+when(k=>!k.behind&&!k.front&&!k.late)+(show('outer')&&W.late(look)?W.outer(g):''))
+    +onHead(fur?mane(look):'')+inBody(ex(X.NECKS,'neck')+ex(X.BAGS,'bag')+when(k=>k.late&&!k.behind))
+    +onHead((fur?ears(id,look,coat,hat.ears===0):'')+(fur?head(id,look,coat)+features(look,id,hat.ears===0):'')+(fur&&!hat.cap&&!(extra&&X.PINS[look.pin].cap)?tuft(look):'')+ex(X.GLASSES,'glasses')+ex(X.PINS,'pin')+ex(X.HATS,'hat'))
     +inBody(when(k=>k.front)+(g.sk.pose.heart&&fur&&!look.itemR&&!look.itemL?shape(heart(300,398,20),'#ff5f86',line('#ff5f86'),2.8):''))
   const pal=extra&&look.pal?place(X.PALS[look.pal].f(look.palA,look.palB),look.seat?92:122,GROUND+20,0,1.12):''
   return defs+ex(X.SEATS,'seat','back')+(drop?`<g transform="translate(0 ${n(drop)})">${cat}</g>`:cat)+ex(X.SEATS,'seat','front')+pal

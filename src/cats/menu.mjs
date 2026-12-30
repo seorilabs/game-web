@@ -1,8 +1,9 @@
 // The parts catalogue: which list each sub-tab shows, its colors, how thumbnails are cropped and what the stage zooms to.
-import {LOOK,SET,EXTRAS,handHidden,inFace} from './look.mjs'
+import {LOOK,SET,EXTRAS,handHidden,behindHead,inFace} from './look.mjs'
 import {TOPS,BOTTOMS,isSuit,isDress} from './wear.mjs'
 import {HATS,PINS} from './extras.mjs'
 import {TAILS} from './body.mjs'
+import {FURS} from './face.mjs'
 import {doll,lowered} from './doll.mjs'
 import {compose} from './card.mjs'
 import {BREEDS} from './breeds.mjs'
@@ -38,7 +39,7 @@ export const TABS = [
     T('nose','코','Nose',[250,240,100,100],{hide:bareHead,colors:[['noseA',['코','Nose'],NOSES]]}),
     T('mouth','입','Mouth',[235,255,130,130],{hide:{...bareHead,neck:0},colors:[['tongue',['혀','Tongue'],['#ff8fa3','#f0607a','#c64a6a','#b98ad8','#6fa8c9']]]}),
     T('whisker','수염','Whiskers',[120,110,360,360],{hide:headOff,colors:[['whiskerA',['수염','Whiskers'],COATS]]}),
-    T('cheek','볼','Cheeks',[170,150,260,260],{hide:bareHead,colors:[['blush',['볼','Blush'],['#ffc2cf','#ff9fae','#ff5f94','#ffa77f','#ff7a45','#e8788a','#b9a2ff','#dd8df5']]]}),
+    T('cheek','볼','Cheeks',[148,128,304,304],{hide:bareHead,colors:[['blush',['볼','Blush'],['#ffc2cf','#ff9fae','#ff5f94','#ffa77f','#ff7a45','#e8788a','#b9a2ff','#dd8df5']]]}),
     T('mark','점·스티커','Marks',[160,90,280,280],{hide:{...bareHead,tuft:0},colors:[['markA',['스티커','Sticker']]]})]},
   {id:'wear',name:['옷','Clothes'],zoom:'body',items:[
     {key:'set',name:['세트','Outfits'],box:[30,-12,540,720],custom:'outfit',colors:[],hide:{arm:0,leg:0,tilt:0,build:0,itemR:0,itemL:0,wing:0,bag:0,seat:0,pal:0,pin:0,glasses:0,glove:0},zoom:'full'},
@@ -91,6 +92,7 @@ export function hidden(item, look) {
   if (item.needs==='top'&&!look.top) return {text:['상의를 먼저 골라 주세요','Pick a top first'],go:'wear/top'}
   if (item.key==='sleeve'&&TOPS[look.top].arm===0) return {text:['이 상의는 소매가 없는 옷이에요','This top has no sleeves'],go:'wear/top'}
   if (item.key==='collar'&&TOPS[look.top].hood) return {text:['이 상의에는 카라가 보이지 않아요','This top hides the collar'],go:'wear/top'}
+  if (item.key==='collar'&&FURS[look.fur].mane) return {text:['갈기에 가려질 수 있어요','The mane may cover this'],clear:'fur',action:['짧은 털로','Use short fur']}
   if (item.key==='ear'&&HATS[look.hat].ears===0) return {text:['후드가 귀를 덮고 있어요','The hood covers the ears'],clear:'hat',action:['후드 벗기','Take the hood off']}
   if (item.key==='tuft'&&look.tuft) {
     if (HATS[look.hat].cap) return {text:['모자에 눌려서 보이지 않아요','The hat presses this down'],clear:'hat',action:['모자 벗기','Take the hat off']}
@@ -101,6 +103,8 @@ export function hidden(item, look) {
   if (item.key==='bottom'&&dressy) return {text:['하의를 고르면 티셔츠로 갈아입어요','Picking a bottom swaps this for a tee'],clear:'top',action:['지금 옷 벗기','Take it off']}
   if (item.key==='sock'&&look.sock&&look.bottom&&!BOTTOMS[look.bottom].skirt&&!BOTTOMS[look.bottom].slim) return {text:['바지에 가려질 수 있어요','The trousers may cover this'],clear:'bottom',action:['바지 벗기','Take them off']}
   if ((item.key==='itemR'||item.key==='itemL')&&look[item.key]&&handHidden(look,item.key)) return {text:['지금 포즈에서는 이 앞발이 가려져요','This pose hides the paw'],clear:'arm',action:['앞발 내리기','Lower the paws']}
+  if ((item.key==='itemR'||item.key==='itemL')&&behindHead(look,item.key)) return {text:['이 포즈에서는 물건이 머리 뒤로 가려져요','In this pose the prop is behind the head'],clear:'arm',action:['앞발 내리기','Lower the paws']}
+  if (item.key==='color'&&!look.top&&!look.bottom&&!look.outer) return {text:['옷을 입으면 색이 옷에도 들어가요','Dress the cat and the clothes take the colors too'],go:'wear/top'}
   if (item.key==='arm') for (const k of ['itemR','itemL']) if (inFace(look,k)) return {text:['들고 있는 물건이 얼굴을 가려요','The prop covers the face'],clear:k,action:['내려놓기','Put it down']}
   if ((item.key==='itemR'||item.key==='itemL')&&inFace(look,item.key)) return {text:['이 포즈에서는 물건이 얼굴을 가려요','The prop covers the face in this pose'],clear:'arm',action:['앞발 내리기','Lower the paws']}
   return null

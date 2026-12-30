@@ -21,6 +21,7 @@ const COVERS = [
   ['shoe',0,['신발에 가려져요','The shoes cover this'],['신발 벗기','Take them off']],
   ['sock',0,['양말에 가려져요','The socks cover this'],['양말 벗기','Take them off']],
   ['white',0,['흰 털에 가려져요','The white fur covers this'],['흰 털 없애기','Remove the white fur']],
+  ['fur',0,['갈기에 가려져요','The mane covers this'],['짧은 털로','Use short fur']],
   ['tail',0,['지금 꼬리로는 보이지 않아요','This tail hides it'],['물음표 꼬리로','Use the question mark tail']]
 ]
 export const covered = finder(COVERS)

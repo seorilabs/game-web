@@ -37,9 +37,12 @@ export function head(id, look, coat) {
   const inside=(coat.head?.(look)??'')+(WHITES[look.white].head?shape(WHITES[look.white].head,look.whiteA):'')
     +(f.curl?curls([[214,170,10],[250,146,9],[300,140,10],[350,146,9],[386,170,10],[182,214,9],[418,214,9],[178,264,10],[422,264,10],[210,322,9],[390,322,9]],tone):'')
     +(f.fold?both(stroke('M318 142Q350 138 378 156M314 158Q344 154 366 170M428 226Q440 246 436 272M330 336Q352 334 368 322',tone,2.4,' opacity=".5"')):'')
-  return (f.mane?mane(look,h):'')+shape(d,rim(c),rim(c),6.4)+`<clipPath id="${id}head"><path d="${d}"/></clipPath>`+shape(d,c)+`<g clip-path="url(#${id}head)">${inside}<ellipse cx="292" cy="${h.mid-14}" rx="${h.w+16}" ry="${h.chin-h.mid+18}" fill="none" stroke="${dark?'#000':shade(c,.8)}" stroke-width="22" opacity=".1"/></g>`
+  return shape(d,rim(c),rim(c),6.4)+`<clipPath id="${id}head"><path d="${d}"/></clipPath>`+shape(d,c)+`<g clip-path="url(#${id}head)">${inside}<ellipse cx="292" cy="${h.mid-14}" rx="${h.w+16}" ry="${h.chin-h.mid+18}" fill="none" stroke="${dark?'#000':shade(c,.8)}" stroke-width="22" opacity=".1"/></g>`
 }
-function mane(look, h) {
+// Drawn on its own, so that a collar or a scarf can go over it.
+export function mane(look) {
+  if (!FURS[look.fur].mane) return ''
+  const h=HEADS[look.head]
   // Locks lean the same way around the head, so it reads as fur and not as a star.
   const at=(i,r)=>{ const a=(i*360/26-90)*Math.PI/180; return pt(CX+Math.cos(a)*(h.w+20)*r,240+Math.sin(a)*136*r) }
   let d='M'+at(0,1)
@@ -54,7 +57,9 @@ export function chest(look) {
 
 // ---------- eyes ----------
 export const ink = look => { const w=WHITES[look.white].head?look.whiteA:look.furA, dark=mix(w,'#2a1519',.86); return contrast(dark,w)<2.6?mix(w,'#ffffff',.66):dark }
-const DARK='#2a1c22'
+const DARK='#2a1c22', edge=c=>` stroke="${c}" stroke-width="3"`
+// Lashes and brows keep the color a player picked unless it would vanish in the fur.
+const apart=(c,fur)=>contrast(c,fur)<1.5?mix(c,lum(fur)<.45?'#ffffff':'#2a1519',.55):c
 // d: opening of the right eye around 0 0; lid: heavy upper line; f: a drawn eye without an iris
 const round='M-28 0C-28 -20 -16 -31 0 -31C16 -31 28 -20 28 0C28 19 16 30 0 30C-16 30 -28 19 -28 0Z'
 const Y = (ko,en,d,lid,o={}) => ({name:[ko,en],d,lid,...o}), F = (ko,en,f,o={}) => ({name:[ko,en],f,...o})
@@ -71,7 +76,7 @@ export const EYES = [
   F('웃는 눈','Smiling',arc('M-28 10C-20 -14 20 -14 28 10',6)),
   F('감은 눈','Closed',arc('M-28 -6C-18 14 18 14 28 -6',5.5)),
   Y('윙크','Wink',round,'M-29 -6C-24 -26 -12 -32 0 -32C12 -32 25 -26 30 -8',{l:8}),
-  F('까만 콩','Beans',()=>oval(0,0,14,19,DARK)+dot(-5,-8,5,'#fff')+dot(5,7,2.4,'#fff')),
+  F('까만 콩','Beans',c=>oval(0,0,14,19,DARK,edge(c))+dot(-5,-8,5,'#fff')+dot(5,7,2.4,'#fff')),
   F('질끈','Scrunched',arc('M24 -20L-18 0L24 18',6)),
   F('하트 눈','Hearts',(c,i)=>shape(heart(0,0,32),i,shade(i,1),3.4)+oval(-11,-9,6,4,'#fff',' transform="rotate(-30 -11 -9)"')),
   F('별 눈','Stars',(c,i)=>shape(star(0,2,34,.52),i,shade(i,1),3.4)+dot(-8,-8,5,'#fff')),
@@ -79,7 +84,7 @@ export const EYES = [
   F('뱅글뱅글','Dizzy',arc('M2 1C6 -3 0 -9 -6 -6C-15 -1 -10 13 2 13C18 12 20 -10 6 -18C-12 -26 -28 -8 -24 8C-18 28 12 30 24 16',4)),
   F('단추 눈','Buttons',(c,i)=>dot(0,0,24,i,` stroke="${shade(i,1)}" stroke-width="3.4"`)+dot(0,0,17,'none',` stroke="${shade(i,.8)}" stroke-width="2.4"`)+[[-6,-6],[6,-6],[-6,6],[6,6]].map(([x,y])=>dot(x,y,3,shade(i,1.2))).join('')),
   Y('반쯤 뜬 눈','Unimpressed','M-31 -6H31C32 14 18 27 0 27C-18 27 -32 14 -31 -6Z','M-35 -6H35'),
-  F('별빛 점','Tiny dots',()=>dot(0,2,9,DARK)+dot(-3,-1,3,'#fff')),
+  F('별빛 점','Tiny dots',c=>dot(0,2,9,DARK,edge(c))+dot(-3,-1,3,'#fff')),
   Y('짝짝이 윙크','Cheeky wink','M-31 10C-24 -14 -8 -26 8 -25C22 -24 31 -14 35 -6C30 14 16 26 0 26C-14 26 -25 20 -31 10Z','M-33 11C-24 -15 -8 -27 8 -26C22 -25 32 -15 38 -8',{l:12})
 ]
 // Pupils inside the iris color c.
@@ -161,8 +166,9 @@ export const TUFTS = [
   L('땋은 머리','Braids',(c,e)=>both([0,1,2,3].map(i=>oval(438+i*5,196+i*26,16-i*1.6,17,c,` stroke="${rim(c)}" stroke-width="3"`)).join('')+shape('M448 286C444 304 450 316 456 324C464 314 466 300 462 286Z',c,rim(c),2.6)+shape('M444 280H468V292H444Z',e,rim(e),2.4))+shape('M196 168C214 116 262 102 300 102C338 102 386 116 404 168C372 134 330 128 300 150C270 128 228 134 196 168Z',c,rim(c),3))
 ]
 
-export function features(look, id) {
-  const c=ink(look), eyeAt=62, e=EYES[look.eye], p=PUPILS[look.iris], lashC=look.lashA, k=lum(look.furA)<.3?'#120b10':DARK
+// hooded: a hood lies over the whiskers, so they end where the head does.
+export function features(look, id, hooded=false) {
+  const c=ink(look), eyeAt=62, e=EYES[look.eye], p=PUPILS[look.iris], lashC=apart(look.lashA,look.furA), whisker=WHISKERS[look.whisker].f(look.whiskerA), k=lum(look.furA)<.3?'#120b10':DARK
   const one=(e,s)=>{ const i=s>0?look.eyeR:look.eyeL, cid=id+'eye'+(s>0?'r':'l')
     if (e.f) return e.f(c,i)
     // The pupil keeps its own side up: only the opening is mirrored, not what is inside it.
@@ -171,6 +177,6 @@ export function features(look, id) {
   const put=(f,x,y)=>`<g transform="translate(${CX+x} ${y})">${f(1)}</g><g transform="translate(${CX-x} ${y}) scale(-1 1)">${f(-1)}</g>`
   const lash=LASHES[look.lash], brow=BROWS[look.brow], cheek=CHEEKS[look.cheek], mark=MARKS[look.mark]
   const eyes=put(s=>one(s<0&&e.l!=null?EYES[e.l]:e,s)+(lash.f?.(lashC)??''),eyeAt,240)
-  return (cheek.f?both(cheek.f(look.blush)):'')+WHISKERS[look.whisker].f(look.whiskerA)+eyes+(brow.f?put(()=>brow.f(look.browA),eyeAt-2,192):'')+MOUTHS[look.mouth].f(c,look.tongue)+NOSES[look.nose].f(look.noseA)+(mark.f?.(look.markA)??'')
+  return (cheek.f?both(cheek.f(look.blush)):'')+(hooded?`<g clip-path="url(#${id}head)">${whisker}</g>`:whisker)+eyes+(brow.f?put(()=>brow.f(apart(look.browA,look.furA)),eyeAt-2,192):'')+MOUTHS[look.mouth].f(c,look.tongue)+NOSES[look.nose].f(look.noseA)+(mark.f?.(look.markA)??'')
 }
 export const tuft = look => TUFTS[look.tuft].f?.(look.tuftA,look.tuftB)??''

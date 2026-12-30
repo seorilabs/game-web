@@ -312,7 +312,7 @@ export function studio(kit) {
       const btn=h('button',{type:'button',onclick:()=>{ paint[id]=x.key; drawColors() }},(x.print?`<i class="drop">${print(look()[x.key],'t'+(++uid))}</i>`:`<i class="drop" style="background:${valueOf(x.key)}"></i>`)+`<span>${t(...x.name)}</span>`)
       btn.dataset.f='t'+x.key; btn.setAttribute('aria-pressed',x===chosen); pick.append(btn)
     }
-    if (chosen.print) PATTERNS.forEach((p,k)=>{ const btn=h('button',{type:'button',className:'swatch print',ariaLabel:name(p),title:name(p),onclick:()=>setLook({...look(),[chosen.key]:k})},print(k,'w'+(++uid))); btn.dataset.f='p'+k; btn.setAttribute('aria-pressed',look()[chosen.key]===k); sw.append(btn) })
+    if (chosen.print) PATTERNS.forEach((p,k)=>{ const btn=h('button',{type:'button',className:'swatch print',ariaLabel:name(p),title:name(p),onclick:()=>putOn(chosen.key,k)},print(k,'w'+(++uid))); btn.dataset.f='p'+k; btn.setAttribute('aria-pressed',look()[chosen.key]===k); sw.append(btn) })
     else {
       const now=valueOf(chosen.key), own=h('label',{className:'swatch own',title:n('직접 고르기','Pick any color')},ICONS.plus), input=h('input',{type:'color',value:now,ariaLabel:n('직접 고르기','Pick any color')})
       input.dataset.f='own'; input.oninput=()=>{ dragging=true; try { put(chosen.keys,input.value.toLowerCase(),'color:'+chosen.key) } finally { dragging=false } }; input.onchange=()=>drawColors(); own.append(input); sw.append(own)
@@ -368,8 +368,10 @@ export function studio(kit) {
     if (it.custom==='outfit'||it.custom==='preset') return setLook({...look(),...listOf(it)[k].look})
     if (it.custom==='scheme') return setLook(tint(look(),SCHEMES[k].c))
     if (it.key in show.set) { if (it.key==='formation'&&show.members.length>1&&!together) { together=true; viewNow=null } return commit({...show,set:{...show.set,[it.key]:k}}) }
-    const next=choose(look(),it.key,k)
-    const told=kit.told(it.key,look(),next)
+    putOn(it.key,k)
+  }
+  function putOn(key,k) {
+    const next=choose(look(),key,k), told=kit.told(key,look(),next)
     if (told) toast(t(...told))
     setLook(next)
   }

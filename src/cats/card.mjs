@@ -10,8 +10,8 @@ const LINES=[
   (i,c)=>{ const back=c>4?2:c>2?1:0, front=c-back; return i<back?[(i-(back-1)/2)*350,280,1]:[(i-back-(front-1)/2)*350,0,1] },
   (i,c)=>[(i-(c-1)/2)*225,(i%2)*210,1]
 ]
-// Paws rest at y 694 and the tallest hats reach y -50. A friend or a cushion goes a little below the floor line.
-const figure={ground:700,tall:750,wide:[600,500],lines:LINES,face:[238,160],base:[214,-8,172,46],page:'Cat Atelier · game.seorilabs.com',
+// Paws rest at y 694 and the tallest hats reach y -50. A friend or a seat goes below the floor line, and a tail to the side, so pictures keep room for them.
+const figure={ground:700,tall:750,wide:[600,620],cut:.9,lines:LINES,face:[238,160],base:[214,-8,172,46],page:'Cat Atelier · game.seorilabs.com',
   // The head is measured closer, as its parts are small.
   close:[88,-60,424,470],full:[-70,-70,740,850],near:item=>item.box[3]<=424&&item.box[1]<215}
 

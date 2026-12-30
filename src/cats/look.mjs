@@ -95,14 +95,18 @@ export function choose(look, key, value) {
   if (key==='bottom'&&value&&(isSuit(look)||isDress(look))) out.top=1
   // Colors nobody has touched follow the part: a straw hat is straw, a Santa hat is red.
   if (key in EXTRAS) { const was=ownColors(key,look[key]); if (look[key+'A']===was[0]&&look[key+'B']===was[1]) [out[key+'A'],out[key+'B']]=ownColors(key,value) }
-  if ((key==='itemR'||key==='itemL')&&value&&(handHidden(out,key)||inFace(out,key))) out.arm=0
+  // A pattern needs cloth to be on.
+  const cloth={topP:'top',bottomP:'bottom',outerP:'outer'}[key]
+  if (cloth&&value&&!look[cloth]) return {...choose(look,cloth,1),[key]:value}
+  if ((key==='itemR'||key==='itemL')&&value&&(handHidden(out,key)||behindHead(out,key)||inFace(out,key))) out.arm=0
   // A charm needs a tail to hang on.
   if (key==='charm'&&value&&!TAILS[look.tail].p) out.tail=0
   if (key==='tail'&&!TAILS[value].p) out.charm=0
   return out
 }
 export const handHidden = (look,key) => !!skeleton(look)[key==='itemR'?1:-1].hide
-export const hides = look => ['itemR','itemL'].some(k=>look[k]&&handHidden(look,k))
+export const behindHead = (look,key) => { const k=skeleton(look)[key==='itemR'?1:-1], e=k.strip.at(1); return !!ITEMS[look[key]].tall&&!k.front&&e.y<450&&Math.abs(e.x-300)<60 }
+export const hides = look => ['itemR','itemL'].some(k=>look[k]&&(handHidden(look,k)||behindHead(look,k)))
 // A prop in a paw raised in front of the face covers it.
 export const inFace = (look,key) => { const k=skeleton(look)[key==='itemR'?1:-1], e=k.strip.at(1); return !!look[key]&&!!k.front&&e.y<400&&Math.abs(e.x-300)<(ITEMS[look[key]].reach??115) }
 const blocks = look => inFace(look,'itemR')||inFace(look,'itemL')
