@@ -98,6 +98,7 @@ export function choose(look, key, value) {
   if ((key==='itemR'||key==='itemL')&&value&&(handHidden(out,key)||inFace(out,key))) out.arm=0
   // A charm needs a tail to hang on.
   if (key==='charm'&&value&&!TAILS[look.tail].p) out.tail=0
+  if (key==='tail'&&!TAILS[value].p) out.charm=0
   return out
 }
 export const handHidden = (look,key) => !!skeleton(look)[key==='itemR'?1:-1].hide

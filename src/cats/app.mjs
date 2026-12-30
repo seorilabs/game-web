@@ -26,6 +26,7 @@ studio({
   told(key,was,now) {
     if (key==='bottom'&&now.top!==was.top) return ['하의가 보이게 티셔츠로 갈아입었어요.','Changed into a tee so the bottom shows.']
     if (key==='charm'&&now.tail!==was.tail) return ['장식을 달 수 있게 꼬리가 생겼어요.','Grew a tail to hang it on.']
+    if (key==='tail'&&now.charm!==was.charm) return ['꼬리가 없어서 꼬리 장식을 뺐어요.','Took the tail charm off, as there is no tail.']
     if (key==='arm'&&look.hides(now)&&!look.hides(was)) return ['이 포즈에서는 들고 있던 물건이 가려져요.','This pose hides what the paw is holding.']
     if (now.arm!==was.arm&&key!=='arm') return ['물건이 보이게 앞발을 내렸어요.','Lowered the paws so the prop shows.']
   }

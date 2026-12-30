@@ -580,7 +580,7 @@ export function studio(kit) {
     reopen=()=>library('groups',q)
     const cancel=button(n('취소','Cancel'),'soft',reopen); cancel.id='cancel-remove'
     const confirm=button(n('삭제','Delete'),'pop',()=>{
-      if (!store.remove(team)) { library(); return toast(n('삭제하지 못했어요. 목록을 확인해 주세요.','Could not delete. Check the list.')) }
+      if (!store.remove(team)) { library(); return toast(say('deleteFailed')) }
       if (team.id===saved.id) { loadTeam(store.start()); store.select(saved.id); draw() }
       library()
       toast(say('deleted'),n('되돌리기','Undo'),()=>{

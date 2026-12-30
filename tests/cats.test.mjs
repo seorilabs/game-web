@@ -62,7 +62,8 @@ test('cats: every part draws in every slot, on white and black fur', () => {
   })
 })
 
-test('cats: every part changes the picture, so no entry is a copy or a blank', () => {
+// cats_browser.py compares pixels, so a part that is there but cannot be seen is found as well.
+test('cats: no entry of a list is a copy of another', () => {
   // Shown on a cat that wears what the part needs, in colors that tell the parts apart.
   const ready={top:1,arm:0,itemL:0}
   for (const [k,[list]] of Object.entries(LOOK)) if (list&&!/P$/.test(k)) {
@@ -89,7 +90,7 @@ test('cats: shuffles are drawable, shareable, all different and leave locked tab
   // A locked tab keeps everything on it, whatever else is shuffled.
   const S=freshShow(), full=Object.assign(S.members[0].look,{hat:3,pin:4,bag:3,wing:1,itemR:2,itemL:5,glove:2,charm:3,seat:2,top:TOPS.findIndex(t=>t.dress),bottom:0,browA:'#123456'})
   for (const g of Object.keys(GROUPS)) for (let i=0;i<120;i++) {
-    const rest=Object.keys(GROUPS).filter(k=>k!==g), out=shuffle(S,i%2?rest:[rest[i%rest.length]],r), from=g==='stage'?[S.set,out.set]:[full,out.members[0].look]
+    const rest=Object.keys(GROUPS).filter(k=>k!==g), out=shuffle(S,i%2?rest:[rest[(i>>1)%rest.length]],r), from=g==='stage'?[S.set,out.set]:[full,out.members[0].look]
     for (const k of GROUPS[g]) assert.equal(from[1][k],from[0][k],g+' '+k)
   }
   for (let i=0;i<200;i++) assert.ok(!hides(shuffle(S,['pose'],r).members[0].look))
@@ -119,6 +120,7 @@ test('cats: picking keeps the choice visible', () => {
   ARMS.forEach((_,arm)=>{ for (const k of ['itemR','itemL']) ITEMS.forEach((it,i)=>{ if (!i) return; const l=choose({...base(),arm},k,i); assert.ok(!handHidden(l,k)&&!inFace(l,k),[it.name[1],arm]) }) })
   assert.ok(ARMS.some((_,arm)=>inFace({...base(),itemR:at(ITEMS,'Umbrella'),arm},'itemR')))
   const none=at(TAILS,'No tail'); assert.equal(TAILS[choose({...base(),tail:none},'charm',1).tail].p!==undefined,true); assert.equal(hidden({key:'charm'},{...base(),tail:none}).go,'cat/tail')
+  assert.equal(choose({...base(),charm:4},'tail',none).charm,0); assert.equal(choose({...base(),charm:4},'tail',1).charm,4)
   assert.ok(hidden({key:'sleeve',needs:'top'},{...base(),top:0}).go); assert.equal(hidden({key:'sleeve'},{...base(),top:1,outer:2}).clear,'outer'); assert.equal(hidden({key:'hat'},base()),null)
   // Untouched accessories arrive in their own colors, chosen colors stay.
   const straw=choose(base(),'hat',at(HATS,'Straw hat')), santa=choose(straw,'hat',at(HATS,'Santa hat')); assert.notEqual(straw.hatA,santa.hatA); assert.equal(choose({...straw,hatA:'#4a90f0'},'hat',15).hatA,'#4a90f0')
@@ -178,10 +180,15 @@ test('cats: orders accept every part their words describe', () => {
   ok('library-cat',1,'glasses','Round','Square','Heart','Star','Cat-eye','Monocle','3D glasses','Disguise')
   ok('box-lover',3,'itemR','Feather wand','Yarn ball','Toy mouse','Laser pointer','Teddy bear','Handheld game')
   ok('new-year',1,'pin','Binyeo'); ok('circus-day',2,'hat','Bunny band','Party hat','Antlers'); ok('circus-day',1,'wing','Balloon bunch'); ok('santa-helper',1,'seat','Gift box'); ok('camp-night',1,'itemL','Paper lantern','Glass lantern')
+  // What is chosen but cannot be seen does not count.
+  const no=(id,n,o)=>assert.ok(!CONCEPTS.find(c=>c.id===id).wishes[n].test({...base(),...o},freshShow().set),id)
+  const sailor=at(LOOK.collar[0],'Sailor'); no('sea-captain',2,{top:0,collar:sailor}); ok('sea-captain',2,'top','Sailor dress'); no('spring-picnic',1,{tail:at(TAILS,'No tail'),charm:4}); ok('spring-picnic',1,'charm','Tail flowers'); no('space-cat',3,{arm:2})
+  ok('moon-roof',2,'eye','Sparkling','Stars'); ok('library-cat',3,'top','Wrap cardigan','Knit vest','School vest'); ok('autumn-leaves',3,'top','Wrap cardigan'); ok('camp-night',3,'sock','Argyle socks'); ok('grand-ball',1,'hat','Crown','Tiny crown','Flower crown'); ok('yarn-party',2,'outer','Cardigan')
+  assert.ok(CONCEPTS.find(c=>c.id==='camp-night').wishes[3].test({...base(),top:1,topP:at(LOOK.topP[0],'Checkerboard')},freshShow().set))
   ok('patrol',2,'pal','Mouse'); ok('patrol',2,'itemL','Toy mouse'); ok('patrol',2,'mouth','Toy mouse'); ok('space-cat',1,'hat','Space helmet','Fishbowl hat')
 })
 
-test('cats: every slot is reachable from a menu, every zoom exists and a color control always changes something', () => {
+test('cats: every slot is reachable from a menu, every zoom exists and colors that would change nothing are not offered', () => {
   const slots=new Set(items.flatMap(i=>[i.key,i.pattern,...colorsOf(i).flatMap(c=>[c[0],...(c[3]??[])])]))
   for (const k of [...Object.keys(LOOK),...Object.keys(SET)]) assert.ok(slots.has(k),k)
   for (const t of TABS) { assert.ok(t.id in GROUPS); assert.ok(t.zoom in ZOOMS); for (const i of t.items) assert.ok(!i.zoom||i.zoom in ZOOMS) }

@@ -43,18 +43,20 @@ export function doll(look, {id='k'+(++serial),parts}={}) {
   // Boots go over tight legwear and bare legs, but under trousers and skirts.
   const over=!look.bottom?!W.isSuit(look)&&!W.isDress(look):W.BOTTOMS[look.bottom].slim
   const body=fur?pelt(id+'b',TORSO,look.furA,`<g transform="translate(0 86) scale(1 .8)">${coat.body?.(look)??''}${white.body?shape(white.body,look.whiteA):''}</g>`):''
-  const top=show('top')?W.top(g)+W.collar(g)+W.deco(g):'', bottom=show('bottom')?W.bottom(g):'', high=W.BOTTOMS[look.bottom].high||W.BOTTOMS[look.bottom].straps
   const [sx,sy]=BUILDS[look.build].s, drop=lowered(look), a=TILTS[look.tilt].a
+  // Legs and trousers go down into a box or a cup. Skirts and coats are wider than the rim, so they hang over it.
+  const rim=extra&&X.SEATS[look.seat].rim, into=s=>rim&&s?`<g clip-path="url(#${id}in)">${s}</g>`:s
+  if (rim) defs+=`<clipPath id="${id}in"><path d="M-300 -300H900V${n((rim-drop-NECK+NECK*sy)/sy)}H-300Z"/></clipPath>`
+  const suit=W.isSuit(look), top=show('top')?(suit?into:String)(W.top(g))+W.collar(g)+W.deco(g):'', bottom=show('bottom')?(W.BOTTOMS[look.bottom].skirt?String:into)(W.bottom(g)):'', high=W.BOTTOMS[look.bottom].high||W.BOTTOMS[look.bottom].straps
   // The body keeps its shoulders at the chin when it is stretched, and the lowering brings its feet back to the floor.
   const inBody=s=>!s?'':sx===1&&sy===1?s:`<g transform="matrix(${sx} 0 0 ${sy} ${n(300-300*sx)} ${n(NECK-NECK*sy)})">${s}</g>`
   const onHead=s=>!s?'':a?`<g transform="rotate(${a} 300 350)">${s}</g>`:s
-  const rimmed=extra&&X.SEATS[look.seat].rim, inside=s=>rimmed&&s?`<clipPath id="${id}in"><path d="M-300 -300H900V${n(rimmed-drop)}H-300Z"/></clipPath><g clip-path="url(#${id}in)">${s}</g>`:s
   const points=extra&&look.charm?tailPoints(look):null, front=TAILS[look.tail].front, charm=points?X.CHARMS[look.charm].f(look.charmA,look.charmB,points.e,points.m):''
   const tailSvg=f=>(fur?tail(id,look,coat,f):'')+(!!front===!!f?charm:'')
   const cat=inBody(ex(X.WINGS,'wing')+tailSvg(0)+ex(X.BAGS,'bag','back')+(show('outer')?W.outerBack(g):'')+when(k=>k.behind))
     +onHead(ex(X.HATS,'hat','back')+ex(X.NECKS,'neck','back'))
-    +inside(inBody(legs.map(l=>l.skin+(over?'':l.shoe)).join('')+body+(fur?chest(look):'')+(high?top+bottom:bottom+top)+(over?legs.map(l=>l.shoe).join(''):'')
-      +(show('outer')&&!W.late(look)?W.outer(g):'')+tailSvg(1)+when(k=>!k.behind&&!k.front&&!k.late)+(show('outer')&&W.late(look)?W.outer(g):'')+ex(X.NECKS,'neck')+ex(X.BAGS,'bag')+when(k=>k.late&&!k.behind)))
+    +inBody(into(legs.map(l=>l.skin+(over?'':l.shoe)).join(''))+body+(fur?chest(look):'')+(high?top+bottom:bottom+top)+(over?into(legs.map(l=>l.shoe).join('')):'')
+      +(show('outer')&&!W.late(look)?W.outer(g):'')+tailSvg(1)+when(k=>!k.behind&&!k.front&&!k.late)+(show('outer')&&W.late(look)?W.outer(g):'')+ex(X.NECKS,'neck')+ex(X.BAGS,'bag')+when(k=>k.late&&!k.behind))
     +onHead((fur?ears(id,look,coat,hat.ears===0):'')+(fur?head(id,look,coat)+features(look,id):'')+(fur&&!hat.cap&&!(extra&&X.PINS[look.pin].cap)?tuft(look):'')+ex(X.GLASSES,'glasses')+ex(X.PINS,'pin')+ex(X.HATS,'hat'))
     +inBody(when(k=>k.front)+(g.sk.pose.heart&&fur&&!look.itemR&&!look.itemL?shape(heart(300,398,20),'#ff5f86',line('#ff5f86'),2.8):''))
   const pal=extra&&look.pal?place(X.PALS[look.pal].f(look.palA,look.palB),look.seat?92:122,GROUND+20,0,1.12):''

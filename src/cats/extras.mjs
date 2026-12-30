@@ -205,7 +205,7 @@ export const PALS = [
 ]
 
 // ---------- places to sit or stand in. back is behind the cat, front covers its feet. The floor is at 694 ----------
-// rim: how far down a cat standing inside is still seen. Below it legs and hems are in the box.
+// rim: how far down a cat standing inside is still seen. Below it the legs are in the box.
 const W=(ko,en,back,front=()=>'',o={})=>({name:[ko,en],back,front,...o})
 export const SEATS = [
   none,

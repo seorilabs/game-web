@@ -16,6 +16,7 @@ export const words = {
   original:['원본 꾸미기','Edit original'],copyHere:['이 방에 복사','Copy to this room'],copySolo:['새 방으로 복사','Copy to a new room'],toPeople:['고양이로','Cats'],
   full:['지금 방에 다섯 마리가 있어요. 새 방으로 복사할 수 있어요.','This room is full. You can copy to a new room.'],copyTip:['복사한 고양이는 따로 꾸밀 수 있어요.','Copies can be styled separately.'],
   askDelete:['이 방을 삭제할까요?','Delete this room?'],deleted:['방을 삭제했어요.','Room deleted.'],
+  deleteFailed:['삭제하지 못했어요. 목록을 확인해 주세요.','Could not delete. Check the room list.'],
   deleteBody:(title,k)=>[`${title} 방과 고양이 ${k}마리를 삭제해요. 옷장에 보관한 룩은 남아요.`,`Remove ${title} and all cats (${k}). Saved looks stay in your closet.`],
   card:['포토카드','Photo card'],poster:['가족사진','Family photo'],paper:['종이인형','Paper doll'],sheet:['고양이 의상실 종이인형','Cat Atelier paper doll'],cut:['배경 없이','Cut-out'],needsTwo:['고양이가 두 마리 이상일 때 만들 수 있어요','Needs two or more cats'],
   guestJoin:['지금 방에 데려오거나 새 방에서 따로 꾸며요.','Bring them into this room or open a new one.'],guestNew:['새 방에서 시작해요. 지금 방도 그대로 남아요.','Start in a new room and keep your current one.'],

@@ -16,6 +16,7 @@ export const words = {
   original:['원본 꾸미기','Edit original'],copyHere:['이 팀에 복사','Copy to this team'],copySolo:['솔로로 복사','Copy as solo'],toPeople:['인물로','People'],
   full:['지금 팀은 다섯 명이에요. 솔로로 복사할 수 있어요.','This group is full. You can copy as solo.'],copyTip:['복사한 인물은 따로 꾸밀 수 있어요.','Copies can be styled separately.'],
   askDelete:['이 팀을 삭제할까요?','Delete this group?'],deleted:['팀을 삭제했어요.','Group deleted.'],
+  deleteFailed:['삭제하지 못했어요. 목록을 확인해 주세요.','Could not delete. Check the group list.'],
   deleteBody:(title,k)=>[`${title} 무대와 멤버 ${k}명을 삭제해요. 옷장에 보관한 룩은 남아요.`,`Remove ${title} and all members (${k}). Saved looks stay in your closet.`],
   card:['포토카드','Photo card'],poster:['단체 포스터','Group poster'],paper:['종이인형','Paper doll'],sheet:['데뷔 옷장 종이인형','Debut Closet paper doll'],cut:['배경 없이','Cut-out'],needsTwo:['멤버가 두 명 이상일 때 만들 수 있어요','Needs two or more members'],
   guestJoin:['현재 그룹에 추가하거나 솔로로 따로 꾸며요.','Add to this group or start a solo.'],guestNew:['새 무대에서 시작해요. 지금 팀도 그대로 남아요.','Start a new stage and keep your current team.'],

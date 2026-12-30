@@ -164,6 +164,24 @@ def lists(new, name):
         k.wait_for_timeout(300)
 
 
+def sight(new, name):
+    p = new()
+    p.goto(URL)
+    # Every part can be seen: it differs from having none, in pixels and not only in code.
+    faint = p.evaluate("""async()=>{ const {LOOK,freshShow}=await import('/src/cats/look.mjs'), {TABS}=await import('/src/cats/menu.mjs'), {changed}=await import('/src/cats/card.mjs'), {ITEMS}=await import('/src/cats/extras.mjs')
+      const base={...freshShow().members[0].look,neck:0,white:0}, items=TABS.flatMap(t=>t.items), dressed={collar:1,sleeve:1,deco:1,topP:1}, out=[]
+      for (const [k,[list]] of Object.entries(LOOK)) if (list) {
+        // Worn as the list needs it, in a color that stands out from the fur.
+        const on={...base,...(k in dressed?{top:1}:k==='bottomP'?{bottom:1}:k==='outerP'?{outer:2}:k==='beans'?{arm:1}:{}),...(k==='itemL'?{arm:12}:k==='itemR'?{arm:7}:{})}
+        for (const c of [k+'A',k+'B']) if (c in on&&!(k+'A' in {furA:1})) on[c]=c.endsWith('A')?'#2358c8':'#ffffff'
+        if (k==='deco') on.decoColor='#2358c8'
+        if (k==='mark') on.markA='#2358c8'
+        const it=items.find(i=>i.key===k)??items.find(i=>i.pattern===k), tests=list.map((_,i)=>i).filter(Boolean)
+        for (let n=0;n<tests.length;n+=8) out.push(...(await Promise.all(tests.slice(n,n+8).map(async i=>[k,list[i].name[1],await changed({...on,[k]:i},{...on,[k]:0},it)]))).filter(x=>x[2]<2)) }
+      return out }""")
+    assert not faint, faint
+
+
 def rooms(new, name):
     # A room of five, dressed alike, in every kind of picture.
     p = new()
@@ -288,7 +306,7 @@ def orders(new, name):
     expect(b.locator('#toast')).to_contain_text('저장되지 않아요')
 
 
-PARTS = {'first': first, 'lists': lists, 'rooms': rooms, 'orders': orders}
+PARTS = {'first': first, 'lists': lists, 'sight': sight, 'rooms': rooms, 'orders': orders}
 
 
 def run(pw, engine, part):

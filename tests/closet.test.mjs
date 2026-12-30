@@ -256,7 +256,7 @@ test('closet: page, home card and files', () => {
   assert.match(page,/src\/closet\/app\.mjs/); assert.match(page,/closet\.css/); assert.doesNotMatch(page.replaceAll('https://game.seorilabs.com/',''),/https?:/)
   assert.match(file('index.html'),/href="play\/debut-closet\/"/)
   const png=readFileSync(new URL('../assets/share/debut-closet.png',import.meta.url)); assert.equal(png.readUInt32BE(16),1200); assert.equal(png.readUInt32BE(20),630)
-  for (const f of [...['app','body','card','color','cover','doll','extras','fabric','face','hair','look','menu','scene','sets','store','wear','words'].map(f=>'closet/'+f),...['app','card','color','cover','fabric','icons','looks','shape','store'].map(f=>'studio/'+f)]) assert.doesNotMatch(file(`src/${f}.mjs`).replaceAll('http://www.w3.org/2000/svg',''),/https?:|fetch\(|XMLHttp|import\(/,f)
+  for (const f of [...['app','body','card','color','cover','doll','extras','fabric','face','hair','look','menu','scene','sets','store','wear','words'].map(f=>'closet/'+f),...['app','card','color','cover','fabric','icons','looks','patterns','props','shape','stage','store'].map(f=>'studio/'+f)]) assert.doesNotMatch(file(`src/${f}.mjs`).replaceAll('http://www.w3.org/2000/svg',''),/https?:|fetch\(|XMLHttp|import\(/,f)
 })
 
 test('closet: tucking in is a choice and hides the whole hem', () => {
