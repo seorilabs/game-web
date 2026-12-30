@@ -25,7 +25,7 @@
 | 2026-12-29 | [앰버워치 웹 정식판](2026-12-29-amberwatch/design.md) · [테스트 계획](2026-12-29-amberwatch/test-plan.json) | 기존 게임과 시안 유지 | 사용자가 game-web 정식판 공개를 직접 지시 | [구현과 검수 #29](https://github.com/seorilabs/game-web/issues/29) |
 | 2026-12-29 | [데뷔 옷장 작업실 v1](2026-12-29-debut-studio/design.md) · [테스트 계획](2026-12-29-debut-studio/test-plan.json) | 설계와 네 테마 승인 | [30229a2](https://github.com/seorilabs/game-web/commit/30229a26bfa1ec2d3abba1d6679e1982dd12b38a) 소유자 세션에서 웹 공개까지 승인 | [구현과 검수 #33](https://github.com/seorilabs/game-web/issues/33) |
 | 2026-12-30 | [연잎 셈뛰기](2026-12-30-mini-tally-pads/design.md) · [테스트 계획](2026-12-30-mini-tally-pads/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #35](https://github.com/seorilabs/game-web/pull/35) |
-| 2026-12-30 | [도마뱀 옷장](2026-12-30-lizard-closet/design.md) · [테스트 계획](2026-12-30-lizard-closet/test-plan.json) | 저장소 소유자 세션 요청, 사람 설계 승인 없음 | 세션 요청(2026-12-30)에서 제작 지시. 웹 공개는 병합 때 확인 | PR 준비 중 |
+| 2026-12-30 | [도마뱀 옷장](2026-12-30-lizard-closet/design.md) · [테스트 계획](2026-12-30-lizard-closet/test-plan.json) | 저장소 소유자 세션 요청, 사람 설계 승인 없음 | 세션 요청(2026-12-30)에서 제작 지시. 웹 공개는 병합 때 확인 | [PR #36](https://github.com/seorilabs/game-web/pull/36) |
 
 ## 예약 작업 미니게임의 공개 승인
 
