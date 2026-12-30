@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 eighteen direct entry points and daily challenge',()=>{
+test('AC-1 nineteen direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1418,7 +1418,7 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
-  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder','tally-pads'].includes(id))) assert.equal((await load(id)).hold,undefined)
+  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap'].includes(id))) assert.equal((await load(id)).hold,undefined)
 })
 
 test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
@@ -2335,7 +2335,9 @@ test('life ladder AC-3 swipes, points on a loss and merge notes are only for gam
   assert.deepEqual([g.swipe,g.points],['.field',true])
   for(const id of ids.filter(id=>id!=='life-ladder')){
     const other=await load(id)
-    assert.deepEqual([other.swipe,other.points,other.note,other.why],[undefined,undefined,undefined,undefined],id)
+    // Leaf heap also keeps its points when the round ends with leaves left, and says why it ended.
+    const kept=id==='leaf-heap'
+    assert.deepEqual([other.swipe,other.points,other.note,typeof other.why],[undefined,kept||undefined,undefined,kept?'function':'undefined'],id)
   }
   const s=tray(g.create(),[1,1,0,0,...Array(12).fill(0)])
   g.move(s,'pick',LEFT)
@@ -2584,4 +2586,184 @@ test('tally pads AC-1 review fix: the flower pad has no class the site styles el
   assert.match(flower,/class="pad flower"/)
   const site=files('assets/style.css')+files('assets/mini.css')
   for(const name of flower.match(/class="([^"]*)"/)[1].split(' ').filter(x=>x!=='pad')) assert.doesNotMatch(site,new RegExp('\\.'+name+'\\b'),name)
+})
+
+const heap=()=>load('leaf-heap')
+// Lay a heap row by row from the top: digits are leaf kinds, dots are empty spots.
+const pile=rows=>rows.join('').split('').map(c=>c==='.'?-1:Number(c))
+const low=rows=>[...Array(9-rows.length).fill('......'),...rows]
+const heapOf=(s,rows,over={})=>Object.assign(s,{leaves:pile(low(rows)),score:0,bonus:0,sweeps:0,note:'',cursor:48},over)
+// No two touching leaves match anywhere but the pair of 1s at the bottom left.
+const plain=[...Array(9)].map((_,r)=>[...Array(6)].map((_,c)=>(r+c)%4).join(''))
+const checker=[...plain.slice(0,8),'112301']
+
+test('leaf heap AC-1 starts still with 54 leaves of four kinds and a group to sweep',async()=>{
+  const g=await heap()
+  assert.deepEqual([g.lower,g.action,g.tick,g.slide,g.settle,g.hold,g.points],[undefined,undefined,undefined,true,600,600,true])
+  assert.deepEqual([g.cols,g.rows],[6,9])
+  for(let k=0;k<40;k++){
+    const s=g.create()
+    assert.deepEqual([s.phase,s.score,s.sweeps,s.cursor],['running',0,0,48])
+    assert.equal(s.leaves.length,54)
+    assert.ok(s.leaves.every(n=>n>=0&&n<=3),s.leaves.join())
+    assert.ok(g.live(s.leaves),'there is always a first move')
+  }
+  // A heap without a pair is drawn again.
+  assert.ok(!g.live(pile(plain)))
+  const values=pile(plain).map(k=>(k+.5)/4)
+  const s=fixed([...values,...Array(54).fill(.1)],()=>g.create())
+  assert.ok(s.leaves.every(n=>n===0))
+})
+
+test('leaf heap AC-2 a group is every touching leaf of one kind, never across corners',async()=>{
+  const g=await heap()
+  const grid=pile(['0011..','0.11..','2200..','1102..','......','......','......','......','......'])
+  const sorted=list=>[...list].sort((a,b)=>a-b)
+  assert.deepEqual(sorted(g.group(grid,0)),[0,1,6])
+  assert.deepEqual(sorted(g.group(grid,2)),[2,3,8,9])
+  assert.deepEqual(sorted(g.group(grid,14)),[14,15,20])
+  assert.deepEqual(sorted(g.group(grid,12)),[12,13])
+  assert.deepEqual(g.group(grid,21),[21])
+  assert.deepEqual(g.group(grid,7),[])
+})
+
+test('leaf heap AC-2 sweeping a group scores n×(n−1), drops leaves above and closes empty columns to the left',async()=>{
+  const g=await heap(),s=heapOf(g.create(),['2.....','11....','023...'])
+  g.move(s,'pick',43)
+  assert.equal(s.score,2,'two leaves give 2 points')
+  // Only the 1s at 42 and 43 touch; the 2 above falls one row.
+  assert.deepEqual(s.leaves.slice(36),pile(['......','2.....','023...']))
+  assert.equal(s.sweeps,1)
+  const t=heapOf(g.create(),['3.....','3332..'])
+  g.move(t,'pick',42)
+  assert.equal(t.score,12)
+  // Columns 0 to 2 are empty, so the 2 slides to the left edge.
+  assert.deepEqual(t.leaves.slice(42),pile(['......','2.....']))
+})
+
+test('leaf heap AC-2 a lone leaf, an empty spot and bad input change nothing but explain',async()=>{
+  const g=await heap(),s=heapOf(g.create(),checker)
+  const before=[...s.leaves]
+  g.move(s,'pick',0)
+  assert.equal(s.note,'alone')
+  for(const bad of [-1,54,1.5,'x',null,undefined]) g.move(s,'pick',bad)
+  g.move(s,'jump')
+  assert.deepEqual(s.leaves,before)
+  assert.deepEqual([s.score,s.sweeps,s.phase],[0,0,'running'])
+  const t=heapOf(g.create(),['00....'])
+  g.move(t,'pick',3)
+  assert.equal(t.note,'empty')
+  assert.equal(t.score,0)
+})
+
+test('leaf heap AC-2 the round ends once no group is left: a full sweep wins with 100 bonus, leftovers end it',async()=>{
+  const g=await heap(),s=heapOf(g.create(),['00....'])
+  g.move(s,'pick',48)
+  assert.deepEqual([s.phase,s.score,s.bonus],['won',102,100])
+  g.move(s,'pick',48)
+  assert.equal(s.score,102,'input after the end is ignored')
+  const t=heapOf(g.create(),['0012..'])
+  g.move(t,'pick',48)
+  assert.deepEqual([t.phase,t.score,t.bonus],['lost',2,0])
+  assert.equal(g.left(t.leaves),2)
+  const u=heapOf(g.create(),checker)
+  g.move(u,'pick',48)
+  assert.equal(u.phase,'lost')
+  assert.equal(g.left(u.leaves),52)
+})
+
+test('leaf heap AC-3 arrows and WASD move the leaf picker, Enter or Space on the board sweeps, other keys are free',async()=>{
+  const g=await heap(),s=g.create()
+  const key=(code,target={})=>g.key({code,key:code==='Space'?' ':code,target},s)
+  assert.deepEqual(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','KeyA','KeyW','KeyD','KeyS'].map(c=>key(c)),['left','up','right','down','left','up','right','down'])
+  const board={id:'mini-board',dataset:{}}
+  assert.equal(key('Enter',board),'here')
+  assert.equal(key('Space',board),'here')
+  // A focused leaf button already presses itself on Enter and Space.
+  for(const code of ['Enter','Space']) assert.equal(key(code,{id:'',dataset:{pick:'3'}}),undefined)
+  for(const code of ['Digit1','KeyP','Tab','Escape','Backspace']) assert.equal(key(code),undefined,code)
+})
+
+test('leaf heap AC-3 the picker moves inside the heap, and here sweeps where it stands',async()=>{
+  const g=await heap(),s=heapOf(g.create(),['1.....','00....'])
+  g.move(s,'pick','left')
+  g.move(s,'pick','down')
+  assert.equal(s.cursor,48,'the picker stays inside at the edge')
+  g.move(s,'pick','up')
+  assert.equal(s.cursor,42)
+  g.move(s,'pick','right')
+  assert.equal(s.cursor,43)
+  assert.deepEqual(s.leaves,pile(low(['1.....','00....'])),'moving the picker sweeps nothing')
+  g.move(s,'pick','down')
+  g.move(s,'pick','here')
+  assert.equal(s.score,2)
+  // The picker lands on a leaf after the sweep.
+  assert.ok(s.leaves[s.cursor]>=0)
+  assert.equal(g.aim(s),'[data-pick="'+s.cursor+'"]')
+})
+
+test('leaf heap AC-1 labels, display, units, result and hints in both languages',async()=>{
+  const g=await heap(),s=heapOf(g.create(),checker)
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'0점 · 남은 잎 54')
+  assert.equal(g.display(s,en),'0 pts · 54 left')
+  assert.deepEqual([g.units(0,ko),g.units(1,en),g.units(1234,en),g.units(1234,ko)],['0점','1 pt','1,234 pts','1,234점'])
+  assert.match(g.message(s,ko),/2장 이상/)
+  assert.match(g.message(s,en),/two or more/)
+  const html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick="/g)||[]).length,54)
+  assert.equal((html.match(/tabindex="0"/g)||[]).length,1,'one leaf takes Tab, arrows do the rest')
+  assert.match(html,/aria-label="9줄 1칸 · 은행잎 · 2장 무리, 2점"/)
+  assert.match(html,/aria-label="1줄 1칸 · 단풍잎 · 혼자예요"/)
+  assert.match(g.paint(s,en),/aria-label="Row 9, spot 1 · ginkgo · group of 2, 2 pts"/)
+  assert.match(g.paint(s,en),/aria-label="Row 1, spot 1 · maple · on its own"/)
+  g.move(s,'pick',0)
+  assert.match(g.message(s,ko),/붙은 같은 잎이 없어요/)
+  g.move(s,'pick',48)
+  assert.equal(s.phase,'lost')
+  assert.match(g.paint(s,ko),/disabled/)
+  assert.equal(g.result(s,ko),'남은 잎 52장\n2점')
+  assert.equal(g.result(s,en),'52 leaves left\n2 pts')
+  assert.equal(g.why(s,ko),'붙은 같은 잎이 더 없어요.')
+  const w=heapOf(g.create(),['00....'])
+  g.move(w,'pick',48)
+  assert.equal(g.result(w,ko),'낙엽을 모두 쓸었어요! 보너스 100점\n102점')
+  assert.equal(g.result(w,en),'Every leaf swept! 100 bonus\n102 pts')
+  assert.equal(g.why(w,ko),'')
+})
+
+test('leaf heap AC-2 a sweep is announced, and a repeated note is read again',async()=>{
+  const g=await heap(),s=heapOf(g.create(),['11....','0022..'])
+  g.move(s,'pick',42)
+  assert.match(g.message(s,k=>k),/2장을 쓸어 2점/)
+  g.move(s,'pick',44)
+  const a=g.message(s,k=>k)
+  g.move(s,'pick',44)
+  assert.notEqual(g.message(s,k=>k),a)
+})
+
+test('leaf heap AC-1 review fix: one leaf left is singular in English, and the heap leaves room for the help on a phone',async()=>{
+  const g=await heap(),s=heapOf(g.create(),['2.....','00....'])
+  g.move(s,'pick',48)
+  assert.equal(s.phase,'lost')
+  assert.equal(g.result(s,(_,e)=>e),'1 leaf left\n2 pts')
+  assert.match(g.message(s,(_,e)=>e),/Swept 2 for 2 pts! /)
+  assert.equal(g.result(s,k=>k),'남은 잎 1장\n2점')
+  assert.match(files('play/leaf-heap/index.html'),/@media\(max-width:599px\) \{\s*\[data-game="leaf-heap"\] \.mini \.stage \{ width:min\(100%,max\(264px,calc\(\(100svh - 390px\) \* 2 \/ 3\)\)\)/)
+})
+
+test('leaf heap AC-1 review fix: the picked leaf and its group show from the heap itself, in high contrast too, and the result fits a landscape phone',async()=>{
+  const g=await heap(),s=heapOf(g.create(),checker)
+  const html=g.paint(s,k=>k)
+  assert.match(html.match(/<button[^>]*data-pick="48"[^>]*>/)[0],/class="leaf k1 pick grp"/)
+  assert.equal((html.match(/ pick/g)||[]).length,1)
+  const page=files('play/leaf-heap/index.html')
+  assert.match(page,/#mini-board \.heap:has\(\.leaf:focus-visible\) \.leaf\.grp,#mini-board:focus-visible \.leaf\.grp \{ background:#fff3b8/)
+  assert.match(page,/#mini-board:focus-visible \.leaf\.pick \{ outline:3px solid/)
+  assert.match(page,/outline:3px dashed Highlight/)
+  assert.match(page,/#mini-board \.leaf:focus-visible,#mini-board:focus-visible \.leaf\.pick \{ outline:5px solid CanvasText/)
+  assert.match(page,/@media\(max-height:540px\) \{[^}]*dialog \{ padding:10px 26px \}/)
+  const big=heapOf(g.create(),[...Array(9)].map(()=>'000000'))
+  g.move(big,'pick',0)
+  assert.match(g.message(big,k=>k),/54장을 쓸어 2,862점!/)
 })
