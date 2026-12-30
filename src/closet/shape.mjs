@@ -115,7 +115,8 @@ export const dot = (x,y,r,fill,extra='') => `<circle cx="${n(x)}" cy="${n(y)}" r
 export const oval = (x,y,rx,ry,fill,extra='') => `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${fill}"${extra}/>`
 export const place = (s,x,y,angle=0,scale=1) => `<g transform="translate(${n(x)} ${n(y)})${angle?` rotate(${n(angle)})`:''}${scale===1?'':typeof scale==='number'?` scale(${n(scale*100)/100})`:` scale(${scale.join(' ')})`}">${s}</g>`
 export const mirror = s => `<g transform="matrix(-1 0 0 1 600 0)">${s}</g>`
-export const both = s => s+mirror(s)
+// A clip path is read in the space of whatever points at it, so the copy can use the first one instead of repeating its id.
+export const both = s => s+mirror(s.replace(/<clipPath id=.*?<\/clipPath>/g,''))
 // The same around 0,0, for parts that are placed afterwards.
 export const both0 = s => s+`<g transform="scale(-1 1)">${s}</g>`
 

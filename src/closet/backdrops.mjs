@@ -28,7 +28,7 @@ export const collections=[
   ['moonflower','달빛 온실','Moon garden'],['neon','네온 롤러장','Neon rink'],
   ['cloud','구름 우체국','Sky post'],['coral','산호 극장','Coral theater']
 ].map(([art,ko,en],i)=>({
-  art,name:[ko,en],
+  art,name:[ko,en],outfits:[26+i*3,27+i*3,28+i*3],
   parts:[['mark',16+i],['bangs',18+i],['side',12+i],['top',34+i],['sleeve',20+i],['collar',18+i],['deco',23+i],['bottom',29+i],['outer',21+i],['shoe',22+i],
     ['hat',26+i],['pin',24+i],['earring',15+i],['itemR',29+i],['bag',12+i],['topP',24+i*2],['topP',25+i*2],['scene',28+i],['effect',13+i],['frame',13+i]],
   f:(w,h)=>'<image width="'+w+'" height="'+h+'" preserveAspectRatio="none" href="'+(files.get(art)??small(art))+'"/>'
