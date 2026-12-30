@@ -14,7 +14,7 @@ export function doll(look, {id='z'+(++serial),parts}={}) {
   const g={id,n:0,look,sk:B.skeleton(look),fill:{},hide:{body:!shown}}
   g.skin=B.skin(look,id)
   let defs='<defs>'+g.skin.def
-  for (const k of ['top','bottom','outer']) { const f=fabric(id+k,look[k+'P'],look[k+'A'],look[k+'B'],PATTERNS); g.fill[k]=f.fill; defs+=f.def }
+  for (const k of ['top','bottom','outer']) { const f=fabric(id+k,look[k+'P'],look[k+'A'],look[k+'B'],PATTERNS); g.fill[k]=f.fill; if (look[k]) defs+=f.def }
   defs+='</defs>'
   const h=B.HEADS[look.head], a=B.TILTS[look.tilt].a, turn=s=>a&&s?`<g transform="rotate(${a} 300 420)">${s}</g>`:s
   const ex=(list,key,layer='f')=>extra?list[look[key]][layer]?.(look[key+'A'],look[key+'B'],g)??'':'', onHead=(list,key,layer)=>{ const s=ex(list,key,layer); return s&&place(s,300,h.seat) }

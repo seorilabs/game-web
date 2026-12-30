@@ -35,6 +35,12 @@
 
 인물과 옷은 `src/closet/`의 코드가 SVG로 그린다. 네 테마의 배경은 `assets/closet/`의 WebP다. 카드와 포스터는 선택한 배경을 그림 안에 담는다. 공유 링크는 목록의 순서를 번호로 담으므로 파츠와 저장 항목은 목록 끝에만 추가하고 순서를 바꾸거나 지우지 않는다. `tests/closet.test.mjs`가 이미 보낸 링크 하나를 고정해 이를 검사한다.
 
+## 도마뱀 옷장
+
+[도마뱀 옷장](https://game.seorilabs.com/ko/play/lizard-closet/)에서는 게코, 카멜레온, 꼬마 용을 골라 다섯 마리 가족까지 꾸민다. 몸 탭에서 종, 무늬, 비늘, 볏, 꼬리를 고르고 나머지는 데뷔 옷장과 같은 방법으로 입힌다. 파츠는 888개, 세트는 42벌, 컨셉은 36개다. 기록은 `seori:lizard:`에 따로 보관해 데뷔 옷장의 그룹과 섞이지 않는다.
+
+화면, 저장, 공유, 그림 파일은 `src/closet/`의 공용 코드가 맡고 `src/lizard/`는 도마뱀의 그림, 목록, 말만 담는다. `src/closet/studio.mjs`나 `camera.mjs`를 고치면 두 게임의 브라우저 테스트를 모두 돌린다. 데뷔 옷장과 마찬가지로 파츠는 목록 끝에만 추가한다.
+
 ## 언어별 주소와 검색
 
 영어판은 `/`, 한국어판은 `/ko/` 아래에 있다. 검색엔진이 두 언어를 따로 읽도록 주소를 나눴다. 원본 HTML은 하나이고 한국어 본문과 영어 `data-en`을 함께 담는다. `scripts/build.mjs`가 게시할 때 언어별 페이지, 대표 주소와 언어 짝 표시(canonical, hreflang), 공유용 정보(Open Graph), `sitemap.xml`, `robots.txt`를 만든다.
@@ -51,7 +57,7 @@
 
 ## 방문 통계
 
-페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장은 화면 전체를 쓰므로 내 작업실과 완성 창 안에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
+페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장과 도마뱀 옷장은 화면 전체를 쓰므로 내 작업실과 완성 창 안에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
 
 ## 개발과 검증
 
@@ -65,6 +71,7 @@ python3 tests/site_browser.py
 python3 tests/browser.py
 python3 tests/mini_browser.py
 python3 tests/closet_browser.py
+python3 tests/lizard_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.
