@@ -1,4 +1,4 @@
-"""Eighteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Nineteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -50,7 +50,8 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'meadow-bloom':('Moves 22 / 25','이동 22 / 25'),'treetop-planks':('Floor 30 · 60 pts','30층 · 60점'),
   'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44'),
   'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점'),
-  'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더')}
+  'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더'),
+  'leaf-heap':('2,962 pts · 54 left','2,962점 · 남은 잎 54')}
 
 
 def still(browser,name):
@@ -112,7 +113,9 @@ def fixtures():
                # The first two tiles are cells in one row; the rest land in fixed spots.
                'life-ladder':[.05,.5,.1,.5]+[.3,.5,.7,.2,.95,.6,.5,.4]*40,
                # Fixed pad numbers for the first tries; the test reads each pond from the board and crosses it.
-               'tally-pads':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85]*80}
+               'tally-pads':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85]*80,
+               # One fixed heap; the test reads the leaves from the board and sweeps the biggest group each time.
+               'leaf-heap':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85,.05,.55]*20}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/').at(-2)]
         if(!seq)return
@@ -289,7 +292,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all eighteen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all nineteen games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -2247,6 +2250,172 @@ def tally(browser,name):
     p.close()
     print(name,'PASS tally pads first jump, far pad, undo, keys, language, five ponds, win, new round, record and blocked storage',flush=True)
 
+
+def clump(leaves,at):
+    """Every leaf joined to at through touching leaves of its kind, as in src/mini/leaf-heap.mjs."""
+    if leaves[at]<0:
+        return []
+    seen={at}
+    queue=[at]
+    for here in queue:
+        x,y=here%6,here//6
+        for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+            n=ny*6+nx
+            if 0<=nx<6 and 0<=ny<9 and n not in seen and leaves[n]==leaves[at]:
+                seen.add(n)
+                queue.append(n)
+    return sorted(seen)
+
+
+def swept(leaves,group):
+    """The heap after a sweep: leaves fall down, empty columns close to the left."""
+    cols=[[leaves[y*6+x] for y in range(9) if leaves[y*6+x]>=0 and y*6+x not in group] for x in range(6)]
+    cols=[c for c in cols if c]+[[] for c in cols if not c]
+    out=[-1]*54
+    for x,col in enumerate(cols):
+        for k,v in enumerate(reversed(col)):
+            out[(8-k)*6+x]=v
+    return out
+
+
+def biggest(leaves):
+    groups=[clump(leaves,i) for i in range(54)]
+    return max(groups,key=len)
+
+
+def leaf(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    spot=lambda n:tab('#mini-board [data-pick="'+str(n)+'"]')
+    board=lambda:tab('#mini-board .heap')
+    leaves=lambda:[int(c) for c in board().get_attribute('data-leaves').split(',')]
+    cursor=lambda:int(board().get_attribute('data-cursor'))
+    p.goto(BASE+'/play/leaf-heap/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(54)
+    start=leaves()
+    assert all(0<=k<=3 for k in start),start
+    expect(tab('#score')).to_contain_text('0점 · 남은 잎 54')
+    expect(tab('#help')).to_contain_text('2장 이상')
+    p.wait_for_timeout(600)
+    assert leaves()==start,'nothing moves before the first tap'
+    # Leaves are square and at least 44px on a phone.
+    box=spot(0).bounding_box()
+    assert box['width']>=44 and abs(box['width']-box['height'])<1,box
+    capture(p,name+'-leaf-ready')
+    # A lone leaf only explains.
+    lone=next(i for i in range(54) if len(clump(start,i))==1)
+    spot(lone).tap()
+    expect(tab('#help')).to_contain_text('붙은 같은 잎이 없어요')
+    assert leaves()==start
+    # A group sweeps and scores n×(n−1).
+    group=biggest(start)
+    spot(group[0]).tap()
+    total=len(group)*(len(group)-1)
+    expect(tab('#score')).to_contain_text(str(total)+'점 · 남은 잎 '+str(54-len(group)))
+    expect(tab('#help')).to_contain_text(str(len(group))+'장을 쓸어')
+    # The language changes and the heap stays.
+    now=leaves()
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text(str(total)+' pts')
+    assert leaves()==now
+    tab('#language').click()
+    # Arrow keys move the picker one leaf, even when held; Enter on the picked leaf sweeps its group.
+    tab('#mini-board').focus()
+    start_at=cursor()
+    up,back=('ArrowUp','ArrowDown') if start_at>=6 else ('ArrowDown','ArrowUp')
+    for _ in range(3):
+        p.keyboard.down(up)
+    p.keyboard.up(up)
+    expect(board()).to_have_attribute('data-cursor',str(start_at-6 if start_at>=6 else start_at+6))
+    p.keyboard.press(back)
+    expect(board()).to_have_attribute('data-cursor',str(start_at))
+    assert p.evaluate('document.activeElement.dataset.pick')==str(start_at)
+    # Walk to a leaf of the biggest group and press Enter, held.
+    group=biggest(leaves())
+    target=group[0]
+    while cursor()!=target:
+        here=cursor()
+        key='ArrowLeft' if target%6<here%6 else 'ArrowRight' if target%6>here%6 else 'ArrowUp' if target<here else 'ArrowDown'
+        p.keyboard.press(key)
+        expect(board()).not_to_have_attribute('data-cursor',str(here))
+    for _ in range(3):
+        p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    total+=len(group)*(len(group)-1)
+    expect(tab('#score')).to_contain_text(str(total)+'점')
+    # Sweep the biggest group until nothing is left to sweep; a quick second tap on the last one does not press the result.
+    while True:
+        group=biggest(leaves())
+        last=len(biggest(swept(leaves(),group)))<2
+        total+=len(group)*(len(group)-1)
+        if last:
+            spot(group[0]).scroll_into_view_if_needed()
+            box=spot(group[0]).bounding_box()
+            x,y=box['x']+box['width']/2,box['y']+box['height']/2
+            p.touchscreen.tap(x,y)
+            p.wait_for_timeout(250)
+            p.touchscreen.tap(x,y)
+            p.wait_for_timeout(300)
+            break
+        spot(group[0]).tap()
+        expect(tab('#score')).to_contain_text(str(total)+'점')
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/leaf-heap/'
+    left=sum(1 for k in leaves() if k>=0)
+    if left:
+        expect(tab('#outcome')).to_contain_text('이번 판 끝')
+        expect(tab('#result')).to_contain_text('남은 잎 '+str(left)+'장')
+    expect(tab('#result')).to_contain_text(f'{total:,}점')
+    capture(p,name+'-leaf-result')
+    p.wait_for_timeout(400)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0점 · 남은 잎 54')
+    expect(tab('#best')).to_contain_text(f'{total:,}점')
+    p.reload()
+    expect(tab('#best')).to_contain_text(f'{total:,}점')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text(f'{total:,} pts')
+    tab('#language').click()
+    # A heap of one kind on a narrow screen is swept at once: a win, 100 bonus and a higher best.
+    p.set_viewport_size({'width':320,'height':568})
+    p.add_init_script("Math.random=()=>.1")
+    p.reload()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(54)
+    spot(48).focus()
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(120)
+    p.keyboard.press('Enter')
+    p.wait_for_timeout(200)
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('보너스 100점')
+    expect(tab('#result')).to_contain_text('2,962점')
+    layout(p)
+    p.wait_for_timeout(600)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text('2,962점')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('0점 · 남은 잎 54')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    spot(48).tap()
+    expect(tab('#score')).to_contain_text('2,962점')
+    assert not errors,errors
+    p.close()
+    print(name,'PASS leaf heap first tap, lone leaf, sweep, keys, language, round end, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -2266,5 +2435,6 @@ if __name__=='__main__':
                 cairns(browser,engine.name)
                 ladder(browser,engine.name)
                 tally(browser,engine.name)
+                leaf(browser,engine.name)
             finally:
                 browser.close()
