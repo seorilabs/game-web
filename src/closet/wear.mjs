@@ -1,5 +1,5 @@
 // Clothes. A top is body × sleeve × collar × trim × cloth, and every piece follows the pose skeleton.
-import {CX,Strip,shape,stroke,half,dot,oval,through,pt,n,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union} from './shape.mjs'
+import {CX,Strip,shape,stroke,half,dot,oval,through,pt,n,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union} from '../studio/shape.mjs'
 import {line,shade,lite,mix,crease,lum} from './color.mjs'
 import {barefoot} from './body.mjs'
 

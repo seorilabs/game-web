@@ -1,6 +1,7 @@
 // The state of a look: which part and color sits in every slot, how it is checked, packed into a link and shuffled.
 // Lists and fields are append-only. Reordering or removing an entry would change looks people already shared.
-import {HEX,PALETTE,SKINS,HAIRS,EYES,LIPS} from './color.mjs'
+import {PALETTE,SKINS,HAIRS,EYES,LIPS} from './color.mjs'
+import {looks} from '../studio/looks.mjs'
 import {ARMS,LEGS,TILTS,skeleton} from './body.mjs'
 import {FACES,EYESHAPES,IRISES,LASHES,BROWS,NOSES,MOUTHS,CHEEKS,SHADOWS,MARKS} from './face.mjs'
 import {BANGS,SIDES,BACKS,TOPS_HAIR,DYES} from './hair.mjs'
@@ -46,80 +47,8 @@ export const LOOK = {
 export const SET = {scene:[SCENES,4],sceneA:[null,'#ffd9e4'],sceneB:[null,'#b9a2ff'],effect:[EFFECTS,0],effectA:[null,'#ff9fbe'],effectB:[null,'#ffffff'],
   frame:[FRAMES,1],frameA:[null,'#ff9fbe'],frameB:[null,'#8a63f0'],formation:[FORMATIONS,0]}
 
-export const MAX_MEMBERS=5, NAME_MAX=12
-const defaults = schema => Object.fromEntries(Object.entries(schema).map(([k,[,d]])=>[k,d]))
-const checked = (schema,v) => Object.fromEntries(Object.entries(schema).map(([k,[list,d]])=>[k,
-  list ? (Number.isInteger(v?.[k])&&v[k]>=0&&v[k]<list.length?v[k]:d) : (HEX.test(v?.[k])?v[k]:d)]))
-export const cleanLook = v => checked(LOOK,v)
-export const cleanSet = v => checked(SET,v)
-// Characters as a person counts them: a family emoji or a letter with its accents is one.
-const splitter=globalThis.Intl?.Segmenter&&new Intl.Segmenter('ko',{granularity:'grapheme'})
-export const letters = s => splitter?[...splitter.segment(s)].map(x=>x.segment):[...s]
-// Controls and line breaks go, except the joiners inside emoji. A share code gives a name one length byte, so piled-up marks are cut too.
-export function cleanName(s) {
-  const out=letters(String(s??'').slice(0,2000).replace(/(?:(?![\u200c\u200d\u{e0020}-\u{e007f}])[\p{C}\s])+/gu,' ').trim()).slice(0,NAME_MAX).map(c=>[...c].slice(0,14).join(''))
-  while (new TextEncoder().encode(out.join('')).length>240) out.pop()
-  const name=out.join('').trim(); return /[\p{L}\p{N}\p{P}\p{S}]/u.test(name)?name:''
-}
-export const freshShow = () => ({group:'',at:0,members:[{name:'',look:defaults(LOOK)}],set:defaults(SET)})
-export function cleanShow(v) {
-  const m=(Array.isArray(v?.members)?v.members:[]).slice(0,MAX_MEMBERS).map(p=>({name:cleanName(p?.name),look:cleanLook(p?.look)}))
-  if (!m.length) return freshShow()
-  return {group:cleanName(v.group),at:Number.isInteger(v.at)&&v.at>=0&&v.at<m.length?v.at:0,members:m,set:cleanSet(v.set)}
-}
-
-// ---------- share code ----------
-// One byte per option, one per known color, four for a custom color. Each block carries its length,
-// so a link made before a new slot existed still opens and the new slot takes its default.
-// The last two bytes check the rest: a link changed on the way is refused instead of opening as another look.
-const KNOWN=[...new Set([...PALETTE,...SKINS,...HAIRS,...EYES,...LIPS])], VERSION=1
-function pack(schema, v) {
-  const out=[]
-  for (const [k,[list]] of Object.entries(schema)) {
-    if (list) { out.push(v[k]); continue }
-    const i=KNOWN.indexOf(v[k])
-    if (i>=0) out.push(i); else out.push(255,...[1,3,5].map(p=>parseInt(v[k].slice(p,p+2),16)))
-  }
-  return [out.length>>8,out.length&255,...out]
-}
-function unpack(schema, bytes) {
-  const v={}
-  let i=0
-  for (const [k,[list]] of Object.entries(schema)) {
-    if (i>=bytes.length) break
-    if (list) v[k]=bytes[i++]
-    else if (bytes[i]<255) v[k]=KNOWN[bytes[i++]]
-    else { v[k]='#'+[...bytes.slice(i+1,i+4)].map(b=>b.toString(16).padStart(2,'0')).join(''); i+=4 }
-  }
-  return checked(schema,v)
-}
-const text = s => { const b=[...new TextEncoder().encode(s)]; return [b.length,...b] }
-export const checksum = bytes => { let c=0xffff; for (const b of bytes) { c^=b<<8; for (let i=0;i<8;i++) c=(c&0x8000?c<<1^0x1021:c<<1)&0xffff } return [c>>8,c&255] }
-export function encode(show) {
-  const bytes=[VERSION,...text(show.group),show.members.length,...pack(SET,show.set),...show.members.flatMap(m=>[...text(m.name),...pack(LOOK,m.look)])]
-  return btoa(String.fromCharCode(...bytes,...checksum(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
-}
-export function decode(code) {
-  try {
-    if (!/^[\w-]{20,9000}$/.test(code)) return null
-    const all=Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)), b=all.slice(0,-2)
-    if (String(checksum(b))!==String([...all.slice(-2)])) return null
-    let i=0
-    const take=k=>{ if (i+k>b.length) throw 0; return b.slice(i,i+=k) }, str=()=>new TextDecoder().decode(take(take(1)[0])), block=()=>{ const [h,l]=take(2); return take(h*256+l) }
-    if (take(1)[0]!==VERSION) return null
-    const group=str(), count=take(1)[0]
-    if (count<1||count>MAX_MEMBERS) return null
-    const set=unpack(SET,block()), members=[...Array(count)].map(()=>({name:str(),look:unpack(LOOK,block())}))
-    if (i<b.length) return null
-    return cleanShow({group,at:0,members,set})
-  } catch { return null }
-}
-
-// ---------- counting ----------
-export const partCount = [...new Set(Object.values({...LOOK,...SET}).map(([l])=>l).filter(Boolean))].reduce((s,l)=>s+l.filter(o=>!o.none).length,0)
-// Shapes only for one member: every color choice multiplies this further.
-export const shapeCount = Object.values(LOOK).reduce((s,[l])=>l?s*BigInt(l.length):s,1n)
-export const digits = String(shapeCount).length-1
+export {MAX_MEMBERS,NAME_MAX,letters,cleanName,checksum} from '../studio/looks.mjs'
+export const {cleanLook,cleanSet,freshShow,cleanShow,encode,decode,partCount,shapeCount} = looks({LOOK,SET,KNOWN:[...new Set([...PALETTE,...SKINS,...HAIRS,...EYES,...LIPS])]})
 
 // ---------- color schemes ----------
 const C = (ko,en,...c) => ({name:[ko,en],c})

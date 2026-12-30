@@ -49,6 +49,8 @@ export const OUTFITS = [
   W('진주 독창회','Pearl aria',{top:37,sleeve:23,collar:21,deco:26,topP:31,shoe:25},'#ff9fbe','#fff7ea','#ffffff','#b9a2ff','#ffffff','#ffffff','#9c6994','#ffdfb9'),
   W('심해 무용수','Deep sea dancer',{top:13,sleeve:23,collar:21,bottom:32,bottomP:30,shoe:25},'#d9fbff','#59ccd2','#6343ac','#9aa6fc','#ffffff','#ffffff','#87cddb','#d7ffff')
 ]
+// The four illustrated collections: three outfits each, after the first 26.
+OUTFITS.forEach((o,k)=>{ if (k>25) o.theme=Math.floor((k-26)/3) })
 
 // ---------- concepts ----------
 // A wish knows how to check itself, where to find its parts, and one way to meet it (used by tests and hints).
@@ -105,7 +107,6 @@ export const CONCEPTS = [
   K('shell-choir','조개 합창단','Shell choir','파도가 밀려오면 함께 노래해요.','Sing together as the tide comes in.',where('산호 극장','Coral theater',31),item('조개 마이크','Shell mic',32),any('물결 치마','Tide skirt',['bottom',32]),any('산호 왕관','Coral crown',['hat',29])),
   K('jelly-ball','해파리 무도회','Jellyfish ball','바닷속 빛을 따라 천천히 돌아요.','Twirl in the underwater glow.',any('진주 무대복','Pearl tunic',['top',37]),any('해파리 소매','Jelly bells',['sleeve',23]),any('진주 샌들','Pearl sandals',['shoe',25]),any('바다 햇살','Sea light',['effect',16]))
 ]
-// The same day number everywhere, from the UTC date the arcade already uses for its daily puzzle.
-export const dayNumber = (now=Date.now()) => Math.floor(now/864e5)
+export {dayNumber} from '../studio/looks.mjs'
 export const conceptOf = day => CONCEPTS[((day*11)%CONCEPTS.length+CONCEPTS.length)%CONCEPTS.length]
 export const met = (concept,look,set) => concept.wishes.map(w=>!!w.test(look,set))

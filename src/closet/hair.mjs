@@ -1,6 +1,6 @@
 // Hair is drawn in three layers (behind the body, over the shoulders, over the face) from curves,
 // so any fringe, side lock and back style can be worn together and dyed together.
-import {CX,Strip,shape,stroke,dot,oval,through,pt,n,both,mirror,half,heart,star,bow,union,place} from './shape.mjs'
+import {CX,Strip,shape,stroke,dot,oval,through,pt,n,both,mirror,half,heart,star,bow,union,place} from '../studio/shape.mjs'
 import {HATS,PINS} from './extras.mjs'
 import {line,shade,lite,mix,crease,spin,lum} from './color.mjs'
 

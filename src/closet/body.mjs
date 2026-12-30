@@ -1,5 +1,5 @@
 // The body under the clothes: skeleton poses, skin, hands and base inner wear.
-import {CX,Strip,shape,stroke,half,through,oval,place,heart} from './shape.mjs'
+import {CX,Strip,shape,stroke,half,through,oval,place,heart} from '../studio/shape.mjs'
 import {line,skinShade,lite,mix} from './color.mjs'
 
 // arm: [elbow, wrist] offsets for the right side of the screen. hand: relax, open, fist, peace, point, love, hide

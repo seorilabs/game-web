@@ -1,6 +1,6 @@
 import {collections} from './backdrops.mjs'
 // Backgrounds, stage effects and photo card frames. Every scene fills any width and height.
-import {shape,stroke,dot,oval,n,star,heart,sparkle,flower,bow,rect,place} from './shape.mjs'
+import {shape,stroke,dot,oval,n,star,heart,sparkle,flower,bow,rect,place} from '../studio/shape.mjs'
 import {line,shade,lite,mix} from './color.mjs'
 
 // A small fixed sequence keeps scattered details in the same place on every redraw.

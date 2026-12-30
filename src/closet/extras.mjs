@@ -1,5 +1,5 @@
 // Head wear, jewellery, hand props, bags, wings and belts. Each takes two colors.
-import {CX,shape,stroke,dot,oval,half,through,pt,n,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union,Strip} from './shape.mjs'
+import {CX,shape,stroke,dot,oval,half,through,pt,n,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union,Strip} from '../studio/shape.mjs'
 import {line,shade,lite,mix,crease,lum} from './color.mjs'
 
 const GOLD='#f0c24b', SILVER='#d5d9e6', INK='#3a2440'

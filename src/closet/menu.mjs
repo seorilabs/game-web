@@ -34,8 +34,8 @@ export const TABS = [
     T('hairTop','정수리','Crown',[170,10,260,220],{hide:bareHead,hair:1}),
     T('dye','염색','Dye',[60,40,480,600],{hide:{...bareHead,...calm,wing:0},hair:1,zoom:'full'})]},
   {id:'wear',name:['옷','Clothes'],zoom:'body',items:[
-    {key:'set',name:['세트','Outfits'],box:[110,330,380,540],custom:'outfit',colors:[],hide:{},zoom:'full'},
-    {key:'color',name:['컬러 조합','Color sets'],box:[110,330,380,540],custom:'scheme',colors:[],hide:{},zoom:'full'},
+    {key:'set',name:['세트','Outfits'],box:[110,330,380,540],custom:'outfit',colors:[],hide:{arm:0,tilt:0,itemR:0,itemL:0,wing:0,bag:0,back:0,side:0},zoom:'full'},
+    {key:'color',name:['컬러 조합','Color sets'],box:[110,330,380,540],custom:'scheme',colors:[],hide:{arm:0,tilt:0,wing:0,back:0,side:0},zoom:'full'},
     T('top','상의·원피스','Tops & dresses',[120,340,360,400],{colors:two('top'),pattern:'topP',hide:dressed,zoom:'wear'}),
     T('sleeve','소매','Sleeves',[120,350,360,270],{colors:two('top'),pattern:'topP',hide:dressed,needs:'top'}),
     T('collar','카라','Collars',[212,330,176,150],{colors:two('top'),hide:dressed,needs:'top'}),
