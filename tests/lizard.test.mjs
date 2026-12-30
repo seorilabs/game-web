@@ -99,6 +99,9 @@ test('lizard: share codes round-trip, keep their meaning and are not mistaken fo
   const s=freshShow(); s.group='초록 <b>'; s.members=[{name:'게코🦎',look:{...base(),topA:'#123456',top:33}},{name:'',look:base()}]; s.set.scene=9
   assert.deepEqual(decode(encode(s)),s); assert.match(encode(s),/^[\w-]+$/); assert.ok(encode(freshShow()).length<200)
   for (const bad of ['','abc','A'.repeat(40),encode(s).slice(0,60),'가나다'.repeat(20)]) assert.equal(decode(bad),null)
+  // Same bytes, other lists: a code pasted into the other game is refused instead of opening as a stranger.
+  const r=dice(3); let mine=freshShow(), idol=closet.freshShow()
+  for (let i=0;i<60;i++) { mine=shuffle(mine,Object.keys(GROUPS),r); idol=closet.shuffle(idol,Object.keys(closet.GROUPS),r); assert.equal(closet.decode(encode(mine)),null); assert.equal(decode(closet.encode(idol)),null) }
   const code=encode(s), abc='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
   for (let i=0;i<code.length-1;i++) assert.equal(decode(code.slice(0,i)+abc[(abc.indexOf(code[i])+1)%64]+code.slice(i+1)),null,'changed at '+i)
 })
@@ -113,7 +116,7 @@ test('lizard: picking keeps the choice visible', () => {
   CRESTS.forEach((c,crest)=>{ if (!c.f) return; HATS.forEach((hat,i)=>{
     const w=hidden(items.find(x=>x.key==='crest'),{...base(),crest,hat:i}); assert.equal(w?.clear,hat.covers?'hat':undefined,c.name[0]+' '+hat.name[0])
     if (crest===1) assert.equal(doll({...base(),crest,hat:i},{id:'h'})===doll({...base(),crest:0,hat:i},{id:'h'}),!!hat.covers,hat.name[0]) }) })
-  for (const [key,l,clear] of [['toe',{shoe:1},'shoe'],['tummy',{top:1},'top'],['sleeve',{outer:2},'outer'],['sock',{shoe:at(SHOES,'Long boots'),sock:at(SOCKS,'Slouch socks')},'shoe'],['sock',{shoe:1,sock:at(SOCKS,'Toe socks')},'shoe']]) assert.equal(hidden(items.find(i=>i.key===key),{...base(),...l})?.clear,clear,key)
+  for (const [key,l,clear] of [['toe',{shoe:1},'shoe'],['toe',{shoe:at(SHOES,'Sandals')},undefined],['toe',{shoe:0},undefined],['sleeve',{outer:2},'outer'],['sock',{shoe:at(SHOES,'Long boots'),sock:at(SOCKS,'Slouch socks')},'shoe'],['sock',{shoe:1,sock:at(SOCKS,'Toe socks')},'shoe']]) assert.equal(hidden(items.find(i=>i.key===key),{...base(),...l})?.clear,clear,key)
   // Untouched accessories arrive in their own colors, chosen colors stay.
   const straw=choose(base(),'hat',at(HATS,'Straw hat')), santa=choose(straw,'hat',at(HATS,'Santa hat')); assert.deepEqual([santa.hatA,santa.hatB],['#e0245e','#ffffff'])
   assert.equal(choose({...straw,hatA:'#4a90f0'},'hat',at(HATS,'Santa hat')).hatA,'#4a90f0')
@@ -149,6 +152,17 @@ test('lizard: each concept can be met, is not met by accident, and comes round',
   }
 })
 
+test('lizard: a wish accepts every part it names and nothing that is not drawn', () => {
+  const bare={...base(),pin:0,buddy:0}, set=freshShow().set, odd=['circus-day hat Top hat']
+  for (const c of CONCEPTS) for (const w of c.wishes) for (const [k,[list]] of Object.entries({...LOOK,...SET})) if (list) list.forEach((o,i)=>{
+    const [ko,en]=o.name.map(s=>s.toLowerCase()), said=(en.includes(' ')&&w.text[1].toLowerCase().includes(en))||(ko.includes(' ')&&w.text[0].includes(ko))
+    if (said&&!odd.includes([c.id,k,o.name[1]].join(' '))) assert.ok(w.test(k in SET?bare:{...bare,outer:k==='outerP'?1:0,[k]:i},k in SET?{...set,[k]:i}:set),[c.id,w.text[0],k,o.name[0]].join()) })
+  const wish=(id,n)=>CONCEPTS.find(c=>c.id===id).wishes[n], all=(id,n,k,...ids)=>{ for (const v of ids) assert.ok(wish(id,n).test({...bare,[k]:v},set),[id,k,LOOK[k][0][v].name[0]].join()) }, none=(id,n,l)=>assert.ok(!wish(id,n).test({...bare,...l},set),id+JSON.stringify(l))
+  all('dragon-castle',2,'hat',12,13,21,22); all('city-gecko',2,'glasses',4,5,6,17); all('city-gecko',2,'pin',25); all('space-gecko',2,'crest',9); all('circus-day',1,'mark',2,3); all('chef-day',2,'mouth',8,9,10,11,23); all('chef-day',3,'itemL',15,41); all('sleepy-nest',2,'eye',6,11,14)
+  all('family-photo',3,'mouth',6,7,17); all('family-photo',2,'neck',14); none('family-photo',3,{mouth:1}); none('family-photo',1,{collar:11}); none('detective-gecko',3,{eye:7})
+  assert.ok(wish('family-photo',1).test({...bare,collar:8},set)); none('family-photo',1,{collar:8,top:0}); none('cactus-fiesta',2,{deco:13,top:0})
+})
+
 test('lizard: each theme gathers its outfits and twenty parts, and every outfit has one home', () => {
   assert.deepEqual(COLLECTIONS.flatMap(c=>c.outfits).sort((a,b)=>a-b),OUTFITS.map((_,i)=>i))
   for (const c of COLLECTIONS) {
@@ -163,8 +177,12 @@ test('lizard: every slot is reachable from a menu, shows its colors, and every z
   for (const k of [...Object.keys(LOOK),...Object.keys(SET)]) assert.ok(slots.has(k),k)
   for (const t of TABS) { assert.ok(t.id in GROUPS); assert.ok(t.zoom in ZOOMS); for (const i of t.items) { assert.ok(!i.zoom||i.zoom in ZOOMS); for (const k of Object.keys(i.hide)) assert.ok(k in LOOK,i.key+' hides '+k) } }
   for (const [k,to] of COVERS) assert.ok(LOOK[k][0][to],k)
+  assert.deepEqual(COATS.filter(s=>JSON.stringify(coat(base(),s.c))===JSON.stringify(base())).map(s=>s.name[1]),['New leaf gecko'])
   const show=o=>({...freshShow(),members:[{name:'',look:{...base(),...o}}]}), on=(key,o)=>colorsOf(items.find(i=>i.key===key),show(o)).map(c=>c[0])
   assert.deepEqual(on('hat',{hat:0}),[]); assert.deepEqual(on('hat',{hat:1}),['hatA','hatB']); assert.deepEqual(on('morph',{morph:0}),['skinA']); assert.deepEqual(on('morph',{morph:1}),['skinA','skinB'])
+  // Painted nails, a dragon tail and a frill take the accent color, so their own tabs offer it.
+  for (const [k,v] of [['toe',6],['tail',8],['head',6]]) assert.ok(on(k,{[k]:v,crest:0,shoe:0}).includes('crestA'),k)
+  assert.ok(!on('toe',{crest:0}).includes('crestA'))
   assert.ok(matters(show({}),['topA'])); assert.ok(!matters(show({top:0}),['topA']))
 })
 

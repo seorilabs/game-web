@@ -3,11 +3,12 @@
 const NAMES={white:['흰색','white'],black:['검은색','black'],pink:['분홍','pink'],red:['빨강','red'],blue:['파랑','blue'],green:['초록','green'],purple:['보라','purple'],yellow:['노랑','yellow'],brown:['갈색','brown'],orange:['주황','orange']}
 const HUES={white:'#ffffff',black:'#24202c',pink:'#ff9fbe',red:'#e0245e',blue:'#4a90f0',green:'#4fbf6b',purple:'#8a63f0',yellow:'#ffdf6b',brown:'#6f4a26',orange:'#ff7a45'}
 // worn(look): the color families of the clothes that are actually worn.
-export function wishes({TABS,worn}) {
+// drawn(look, slot): whether the slot shows at all, so a collar without a top earns nothing.
+export function wishes({TABS,worn,drawn=()=>true}) {
   // Where the menu keeps each slot, so a wish can always take the player there.
   const slotPath={...Object.fromEntries(TABS.flatMap(t=>t.items.flatMap(i=>[[i.key,`${t.id}/${i.key}`],...(i.pattern?[[i.pattern,`${t.id}/${i.key}`]]:[])]))),item:'extra/itemR',pattern:'wear/top'}
   const any = (ko,en,...pairs) => ({text:[ko,en],go:slotPath[pairs[0][0]],
-    test:(l,s)=>pairs.some(([k,...ids])=>(k==='item'?[l.itemR,l.itemL]:k==='pattern'?[l.top?l.topP:0,l.bottom?l.bottomP:0,l.outer?l.outerP:0]:[k in s?s[k]:l[k]]).some(v=>ids.includes(v))),
+    test:(l,s)=>pairs.some(([k,...ids])=>(k==='item'?[l.itemR,l.itemL]:k==='pattern'?[l.top?l.topP:0,l.bottom?l.bottomP:0,l.outer?l.outerP:0]:[k in s?s[k]:drawn(l,k)?l[k]:0]).some(v=>ids.includes(v))),
     fix:pairs[0][0]==='item'?{itemR:pairs[0][1]}:pairs[0][0]==='pattern'?{topP:pairs[0][1]}:{[pairs[0][0]]:pairs[0][1]}})
   const item = (ko,en,...ids) => any(ko,en,['item',...ids])
   const print = (ko,en,...ids) => any(ko,en,['pattern',...ids])

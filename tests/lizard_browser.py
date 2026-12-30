@@ -87,10 +87,10 @@ def menus(new, name):
             drawn(p)
             assert p.locator('#grid .part').count() >= (2 if sub == 'tuck' else 4), sub
             layout(p, tab+'/'+sub)
-            # Every list answers a tap: the pick is on, or the line above says why not.
-            n = p.locator('#grid .part').count()-1
-            p.locator('#grid .part').nth(n).click()
-            expect(p.locator('#view svg')).to_be_visible()
+            # Every list answers a tap.
+            last = p.locator('#grid .part').last
+            last.click()
+            expect(last).to_have_attribute('aria-pressed', 'true')
 
 
 def hints(new, name):
@@ -105,9 +105,11 @@ def hints(new, name):
         const look={...base,[k]:at(k,en)}; for (const [s,n] of on) look[s]=at(s,n)
         const w=await why(k,look); if ((w?.clear??w?.go)!==fix) throw new Error([k,en,fix,JSON.stringify(w)].join(' '))
         if (w.clear&&await why(k,{...look,[w.clear]:w.value??0})) throw new Error('still hidden: '+en) }
+      // A short top shows the tummy and an open shoe the toes, so nothing is said.
+      for (const [k,en,s,n] of [['tummy','Round belly','top','Crop tee'],['tummy','Round belly','top','Tube top'],['toe','Claws','shoe','Sandals'],['toe','Claws','shoe','Flip-flops']]) { const w=await why(k,{...base,[k]:at(k,en),[s]:at(s,n)}); if (w) throw new Error('false alarm '+en+' '+n+' '+w.text[1]) }
       for (const i of items) if (i.key in LOOK&&i.list&&!['toe','tummy'].includes(i.key)) { const w=await why(i.key,base); if (w) throw new Error('false alarm '+i.key+' '+w.text[1]) } }''')
     p.evaluate('localStorage.clear()'); p.reload(); drawn(p)
-    go(p, 'body', 'tummy')
+    go(p, 'body', 'tummy'); part(p, 2)
     expect(p.locator('#hint')).to_be_visible()
     p.locator('#hint button').tap()
     assert me(p)['top'] == 0

@@ -12,20 +12,21 @@ const {T,two,matters,colorsOf} = catalogue({LOOK,SET,doll,compose})
 const still={arm:0,leg:0,tilt:0}, free={itemR:0,itemL:0,buddy:0}, calm={...still,...free,outer:0,neck:0,bag:0,wing:0,belt:0}
 const bareHead={...still,...free,hat:0,pin:0,glasses:0}, bareBody={...calm,...bareHead,top:0,bottom:0,tdeco:0,shoe:0,sock:0,glove:0}, plain={...calm,bottom:16}
 const extra = (key,ko,en,box,o={}) => T(key,ko,en,box,{colors:two(key),hide:{...still,buddy:0},...o})
-const SKIN=[['skinA',['몸 색','Skin'],SKINS],['skinB',['무늬 색','Pattern'],SKINS]], BELLY=['belly',['배 색','Belly'],BELLIES_OF]
+// Species, tails and toes share one accent with the crest.
+const ACCENT=['crestA',['볏·포인트','Accent']], SKIN=[['skinA',['몸 색','Skin'],SKINS],['skinB',['무늬 색','Pattern'],SKINS]], BELLY=['belly',['배 색','Belly'],BELLIES_OF]
 const EYE=[['eyeR',['두 눈','Both eyes'],EYES,['eyeR','eyeL']],['eyeL',['한쪽만','One eye'],EYES],['sclera',['흰자','Eye white'],['#ffffff','#fff2c4','#ffe3a8','#dff5c9','#cfe6ff','#ffd9e4','#e2d8ff','#24202c']]]
 const face=[122,136,356,322], whole=[-20,120,660,700], dressing=[90,400,420,400]
 export const TABS = [
   {id:'body',name:['몸','Body'],zoom:'full',items:[
     {key:'coat',name:['몸 색 조합','Body colors'],box:whole,custom:'scheme',list:COATS,paint:coat,colors:[],hide:{...bareBody}},
-    T('head','종','Species',[60,60,480,400],{hide:{...bareHead},colors:SKIN,zoom:'head'}),
+    T('head','종','Species',[60,60,480,400],{hide:{...bareHead},colors:[...SKIN,ACCENT],zoom:'head'}),
     T('morph','무늬','Morphs',whole,{hide:bareBody,colors:SKIN}),
     T('scale','비늘','Scales',[96,140,408,560],{hide:bareBody,colors:SKIN}),
     T('muzzle','주둥이','Muzzles',face,{hide:bareHead,colors:[BELLY],zoom:'head'}),
     T('tummy','배 무늬','Tummies',[140,420,320,330],{hide:bareBody,colors:[BELLY],zoom:'body'}),
     T('crest','볏·뿔','Crests & horns',[60,-20,480,400],{hide:bareHead,colors:two('crest'),zoom:'head'}),
-    T('tail','꼬리','Tails',[270,430,350,390],{hide:{...bareBody,tailway:0},colors:SKIN}),
-    T('toe','발가락','Toes',[176,700,248,100],{hide:bareBody,colors:SKIN,zoom:'feet'})]},
+    T('tail','꼬리','Tails',[270,430,350,390],{hide:{...bareBody,tailway:0},colors:[...SKIN,ACCENT]}),
+    T('toe','발가락','Toes',[176,700,248,100],{hide:bareBody,colors:[...SKIN,ACCENT],zoom:'feet'})]},
   {id:'face',name:['얼굴','Face'],zoom:'head',items:[
     T('eye','눈매','Eyes',face,{hide:bareHead,colors:EYE}),
     T('iris','눈동자','Pupils',[148,190,124,124],{hide:{...bareHead,lash:0,shadow:0},colors:EYE}),
@@ -75,19 +76,19 @@ export const TABS = [
 ]
 // Regions of the figure the stage can frame: center x, center y, height, least width.
 export const ZOOMS = {head:[300,250,470,470],body:[300,560,400,440],wear:[300,590,470,470],legs:[300,690,310,400],feet:[300,725,190,330],full:null}
+const open=look=>{ const s=SHOES[look.shoe]; return !!(s.none||s.bare||s.low) }
 // Why a change might not show, with the slot to clear.
 export function hidden(item, look) {
   if (item.needs==='top'&&!look.top) return {text:['상의를 먼저 골라 주세요','Pick a top first'],go:'wear/top'}
   if (item.key==='collar'&&(TOPS[look.top].hood||(TOPS[look.top].arm==='tube'&&look.collar&&![5,6,13].includes(look.collar)))) return {text:['이 상의에는 카라가 보이지 않아요','This top hides the collar'],go:'wear/top'}
   if (item.key==='crest'&&CRESTS[look.crest].f&&HATS[look.hat].covers) return {text:['모자에 눌려서 보이지 않아요','The hat presses this down'],clear:'hat',action:['모자 벗기','Take the hat off']}
-  if (item.key==='toe'&&look.shoe) return {text:['신발에 가려져요','The shoes cover this'],clear:'shoe',action:['신발 벗기','Take them off']}
-  if (item.key==='tummy'&&look.top) return {text:['옷에 가려져요','The clothes cover this'],clear:'top',value:0,action:['상의 벗기','Take the top off']}
+  if (item.key==='toe'&&!open(look)) return {text:['신발을 신으면 손에만 보여요','With shoes on, only the hands show'],clear:'shoe',action:['신발 벗기','Take them off']}
   if (['top','sleeve','collar','deco'].includes(item.key)&&look.outer) return {text:['겉옷에 가려질 수 있어요','The outerwear may cover this'],clear:'outer',action:['겉옷 벗기','Take it off']}
   if (item.key==='bottom'&&TOPS[look.top].dress) return {text:layers(look.top,18)?['긴 바지는 원피스 밑에 입고, 다른 하의는 티셔츠와 입어요','Long pants go under the dress, other bottoms come with a tee']:['하의를 고르면 원피스를 티셔츠로 갈아입어요','Picking a bottom swaps the dress for a tee'],go:'wear/top'}
   if (item.key==='bottom'&&TOPS[look.top].suit) return {text:['하의를 고르면 우주복 대신 티셔츠를 입어요','Picking a bottom swaps the suit for a tee'],go:'wear/top'}
   if (item.key==='tuck'&&!tuckable(look)) return {text:['지금 옷차림은 넣어 입어도 똑같아요','Tucking in changes nothing with these clothes'],go:'wear/top'}
   if (item.key==='sock'&&look.sock&&SHOES[look.shoe].shaft?.[0]<=SOCKS[look.sock].t0+.05) return {text:['부츠에 가려져요','The boots cover this'],clear:'shoe',value:0,action:['부츠 벗기','Take them off']}
-  if (item.key==='sock'&&SOCKS[look.sock].toes&&!SHOES[look.shoe].none&&!SHOES[look.shoe].bare&&!SHOES[look.shoe].low) return {text:['발가락 색이 신발에 가려져요','The shoes cover the colorful toes'],clear:'shoe',value:0,action:['신발 벗기','Take them off']}
+  if (item.key==='sock'&&SOCKS[look.sock].toes&&!open(look)) return {text:['발가락 색이 신발에 가려져요','The shoes cover the colorful toes'],clear:'shoe',value:0,action:['신발 벗기','Take them off']}
   if ((item.key==='itemR'||item.key==='itemL')&&look[item.key]&&handHidden(look,item.key)) return {text:['지금 포즈에서는 이 손이 가려져요','This pose hides the hand'],clear:'arm',action:['팔 내리기','Lower the arms']}
   if (item.key==='arm') for (const k of ['itemR','itemL']) if (inFace(look,k)) return {text:['손에 든 물건이 얼굴을 가려요','The prop covers the face'],clear:k,action:['내려놓기','Put it down']}
   if ((item.key==='itemR'||item.key==='itemL')&&inFace(look,item.key)) return {text:['이 포즈에서는 물건이 얼굴을 가려요','The prop covers the face in this pose'],clear:'arm',action:['팔 내리기','Lower the arms']}
@@ -111,7 +112,7 @@ export const COVERS = [
   ['tdeco',0,['꼬리 장식에 가려져요','The tail trinket covers this'],['장식 빼기','Take it off']],
   ['sleeve',2,['긴소매에 가려져요','The long sleeves cover this'],['반팔로 바꾸기','Wear short sleeves']],
   ['bottom',2,['하의에 가려져요','The bottom covers this'],null,'wear/bottom'],
-  ['top',1,['지금 상의에 가려져요','The top covers this'],null,'wear/top'],
+  ['top',0,['지금 상의에 가려져요','The top covers this'],['상의 벗기','Take the top off']],
   ['shoe',0,['신발에 가려져요','The shoes cover this'],['신발 벗기','Take them off']],
   ['sock',0,['양말에 가려져요','The socks cover this'],['양말 벗기','Take them off']],
   ['eye',0,['지금 눈매에서는 보이지 않아요','These eyes hide it'],['눈 뜨기','Open the eyes']],

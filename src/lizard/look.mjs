@@ -41,7 +41,7 @@ export const OWN={
 // slot: [option list or null for a color, default]
 export const LOOK = {
   head:[HEADS,0],morph:[MORPHS,1],scale:[SCALES,0],skinA:[null,SKINS[0]],skinB:[null,SKINS[2]],belly:[null,BELLIES_OF[0]],muzzle:[MUZZLES,0],tummy:[BELLIES,0],
-  crest:[CRESTS,0],crestA:[null,'#ff9a5c'],crestB:[null,'#ffdf6b'],tail:[TAILS,0],toe:[TOES,0],
+  crest:[CRESTS,0],crestA:[null,'#ff9a5c'],crestB:[null,BELLIES_OF[0]],tail:[TAILS,0],toe:[TOES,0],
   eye:[EYESHAPES,0],iris:[IRISES,2],eyeR:[null,EYES[0]],eyeL:[null,EYES[0]],sclera:[null,'#ffffff'],
   lash:[LASHES,0],lashColor:[null,'#24202c'],brow:[BROWS,0],browColor:[null,SKINS[2]],nose:[NOSES,0],noseColor:[null,'#ff9fbe'],mouth:[MOUTHS,0],tongue:[null,'#ff7a9a'],
   cheek:[CHEEKS,0],blush:[null,'#ff9fbe'],shadow:[SHADOWS,0],shadowColor:[null,'#ffa77f'],mark:[MARKS,0],markColor:[null,'#ff5f94'],
@@ -56,7 +56,7 @@ export const SET = {scene:[SCENES,21],sceneA:[null,'#8fdcc0'],sceneB:[null,'#b98
   frame:[FRAMES,1],frameA:[null,'#4fbf6b'],frameB:[null,'#ffdf6b'],formation:[FORMATIONS,0]}
 
 export {MAX_MEMBERS,NAME_MAX,letters,cleanName,checksum} from '../closet/state.mjs'
-export const {cleanLook,cleanSet,freshShow,cleanShow,encode,decode,partCount,shapeCount,digits} = wardrobe({LOOK,SET,known:[...PALETTE,...SKINS,...BELLIES_OF,...EYES,'#ff9a5c','#ff7a9a','#8fdcc0','#b98a5f']})
+export const {cleanLook,cleanSet,freshShow,cleanShow,encode,decode,partCount,shapeCount,digits} = wardrobe({LOOK,SET,version:76,known:[...PALETTE,...SKINS,...BELLIES_OF,...EYES,'#ff9a5c','#ff7a9a','#8fdcc0','#b98a5f']})
 
 // ---------- color sets ----------
 const C = (ko,en,...c) => ({name:[ko,en],c})

@@ -15,7 +15,7 @@ export const checksum = bytes => { let c=0xffff; for (const b of bytes) { c^=b<<
 
 // LOOK and SET map a slot to [option list or null for a color, default]. known: colors that fit in one byte of a share code.
 // Lists, slots and known colors are append-only. Reordering or removing an entry would change looks people already shared.
-export function wardrobe({LOOK,SET,known}) {
+export function wardrobe({LOOK,SET,known,version=1}) {
   const defaults = schema => Object.fromEntries(Object.entries(schema).map(([k,[,d]])=>[k,d]))
   const checked = (schema,v) => Object.fromEntries(Object.entries(schema).map(([k,[list,d]])=>[k,
     list ? (Number.isInteger(v?.[k])&&v[k]>=0&&v[k]<list.length?v[k]:d) : (HEX.test(v?.[k])?v[k]:d)]))
@@ -30,8 +30,9 @@ export function wardrobe({LOOK,SET,known}) {
   // ---------- share code ----------
   // One byte per option, one per known color, four for a custom color. Each block carries its length,
   // so a link made before a new slot existed still opens and the new slot takes its default.
+  // The first byte tells the games apart: their lists differ, so a code from the other one would open as a stranger.
   // The last two bytes check the rest: a link changed on the way is refused instead of opening as another look.
-  const KNOWN=[...new Set(known)], VERSION=1
+  const KNOWN=[...new Set(known)]
   function pack(schema, v) {
     const out=[]
     for (const [k,[list]] of Object.entries(schema)) {
@@ -54,7 +55,7 @@ export function wardrobe({LOOK,SET,known}) {
   }
   const text = s => { const b=[...new TextEncoder().encode(s)]; return [b.length,...b] }
   function encode(show) {
-    const bytes=[VERSION,...text(show.group),show.members.length,...pack(SET,show.set),...show.members.flatMap(m=>[...text(m.name),...pack(LOOK,m.look)])]
+    const bytes=[version,...text(show.group),show.members.length,...pack(SET,show.set),...show.members.flatMap(m=>[...text(m.name),...pack(LOOK,m.look)])]
     return btoa(String.fromCharCode(...bytes,...checksum(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
   }
   function decode(code) {
@@ -64,7 +65,7 @@ export function wardrobe({LOOK,SET,known}) {
       if (String(checksum(b))!==String([...all.slice(-2)])) return null
       let i=0
       const take=k=>{ if (i+k>b.length) throw 0; return b.slice(i,i+=k) }, str=()=>new TextDecoder().decode(take(take(1)[0])), block=()=>{ const [h,l]=take(2); return take(h*256+l) }
-      if (take(1)[0]!==VERSION) return null
+      if (take(1)[0]!==version) return null
       const group=str(), count=take(1)[0]
       if (count<1||count>MAX_MEMBERS) return null
       const set=unpack(SET,block()), members=[...Array(count)].map(()=>({name:str(),look:unpack(LOOK,block())}))
