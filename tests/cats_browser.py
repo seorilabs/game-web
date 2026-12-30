@@ -114,6 +114,17 @@ def lists(new, name):
         for sub in p.locator('#subs button').evaluate_all('l=>l.map(b=>b.dataset.sub)'):
             go(p, tab, sub); drawn(p); layout(p, tab+'/'+sub)
             assert p.locator('#grid .part').count() >= 5, sub
+    # English names wrap between words, never inside one, in the narrowest tiles.
+    for w, h in ((375, 667), (390, 844), (820, 1180)):
+        en = new(w, h, locale='en-US'); en.goto(URL.replace('/ko/play/', '/play/')); drawn(en)
+        assert en.evaluate('document.documentElement.lang') == 'en'
+        split = en.evaluate('''async()=>{ const [{TABS},{BREEDS},{OUTFITS}]=await Promise.all(['menu','breeds','sets'].map(m=>import('/src/cats/'+m+'.mjs')))
+          const s=document.querySelector('#grid .part span'), out=[]
+          for (const x of [...TABS.flatMap(t=>t.items).flatMap(i=>i.list??[]),...BREEDS,...OUTFITS]) { if (!x?.name) continue
+            s.textContent=x.name[1]; let at=0
+            for (const word of x.name[1].split(/[ -]/)) { const r=document.createRange(); r.setStart(s.firstChild,at); r.setEnd(s.firstChild,at+=word.length); at++; if (new Set([...r.getClientRects()].filter(q=>q.width>1).map(q=>Math.round(q.top))).size>1) out.push(x.name[1]) } }
+          return out }''')
+        assert not split, (w, split)
     # Words of the other game never show up here.
     assert not re.search('아이돌|멤버|그룹|컨셉|데뷔|인조', p.locator('body').inner_text())
 
@@ -242,7 +253,7 @@ def rooms(new, name):
     # The two dress-up games share a screen, never a link or a room.
     closet = BASE+'/play/debut-closet/'
     q.goto(closet+'#'+link.split('#')[1])
-    expect(q.locator('#toast')).to_contain_text('올바르지 않아요')
+    expect(q.locator('#toast')).to_contain_text('이 게임의 링크가 아니에요')
     expect(q.locator('h1')).to_have_text('데뷔 옷장')
     q.locator('#mix-all').tap(); q.wait_for_timeout(400)
     cats = q.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('seori:cats:')))")

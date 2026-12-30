@@ -17,7 +17,7 @@ const W = (theme,ko,en,o,...c) => {
 const DEFAULTS=Object.fromEntries(Object.entries(LOOK).map(([k,[,d]])=>[k,d]))
 export const THEMES = ['일상|Everyday','일하는 냥|At work','동화 속|Storybook','계절과 명절|Seasons','변장 놀이|Dress-up'].map(s=>({name:s.split('|')}))
 export const OUTFITS = [
-  W(0,'동네 산책','Neighborhood walk',{top:6,sleeve:7,deco:5,bottom:4,shoe:1},'#ffdf6b','#ffffff','#4a90f0','#cfe6ff','#ffdf6b','#ffffff','#ffffff','#4a90f0','#ffffff','#ffdf6b','#ff7a45'),
+  W(0,'동네 산책','Around the block',{top:6,sleeve:7,deco:5,bottom:4,shoe:1},'#ffdf6b','#ffffff','#4a90f0','#cfe6ff','#ffdf6b','#ffffff','#ffffff','#4a90f0','#ffffff','#ffdf6b','#ff7a45'),
   W(0,'낮잠 잠옷','Nap pajamas',{top:13,sleeve:7,collar:4,topP:18,shoe:9,hat:43,hatC:'#cfe6ff #ffffff'},'#cfe6ff','#ffffff','#cfe6ff','#ffffff','#cfe6ff','#ffffff','#ffffff','#ff9fbe'),
   W(0,'학교 가는 길','On the way to school',{top:42,sleeve:7,collar:8,bottom:2,bottomP:5,sock:3,shoe:11},'#17307d','#ffffff','#b3123c','#f7efe4','#17307d','#ffffff','#5e2f1e','#ffffff','#ffffff','#17307d'),
   W(0,'세일러 소풍','Sailor picnic',{top:17,sleeve:2,collar:5,deco:8,sock:2,shoe:2,hat:4,hatC:'#f0d293 #2358c8'},'#ffffff','#2358c8','#ffffff','#2358c8','#ffffff','#2358c8','#2358c8','#ffffff','#ffffff','#2358c8','#e0245e'),

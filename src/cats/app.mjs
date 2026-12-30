@@ -24,8 +24,8 @@ studio({
     return y<540?'wear/top':y<612?(l.bottom||!l.top?'wear/bottom':'wear/top'):'feet/shoe'
   },
   told(key,was,now) {
-    if ((key==='topP'||key==='outerP')&&now[key.slice(0,-1)]!==was[key.slice(0,-1)]) return ['무늬가 보이게 옷을 입혔어요.','Put clothes on so the pattern shows.']
-    if (key==='bottomP'&&now.bottom!==was.bottom) return ['무늬가 보이게 하의를 입혔어요.','Put a bottom on so the pattern shows.']
+    if ((key==='topP'||key==='outerP')&&now[key.slice(0,-1)]!==was[key.slice(0,-1)]) return ['무늬가 보이게 옷을 입혔어요.','Dressed the cat so the pattern shows.']
+    if (key==='bottomP'&&now.bottom!==was.bottom) return ['무늬가 보이게 하의를 입혔어요.','Added a bottom so the pattern shows.']
     if (key==='bottom'&&now.top!==was.top) return ['하의가 보이게 티셔츠로 갈아입었어요.','Changed into a tee so the bottom shows.']
     if (key==='charm'&&now.tail!==was.tail) return ['장식을 달 수 있게 꼬리가 생겼어요.','Grew a tail to hang it on.']
     if (key==='tail'&&now.charm!==was.charm) return ['꼬리가 없어서 꼬리 장식을 뺐어요.','Took the tail charm off, as there is no tail.']

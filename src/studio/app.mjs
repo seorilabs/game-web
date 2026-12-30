@@ -686,7 +686,7 @@ export function studio(kit) {
     const code=location.hash.match(/^#c=(.*)$/)?.[1]; if (code==null) return
     const guest=decode(code)
     if (guest) { asked=location.hash; return guestDialog(guest) }
-    history.replaceState(null,'',location.pathname+location.search); toast(n('링크가 잘렸거나 올바르지 않아요.','This link is broken or incomplete.'))
+    history.replaceState(null,'',location.pathname+location.search); toast(n('링크가 잘렸거나 이 게임의 링크가 아니에요.','This link is broken or belongs to another game.'))
   }
 
   // ---------- wiring ----------

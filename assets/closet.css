@@ -83,7 +83,7 @@ button:disabled,[aria-disabled="true"] { opacity:.38;cursor:default }
 [data-kind="scene"] .part img,[data-kind="effect"] #grid .part { min-height:112px }
 .part img { object-fit:cover }
 .part>.icon { width:34px;height:34px;margin:auto;opacity:.45 }
-.part span { padding:4px 4px 0;text-align:center }
+.part span { padding:4px 1px 0;text-align:center }
 .part[aria-pressed="true"] { background:var(--soft);box-shadow:inset 0 0 0 3px var(--pop) }
 .part[aria-pressed="true"] span { color:var(--soft-ink) }
 .four { display:flex;gap:3px;margin-top:4px }
