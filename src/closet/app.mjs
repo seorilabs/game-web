@@ -1,26 +1,26 @@
-// Debut Closet: the idol kit for the shared studio.
-import {studio} from '../studio/app.mjs'
+// Debut Closet: idols on a stage. This file only says what the shared studio should open with.
+import {studio} from './studio.mjs'
 import {doll} from './doll.mjs'
-import {fabric,PATTERNS} from './fabric.mjs'
-import * as backdrops from './backdrops.mjs'
+import {PATTERNS} from './fabric.mjs'
+import {collections} from './backdrops.mjs'
 import {SCENES} from './scene.mjs'
 import * as menu from './menu.mjs'
 import * as look from './look.mjs'
-import * as sets from './sets.mjs'
 import * as card from './card.mjs'
-import {covered} from './cover.mjs'
-import {open} from './store.mjs'
-import {words} from './words.mjs'
+import {OUTFITS,CONCEPTS,conceptOf} from './sets.mjs'
+import {PREFIX} from './store.mjs'
+import {WORDS as words} from './words.mjs'
 
 studio({
-  ...menu,...look,...sets,...card,id:'debut-closet',prefix:'seori:closet:',words,doll,fabric,PATTERNS,SCENES,backdrops,covered,open,
-  subs:{face:'eye',hair:'bangs',wear:'set',feet:'shoe',extra:'hat',pose:'arm',stage:'scene'},dressed:['wear','feet'],bare:{top:1},
-  portrait:{box:[182,108,236,236],look:{tilt:0,arm:0,itemR:0,itemL:0,wing:0}},shelf:[40,20,520,860],arrow:34,
-  hit:(x,y)=>x>150&&x<450&&y>40&&y<860,
-  zone:(x,y,l)=>y<170?'hair/bangs':y<350?(Math.abs(x-300)>112?'hair/back':y<285?'face/eye':'face/mouth'):y<520?'wear/top':y<700?(l.bottom||!l.top?'wear/bottom':'wear/top'):y<770?'feet/sock':'feet/shoe',
-  told(key,was,now) {
-    if (key==='bottom'&&now.top!==was.top) return ['하의가 보이게 티셔츠로 갈아입었어요.','Changed into a tee so the bottom shows.']
-    if (key==='arm'&&look.hides(now)&&!look.hides(was)) return ['이 포즈에서는 손에 든 물건이 가려져요.','This pose hides what the hand is holding.']
-    if (now.arm!==was.arm&&key!=='arm') return ['물건이 보이게 팔을 내렸어요.','Lowered the arms so the prop shows.']
+  ...menu,...look,...card,id:'debut-closet',words,doll,PATTERNS,collections,SCENES,OUTFITS,CONCEPTS,conceptOf,
+  store:{prefix:PREFIX,concepts:CONCEPTS,freshShow:look.freshShow,cleanShow:look.cleanShow,cleanLook:look.cleanLook},
+  // The slot each tab opens on, and what a new member draws by chance before the outfit.
+  subs:{face:'eye',hair:'bangs',wear:'set',feet:'shoe',extra:'hat',pose:'arm',stage:'scene'},newcomer:['face','hair','extra','pose'],
+  figure:{
+    // portrait: left, top and size of the head shot. arrow: height of the mark over the chosen member, in the color mark. shelf: how a saved look is moved into its picture.
+    portrait:[182,108,236],plain:{tilt:0,arm:0,itemR:0,itemL:0,wing:0},arrow:34,shelf:'-40 -20',mark:'#d6336c',
+    inside:(x,y)=>x>150&&x<450&&y>40&&y<860,
+    // Tapping a part of the body opens the tab that dresses it.
+    part:(x,y,l)=>y<170?'hair/bangs':y<350?(Math.abs(x-300)>112?'hair/back':y<285?'face/eye':'face/mouth'):y<520?'wear/top':y<700?(l.bottom||!l.top?'wear/bottom':'wear/top'):y<770?'feet/sock':'feet/shoe'
   }
 })

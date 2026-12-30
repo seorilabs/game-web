@@ -1,27 +1,30 @@
-// Cat Atelier: the cat kit for the shared studio.
-import {studio} from '../studio/app.mjs'
+// Cat Atelier: cats in clothes. This file only says what the shared studio should open with.
+import {studio} from '../closet/studio.mjs'
 import {doll,lowered} from './doll.mjs'
-import {fabric,PATTERNS} from './fabric.mjs'
+import {PATTERNS} from './fabric.mjs'
 import {SCENES} from './scene.mjs'
 import * as menu from './menu.mjs'
 import * as look from './look.mjs'
-import * as sets from './sets.mjs'
 import * as card from './card.mjs'
-import {covered} from './cover.mjs'
-import {open} from './store.mjs'
-import {words} from './words.mjs'
+import {OUTFITS,CONCEPTS,COLLECTIONS as collections,conceptOf} from './sets.mjs'
+import {COVERS as covers} from './cover.mjs'
+import {PREFIX} from './store.mjs'
+import {WORDS as words} from './words.mjs'
 
 studio({
-  ...menu,...look,...sets,...card,id:'cat-atelier',prefix:'seori:cats:',words,doll,fabric,PATTERNS,SCENES,covered,open,
-  subs:{cat:'breed',face:'eye',wear:'set',feet:'shoe',extra:'hat',pose:'arm',stage:'scene'},dressed:['wear','feet'],
-  portrait:{box:[106,2,388,388],look:{tilt:0,arm:0,leg:0,build:0,itemR:0,itemL:0,wing:0,seat:0,pal:0}},shelf:[60,-40,480,794],arrow:-26,
-  hit:(x,y)=>x>130&&x<490&&y>0&&y<720,
-  zone(x,down,l) {
-    const y=down-lowered(l), side=Math.abs(x-300)
-    if (y<176) return y>30&&side>58?'cat/ear':'extra/hat'
-    if (y<356) return y<270?'face/eye':side>96?'face/whisker':'face/mouth'
-    if (x>425&&y>380&&y<660) return 'cat/tail'
-    return y<540?'wear/top':y<612?(l.bottom||!l.top?'wear/bottom':'wear/top'):'feet/shoe'
+  ...menu,...look,...card,id:'cat-atelier',words,doll,PATTERNS,SCENES,OUTFITS,CONCEPTS,conceptOf,covers,collections,
+  store:{prefix:PREFIX,concepts:CONCEPTS,freshShow:look.freshShow,cleanShow:look.cleanShow,cleanLook:look.cleanLook},
+  subs:{cat:'breed',face:'eye',wear:'set',feet:'shoe',extra:'hat',pose:'arm',stage:'scene'},newcomer:['cat','face','extra','pose'],
+  figure:{
+    portrait:[106,2,388],plain:{tilt:0,arm:0,leg:0,build:0,itemR:0,itemL:0,wing:0,seat:0,pal:0},arrow:-26,shelf:'-40 60',mark:'#d6336c',
+    inside:(x,y)=>x>130&&x<490&&y>0&&y<720,
+    part(x,down,l) {
+      const y=down-lowered(l), side=Math.abs(x-300)
+      if (y<176) return y>30&&side>58?'cat/ear':'extra/hat'
+      if (y<356) return y<270?'face/eye':side>96?'face/whisker':'face/mouth'
+      if (x>425&&y>380&&y<660) return 'cat/tail'
+      return y<540?'wear/top':y<612?(l.bottom||!l.top?'wear/bottom':'wear/top'):'feet/shoe'
+    }
   },
   told(key,was,now) {
     if ((key==='topP'||key==='outerP')&&now[key.slice(0,-1)]!==was[key.slice(0,-1)]) return ['무늬가 보이게 옷을 입혔어요.','Dressed the cat so the pattern shows.']

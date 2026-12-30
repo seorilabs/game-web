@@ -1,6 +1,6 @@
 // The cat under the clothes: skeleton poses, build, paws, ears and tails. One 600 wide space, middle at 300, feet at 760.
-import {CX,Strip,shape,stroke,half,dot,oval,place,heart,both,pt,through,n} from '../studio/shape.mjs'
-import {mix,lum,line,lite,shade} from '../studio/color.mjs'
+import {CX,Strip,shape,stroke,half,dot,oval,place,heart,both,pt,through,n} from '../closet/shape.mjs'
+import {mix,lum,line,lite,shade} from '../closet/color.mjs'
 
 export const GROUND=694, NECK=352
 // Everything under the chest is shorter than it was first drawn: a big head on a small body reads as a kitten.

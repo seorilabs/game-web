@@ -1,9 +1,13 @@
 // Head wear, jewellery, hand props, bags, wings and belts. Each takes two colors.
-import {CX,shape,stroke,dot,oval,through,n,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union,Strip} from '../studio/shape.mjs'
+import {CX,shape,stroke,dot,oval,through,n,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union,Strip,both0} from './shape.mjs'
 import {line,shade,lite,crease} from './color.mjs'
-import {GOLD,SILVER,INK,X,none,pearl,gem,both0} from '../studio/props.mjs'
+export {ITEMS} from './items.mjs'
 
-export {ITEMS} from '../studio/props.mjs'
+const GOLD='#f0c24b', SILVER='#d5d9e6', INK='#3a2440'
+const X = (ko,en,f=()=>'',o={}) => ({name:[ko,en],f,...o})
+const none = X('없음','None',()=>'',{none:1})
+const pearl=(x,y,r)=>dot(x,y,r,'#fffaf2',' stroke="#b9a9b8" stroke-width="1.3"')+dot(x-r*.3,y-r*.3,r*.3,'#fff')
+const gem=(x,y,r,c)=>shape(star(x,y,r,.72,4),c,line(c),1.6)+shape(star(x-r*.12,y-r*.15,r*.42,.7,4),lite(c,.65))
 
 // ---------- hats ----------
 const crown='C186 118 232 66 300 66C368 66 414 118 418 176'
@@ -75,7 +79,6 @@ export const PINS = [
   X('종이비행기 핀','Plane clip',(a,b)=>shape('M173 150L245 105 228 169 207 151 235 118 198 147Z',a,line(a))+stroke('M213 149L222 155',b,5)+shape(heart(185,171,10),b,line(b))),
   X('불가사리 핀','Starfish clip',(a,b)=>shape(star(390,148,37,.42,5,13),a,line(a))+pearl(390,148,8)+[0,1,2].map(i=>dot(370-i*10,162+i*5,4,b)).join(''))
 ]
-
 // ---------- animal ears and horns ----------
 export const EARS = [
   none,

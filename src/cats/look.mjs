@@ -1,7 +1,7 @@
 // The state of a cat: which part and color sits in every slot, how it is checked, packed into a link and shuffled.
 // Lists and fields are append-only. Reordering or removing an entry would change looks people already shared.
 import {PALETTE,COATS as FURS_COLORS,EYES as EYE_COLORS,NOSES as NOSE_COLORS} from './color.mjs'
-import {looks} from '../studio/looks.mjs'
+import {wardrobe,upTo,from} from '../closet/state.mjs'
 import {ARMS,LEGS,TILTS,BUILDS,EARS,TAILS,skeleton} from './body.mjs'
 import {COATS,WHITES,MITTS} from './coat.mjs'
 import {HEADS,FURS,EYES,PUPILS,LASHES,BROWS,NOSES,MOUTHS,WHISKERS,CHEEKS,MARKS,TUFTS} from './face.mjs'
@@ -47,9 +47,9 @@ export const LOOK = {
 export const SET = {scene:[SCENES,3],sceneA:[null,'#ffd9e4'],sceneB:[null,'#8fc1ff'],effect:[EFFECTS,0],effectA:[null,'#ff9fbe'],effectB:[null,'#ffffff'],
   frame:[FRAMES,1],frameA:[null,'#ff9fbe'],frameB:[null,'#8a63f0'],formation:[FORMATIONS,0]}
 
-export {MAX_MEMBERS,NAME_MAX,letters,cleanName,checksum} from '../studio/looks.mjs'
-// A version of its own, so a link made in the other dress-up game is refused instead of opening as a random cat.
-export const {cleanLook,cleanSet,freshShow,cleanShow,encode,decode,partCount,shapeCount} = looks({LOOK,SET,VERSION:101,KNOWN:[...new Set([...PALETTE,...FURS_COLORS,...EYE_COLORS,...NOSE_COLORS])]})
+export {MAX_MEMBERS,NAME_MAX,letters,cleanName,checksum} from '../closet/state.mjs'
+// A version of its own, so a link made in another dress-up game is refused instead of opening as a random cat.
+export const {cleanLook,cleanSet,freshShow,cleanShow,encode,decode,partCount,shapeCount} = wardrobe({LOOK,SET,version:101,known:[...PALETTE,...FURS_COLORS,...EYE_COLORS,...NOSE_COLORS]})
 
 // ---------- color schemes ----------
 const C = (ko,en,...c) => ({name:[ko,en],c})
@@ -126,7 +126,6 @@ export const GROUPS = {
 }
 // How often a slot is filled at all. Everything at once would bury the cat.
 const ODDS={white:.5,mitt:.45,build:.5,fur:.4,tuft:.25,lash:.35,brow:.3,mark:.2,cheek:.8,collar:.6,deco:.55,outer:.35,sock:.4,hat:.4,pin:.3,glasses:.18,neck:.55,glove:.18,itemR:.4,itemL:.1,bag:.18,wing:.14,charm:.2,pal:.35,seat:.22,effect:.5,leg:.6,tilt:.5}
-const upTo=(r,n)=>Math.floor(r()*n), from=(r,a)=>a[upTo(r,a.length)]
 export function shuffle(show, groups, r=Math.random) {
   const old=show.members[show.at].look, c=from(r,SCHEMES).c, tones=tint(old,c), next={...old}, set={...show.set}
   for (const g of groups) for (const k of GROUPS[g]) {

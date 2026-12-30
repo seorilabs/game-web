@@ -1,7 +1,5 @@
 // What can lie on top of a part, the cheapest to take off first: [slot, value that clears it, why, button] or a place to go instead.
-import {finder} from '../studio/cover.mjs'
-
-const COVERS = [
+export const COVERS = [
   ['arm',0,['지금 포즈에 가려져요','This pose hides it'],['앞발 내리기','Lower the paws']],
   ['seat',0,['앉은 곳에 가려져요','The seat covers this'],['내려오기','Step out']],
   ['outer',0,['겉옷에 가려져요','The outerwear covers this'],['겉옷 벗기','Take it off']],
@@ -24,4 +22,3 @@ const COVERS = [
   ['fur',0,['갈기에 가려져요','The mane covers this'],['짧은 털로','Use short fur']],
   ['tail',0,['지금 꼬리로는 보이지 않아요','This tail hides it'],['물음표 꼬리로','Use the question mark tail']]
 ]
-export const covered = finder(COVERS)

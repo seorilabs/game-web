@@ -1,5 +1,5 @@
 // How a cat stands in a room and on a card, and which paper pieces a look falls apart into.
-import {cards} from '../studio/card.mjs'
+import {camera} from '../closet/camera.mjs'
 import {doll} from './doll.mjs'
 import {SCENES,EFFECTS,FRAMES} from './scene.mjs'
 
@@ -10,11 +10,6 @@ const LINES=[
   (i,c)=>{ const back=c>4?2:c>2?1:0, front=c-back; return i<back?[(i-(back-1)/2)*350,280,1]:[(i-back-(front-1)/2)*350,0,1] },
   (i,c)=>[(i-(c-1)/2)*225,(i%2)*210,1]
 ]
-// Paws rest at y 694 and the tallest hats reach y -50. A friend or a seat goes below the floor line, and a tail to the side, so pictures keep room for them.
-const figure={ground:700,tall:750,wide:[600,620],cut:.9,lines:LINES,face:[238,160],base:[214,-8,172,46],page:'Cat Atelier · game.seorilabs.com',
-  // The head is measured closer, as its parts are small.
-  close:[88,-60,424,470],full:[-70,-70,740,850],near:item=>item.box[3]<=424&&item.box[1]<215}
-
 const off=(look,keys)=>({...look,...Object.fromEntries(keys.map(k=>[k,0]))})
 const HEADWEAR=['hat','pin','glasses'], BACK=['wing'], HAND=['itemR','itemL','bag'], NECK=['neck'], SEAT=['seat'], PAL=['pal'], TINY=['glove','charm']
 export function pieces(look) {
@@ -31,5 +26,8 @@ export function pieces(look) {
   ].filter(Boolean)
 }
 
-export {sheet,pack,FORMATS} from '../studio/card.mjs'
-export const {spots,compose,footOf,cardSvg,changed,cardPng,paperPng} = cards({doll,SCENES,EFFECTS,FRAMES,figure,pieces})
+export {sheet,pack,FORMATS} from '../closet/camera.mjs'
+// Paws rest at y 694 and the tallest hats reach y -50. A friend or a seat goes below the floor line, and a tail to the side, so pictures keep room for them.
+// The head is measured closer, as its parts are small.
+export const {spots,compose,footOf,cardSvg,changed,cardPng,paperPng} = camera({doll,SCENES,EFFECTS,FRAMES,pieces,credit:'Cat Atelier · game.seorilabs.com',
+  size:{ground:700,tall:750,alone:600,each:620,cut:.9,gap:1,lines:LINES,face:[238,160],near:[88,-60,424,470,424],stand:[214,172]}})

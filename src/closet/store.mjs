@@ -1,6 +1,8 @@
-import {store} from '../studio/store.mjs'
+// Where Debut Closet keeps its groups, looks and stamps.
+import {vault} from './vault.mjs'
 import {freshShow,cleanShow,cleanLook} from './look.mjs'
 import {CONCEPTS} from './sets.mjs'
+export {LOOK_MAX} from './vault.mjs'
 
-export {LOOK_MAX} from '../studio/looks.mjs'
-export const open = store({prefix:'seori:closet:',CONCEPTS,freshShow,cleanShow,cleanLook})
+export const PREFIX='seori:closet:'
+export const open=box=>vault(box,{prefix:PREFIX,concepts:CONCEPTS,freshShow,cleanShow,cleanLook})

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "1063b61d0872ab41a6726bafa56b6bf6c7117992",
+  "changedFeatures": ["lizard-closet", "debut-closet", "home"],
+  "environments": ["dev"],
+  "redesign": true,
+  "foundationRerun": true,
+  "floorOverrides": [],
+  "release": { "markets": ["web"], "until": "public" }
+}

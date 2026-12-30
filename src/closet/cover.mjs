@@ -1,6 +1,5 @@
-// What can lie on top of a part, the cheapest to take off first: [slot, value that clears it, why, button] or a place to go instead.
-import {finder} from '../studio/cover.mjs'
-
+// Finds out whether the part in hand can be seen, from the drawing itself rather than from a list of known cases,
+// so a part added later explains itself too.
 const COVERS = [
   ['arm',0,['지금 포즈에 가려져요','This pose hides it'],['팔 내리기','Lower the arms']],
   ['outer',0,['겉옷에 가려져요','The outerwear covers this'],['겉옷 벗기','Take it off']],
@@ -23,4 +22,27 @@ const COVERS = [
   ['shoe',0,['신발에 가려져요','The shoes cover this'],['신발 벗기','Take them off']],
   ['sock',0,['양말에 가려져요','The socks cover this'],['양말 벗기','Take them off']]
 ]
-export const covered = finder(COVERS)
+const LOUD={A:'#00c853',B:'#aa00ff',Color:'#00c853'}
+// changed(a,b,item) → how many pixels differ between two looks. Resolves to the same shape as hidden() in menu.mjs, or null.
+// covers: what may lie on top, as [slot, value without it, text, action, where to go instead].
+export async function covered(item, look, changed, covers=COVERS) {
+  const key=item.key, v=look[key], empty=i=>['없음','한 가지 색'].includes(item.list[i].name[0])
+  if (!item.box||!item.list||key==='tuck'||empty(v)) return null
+  // The part is painted in loud colors first, so white gloves on a white sleeve still count as seen.
+  const base={...look}, other=v?0:1
+  for (const [s,c] of Object.entries(LOUD)) if (key+s in base) base[key+s]=c
+  const seen=fixes=>{ const l={...base,...Object.fromEntries(fixes.map(c=>[c[0],c[1]]))}; return changed(l,{...l,[key]:other},item) }
+  const list=covers.filter(([k,to])=>k!==key&&look[k]!==to), now=await seen([]), full=await seen(list), clear=n=>n>=Math.max(6,full*.08)
+  if (clear(now)||!clear(full)) return null
+  let found
+  for (const c of list) if (clear(await seen([c]))) { found=c; break }
+  // Two things on top of each other: add them up until the part shows, then drop those that made no difference.
+  if (!found) {
+    const pile=[]
+    for (const c of list) { pile.push(c); if (clear(await seen(pile))) break }
+    for (const c of pile.slice(0,-1)) { const less=pile.filter(x=>x!==c); if (clear(await seen(less))) pile.splice(pile.indexOf(c),1) }
+    found=pile[0]
+  }
+  const [clearKey,value,text,action,go]=found
+  return go?{text,go}:{text,clear:clearKey,value,action}
+}

@@ -1,17 +1,18 @@
 // Everything stays in this browser: the group being styled, saved looks and concept stamps.
-import {MAX_MEMBERS,LOOK_MAX,cleanName} from './looks.mjs'
+import {MAX_MEMBERS,cleanName} from './state.mjs'
 
+export const LOOK_MAX=40
 const read=(box,k)=>{ try { return JSON.parse(box.getItem(k)) } catch { return null } }
 const write=(box,k,v)=>{ try { box.setItem(k,JSON.stringify(v)); return true } catch { return false } }
 const valid=v=>Array.isArray(v?.show?.members)&&v.show.members.length>0&&v.show.members.length<=MAX_MEMBERS&&v.show.members.every(m=>m?.look&&typeof m.look==='object')
 
-// prefix: where this game keeps its things in the browser. NOW is the single group kept before there were several.
 // One record per stage. A delayed save must match the version this tab actually opened.
 // Keep unsaved changes in this tab if browser storage is unavailable or full.
-export const store = ({prefix,CONCEPTS,freshShow,cleanShow,cleanLook}) => function open(box) {
-  const known=new Set(CONCEPTS.map(c=>c.id)), NOW=prefix+'now:v1', LOOKS=prefix+'looks:v1', STAMPS=prefix+'stamps:v1', ACTIVE=prefix+'active:v2', TEAM=prefix+'team:v2:'
+// prefix names the game, so two games in one browser never touch each other's keys.
+export function vault(box, {prefix,concepts,freshShow,cleanShow,cleanLook}) {
+  const NOW=prefix+'now:v1', LOOKS=prefix+'looks:v1', STAMPS=prefix+'stamps:v1', ACTIVE=prefix+'active:v2', TEAM=prefix+'team:v2:'
+  const known=new Set(concepts.map(c=>c.id)), temporary=new Map()
   const state=v=>({show:cleanShow(v.show),locks:Array.isArray(v.locks)?v.locks.filter(k=>typeof k==='string'):[],concept:known.has(v.concept?.id)&&Number.isInteger(v.concept.day)?v.concept:null})
-  const temporary=new Map()
   function raw(id) { try { return box.getItem(TEAM+id) } catch { return null } }
   function get(id) {
     if (temporary.has(id)) {

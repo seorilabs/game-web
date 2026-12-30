@@ -1,6 +1,6 @@
 // Head shapes, fur lengths and everything on the face. The head is about 300 wide around 300 236.
-import {CX,shape,stroke,dot,oval,place,heart,star,sparkle,flower,both,mirror,n,pt} from '../studio/shape.mjs'
-import {mix,lum,lite,shade,line,contrast} from '../studio/color.mjs'
+import {CX,shape,stroke,dot,oval,place,heart,star,sparkle,flower,both,mirror,n,pt} from '../closet/shape.mjs'
+import {mix,lum,lite,shade,line,contrast} from '../closet/color.mjs'
 import {rim,pelt} from './body.mjs'
 import {WHITES} from './coat.mjs'
 

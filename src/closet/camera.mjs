@@ -1,14 +1,22 @@
 // Places members on a scene and turns the result into files: photo card, group poster, cut-out PNG and paper doll sheet.
+// Shared by every dress-up game: each brings its figure, its scenes and how large the figure is.
+import {prepare} from './backdrops.mjs'
 import {n} from './shape.mjs'
 import {line} from './color.mjs'
-import {letters} from './looks.mjs'
+import {letters} from './state.mjs'
 
+// Offsets in figure units: [x, how far back, size]. Farther members are drawn first.
+const LINES=[
+  (i,c)=>[(i-(c-1)/2)*250,(i+(c%2?1:0))%2*132,1],
+  (i,c)=>[(i-(c-1)/2)*300,0,1],
+  (i,c)=>{ const d=Math.abs(i-(c-1)/2); return [(i-(c-1)/2)*250,Math.floor(d+.1)*74,1.06-d*.05] },
+  (i,c)=>{ const back=c>4?2:c>2?1:0, front=c-back; return i<back?[(i-(back-1)/2)*300,240,1]:[(i-back-(front-1)/2)*300,0,1] },
+  (i,c)=>[(i-(c-1)/2)*200,(i%2)*204,1]
+]
 const safe=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`)
 const FONT="system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif"
 const wide=s=>letters(s).reduce((k,c)=>k+(c.codePointAt(0)>0x2e7f?1:.62),0)
-
 export const sheet = (vw,vh,inner,w,h) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(vw)} ${n(vh)}"${w?` width="${w}" height="${h}"`:''}>${inner}</svg>`
-
 
 // Card sizes follow a real 55 × 85 mm photo card; the poster is 4:3 so it fits a feed and an A4 print.
 export const FORMATS = {
@@ -40,19 +48,17 @@ export function pack(list, s, [W,H]=PAGE, head=170) {
   return out
 }
 
-// doll draws one character in its own space, 600 wide with the middle at 300. figure says how it stands there:
-//   ground: where the feet rest; tall: ground minus the highest point; wide: width of one alone and of one in a group
-//   lines: formations as [x, how far back, size] in figure units; face: [center y, radius] kept free of effects
-//   close and full: crops [x, y, w, h] for comparing two looks; near(item): whether to compare the close crop
-//   cut: where the feet stand on the cut-out, when things reach below them
-//   base: the paper stand under the feet [x, y offset, width, height]; page: what the sheet is signed with
-export function cards({doll,SCENES,EFFECTS,FRAMES,figure,pieces,prepare=async()=>{}}) {
-  // Farther members are drawn first.
+// size: ground, where the shoes rest; tall, from there to the tip of the tallest hat, which has to fit above the floor line;
+// alone and each, the width one figure needs by itself and in a group; gap and back, how far apart a group stands sideways and in depth; face, its height and the radius effects
+// keep clear; near, the crop that measures head parts and the tallest thumbnail it is for; stand, the paper foot that is folded back.
+// A figure that stands differently may bring lines, its own places in a group, and cut, how low it stands on the cut-out.
+export function camera({doll,SCENES,EFFECTS,FRAMES,pieces,size,credit}) {
   function spots(count, formation, w, h, foot=.93, side=0) {
-    const raw=[...Array(count).keys()].map(i=>count>1?figure.lines[formation](i,count):[0,0,1]), high=Math.max(...raw.map(r=>r[1]+figure.tall*r[2])), wide=Math.max(...raw.map(r=>Math.abs(r[0])*2+figure.wide[count===1?0:1]*r[2]))
+    const raw=[...Array(count).keys()].map(i=>count>1?(size.lines??LINES)[formation](i,count).map((v,k)=>v*[size.gap,size.back??1,1][k]):[0,0,1]), high=Math.max(...raw.map(r=>r[1]+size.tall*r[2])), wide=Math.max(...raw.map(r=>Math.abs(r[0])*2+(count===1?size.alone:size.each)*r[2]))
     const s=Math.min((w-side*2)/wide,h*(foot-.012)/high)
-    return raw.map(([x,back,k],i)=>({i,back,s:s*k,x:w/2+x*s-300*s*k,y:h*foot-back*s-figure.ground*s*k})).sort((a,b)=>b.back-a.back)
+    return raw.map(([x,back,k],i)=>({i,back,s:s*k,x:w/2+x*s-300*s*k,y:h*foot-back*s-size.ground*s*k})).sort((a,b)=>b.back-a.back)
   }
+
   function plate(w,h,frame,set,name,group) {
     if (!name&&!group) return ''
     const ink=frame.ink??line(set.frameA), u=Math.min(w,h*.75), room=w*.8
@@ -64,14 +70,15 @@ export function cards({doll,SCENES,EFFECTS,FRAMES,figure,pieces,prepare=async()=
   // opt: w, h, id, all (every member), frame (card border and names), foot (where the shoes stand, as a share of the height), side (space kept free left and right)
   function compose(show, {w,h,id,all=false,frame=false,foot,side,bare=false}) {
     const s=show.set, people=all?show.members:[show.members[show.at]], at=spots(people.length,all?s.formation:0,w,h,foot,side)
-    const faces=at.map(p=>[p.x+300*p.s,p.y+figure.face[0]*p.s,figure.face[1]*p.s]), fx=EFFECTS[s.effect], card=FRAMES[s.frame]
+    const faces=at.map(p=>[p.x+300*p.s,p.y+size.face[0]*p.s,size.face[1]*p.s]), fx=EFFECTS[s.effect], card=FRAMES[s.frame]
     const glow=bare?'':fx.f(w,h,s.effectA,s.effectB,faces), edge=frame?card.f(w,h,s.frameA,s.frameB,id+'f',Math.min(w,h*.75)):''
     const cast=at.map(p=>`<g transform="translate(${n(p.x)} ${n(p.y)}) scale(${p.s.toFixed(4)})">${doll(people[p.i].look,{id:id+'m'+p.i})}</g>`).join('')
     return {at,svg:(bare?'':SCENES[s.scene].f(w,h,s.sceneA,s.sceneB,id+'s'))+(fx.behind?glow:'')+(card.under?edge:'')+cast+(fx.behind?'':glow)+(card.under?'':edge)
       +(frame?plate(w,h,card,s,all?'':people[0].name,show.group):'')}
   }
+
   // Shoes stand clear of the names and of a frame with a deep lower edge, so two lines of text lift the figure a little.
-  const footOf = (show, kind) => kind==='cut'?figure.cut??.97:Math.min(FRAMES[show.set.frame].floor??1,kind==='card'&&show.group&&show.members[show.at].name?.868:.9)
+  const footOf = (show, kind) => kind==='cut'?size.cut??.97:Math.min(FRAMES[show.set.frame].floor??1,kind==='card'&&show.group&&show.members[show.at].name?.868:.9)
   function cardSvg(show, kind, id='c') {
     const f=FORMATS[kind], all=kind==='poster', bare=kind==='cut'
     return sheet(f.vw,f.vh,compose(show,{w:f.vw,h:f.vh,id,all,frame:!bare,bare,foot:footOf(show,kind)}).svg,f.w,f.h)
@@ -80,7 +87,7 @@ export function cards({doll,SCENES,EFFECTS,FRAMES,figure,pieces,prepare=async()=
   // How many pixels differ between two looks, drawn small. The head is measured closer, as its parts are.
   let slate
   async function changed(a, b, item) {
-    const [x,y,w,h]=figure.near(item)?figure.close:figure.full, k=200/w, g=slate??=canvas(200,260).getContext('2d',{willReadFrequently:true})
+    const [x,y,w,h]=item.box[3]<=size.near[4]&&item.box[1]<220?size.near:[-90,-50,780,960], k=200/w, g=slate??=canvas(200,260).getContext('2d',{willReadFrequently:true})
     const [p,q]=await Promise.all([a,b].map(async(l,i)=>picture(sheet(w,h,`<g transform="translate(${-x} ${-y})">${doll(l,{id:'z'+i})}</g>`,w*k,h*k))))
     const read=img=>{ g.clearRect(0,0,200,260); g.drawImage(img,0,0,w*k,h*k); return g.getImageData(0,0,200,260).data }, c=read(p), d=read(q)
     let n=0
@@ -122,13 +129,13 @@ export function cards({doll,SCENES,EFFECTS,FRAMES,figure,pieces,prepare=async()=
       b.drawImage(img,0,0,base.width,base.height)
       b.fillStyle='#000'
       for (const [x,y] of p.tabs) b.fillRect(ox+x*s-15*s,oy+y*s-22*s,30*s,34*s)
-      if (p.key==='body') b.fillRect(ox+figure.base[0]*s,oy+(p.y+p.h+figure.base[1])*s,figure.base[2]*s,figure.base[3]*s)
+      if (p.key==='body') b.fillRect(ox+size.stand[0]*s,oy+(p.y+p.h-8)*s,size.stand[1]*s,46*s)
       const ring=(r,color)=>{ const c=canvas(w,h), t=c.getContext('2d'); for (let i=0;i<28;i++) t.drawImage(base,Math.cos(i*Math.PI/14)*r,Math.sin(i*Math.PI/14)*r); t.drawImage(base,0,0); t.globalCompositeOperation='source-in'; t.fillStyle=color; t.fillRect(0,0,w,h); return c }
       const dx=Math.round(p.px-e), dy=Math.round(p.py-e-30*s)
       g.drawImage(ring(11,CUT),dx,dy); g.drawImage(ring(8.6,'#ffffff'),dx,dy); g.drawImage(img,dx,dy)
-      if (p.key==='body') { g.strokeStyle=CUT; g.lineWidth=2; g.setLineDash([9,7]); g.beginPath(); g.moveTo(dx+ox+(figure.base[0]-2)*s,dy+oy+(p.y+p.h+4)*s); g.lineTo(dx+ox+(figure.base[0]+figure.base[2]+2)*s,dy+oy+(p.y+p.h+4)*s); g.stroke(); g.setLineDash([]) }
+      if (p.key==='body') { g.strokeStyle=CUT; g.lineWidth=2; g.setLineDash([9,7]); g.beginPath(); g.moveTo(dx+ox+(size.stand[0]-2)*s,dy+oy+(p.y+p.h+4)*s); g.lineTo(dx+ox+(size.stand[0]+size.stand[1]+2)*s,dy+oy+(p.y+p.h+4)*s); g.stroke(); g.setLineDash([]) }
     }
-    g.font=`500 22px ${FONT}`; g.fillStyle='#8a7f9a'; g.textAlign='right'; g.fillText(figure.page,PAGE[0]-MARGIN,PAGE[1]-34)
+    g.font=`500 22px ${FONT}`; g.fillStyle='#8a7f9a'; g.textAlign='right'; g.fillText(credit,PAGE[0]-MARGIN,PAGE[1]-34)
     return blob(page)
   }
   return {spots,compose,footOf,cardSvg,changed,cardPng,paperPng}

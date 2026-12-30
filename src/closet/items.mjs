@@ -1,16 +1,11 @@
-// Things to hold, and the small pieces other accessories are built from. Each takes two colors.
-// ITEMS is append-only. A game that uses only some of them picks by number, never the whole list.
-import {shape,stroke,dot,oval,star,heart,sparkle,flower,bow,rect,place,union} from './shape.mjs'
+// Things to hold, shared by every closet game. The grip is at 0,0 and up is -y.
+import {shape,stroke,dot,oval,star,heart,sparkle,flower,bow,rect,place,union,both0} from './shape.mjs'
 import {line,shade,lite,crease} from './color.mjs'
 
-export const GOLD='#f0c24b', SILVER='#d5d9e6', INK='#3a2440'
+export const GOLD='#f0c24b', INK='#3a2440'
 export const X = (ko,en,f=()=>'',o={}) => ({name:[ko,en],f,...o})
 export const none = X('없음','None',()=>'',{none:1})
 export const pearl=(x,y,r)=>dot(x,y,r,'#fffaf2',' stroke="#b9a9b8" stroke-width="1.3"')+dot(x-r*.3,y-r*.3,r*.3,'#fff')
-export const gem=(x,y,r,c)=>shape(star(x,y,r,.72,4),c,line(c),1.6)+shape(star(x-r*.12,y-r*.15,r*.42,.7,4),lite(c,.65))
-export const both0 = s => s+`<g transform="scale(-1 1)">${s}</g>`
-
-// ---------- things to hold. Grip is at 0,0 and up is -y ----------
 const stick=(c,y0,y1,w=6)=>stroke(`M0 ${y0}V${y1}`,line(c),w+3)+stroke(`M0 ${y0}V${y1}`,c,w)
 export const ITEMS = [
   none,

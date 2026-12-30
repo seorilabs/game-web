@@ -1,8 +1,8 @@
 // Clothes, socks and shoes, cut for a small round body: shoulders at y 358, hips at 528, hems above the paws at 650.
 // Every list is append-only, because shared links hold the numbers.
-import {CX,shape,stroke,dot,oval,half,n,pt,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union} from '../studio/shape.mjs'
-import {line,shade,lite,mix,crease,lum} from '../studio/color.mjs'
-import {GOLD,SILVER,INK,pearl,gem} from '../studio/props.mjs'
+import {CX,shape,stroke,dot,oval,half,n,pt,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union} from '../closet/shape.mjs'
+import {line,shade,lite,mix,crease,lum} from '../closet/color.mjs'
+import {GOLD,SILVER,INK,pearl,gem} from './craft.mjs'
 import {armWidth,legWidth} from './body.mjs'
 
 const N = (ko,en,o={}) => ({name:[ko,en],...o})

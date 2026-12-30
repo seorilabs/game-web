@@ -5,7 +5,7 @@ import {hair} from './hair.mjs'
 import {fabric} from './fabric.mjs'
 import * as W from './wear.mjs'
 import * as X from './extras.mjs'
-import {place} from '../studio/shape.mjs'
+import {place} from './shape.mjs'
 
 let serial=0
 export function doll(look, {id='d'+(++serial),parts}={}) {

@@ -32,10 +32,13 @@ def first(new, name):
     expect(p.locator('#view svg')).to_be_visible()
     drawn(p); layout(p, 'phone')
     capture(p, name+'-cats-first')
+    # No name, word or icon the shared screen asks for is missing.
+    assert 'undefined' not in p.locator('body').inner_text()
+    assert p.locator('#tabs button svg.icon').count() == p.locator('#tabs button').count() == 7
     size = p.evaluate("performance.getEntriesByType('resource').reduce((a,r)=>a+r.decodedBodySize,0)")
     assert size < 470_000, size
-    # Nothing outside this site is asked for, and nothing of the other game is loaded.
-    assert p.evaluate("performance.getEntriesByType('resource').every(r=>new URL(r.name).origin===location.origin&&!r.name.includes('/src/closet/')&&!r.name.includes('/assets/closet/'))")
+    # Nothing outside this site is asked for, and no picture or drawing of the other games is loaded.
+    assert p.evaluate("performance.getEntriesByType('resource').every(r=>new URL(r.name).origin===location.origin&&!/\\/src\\/lizard\\/|\\/src\\/closet\\/(hair|face|wear)|\\/assets\\/closet\\//.test(r.name))")
 
     # An outfit dresses the cat and leaves the cat itself alone. A breed does the opposite.
     old = me(p)
@@ -147,9 +150,9 @@ def lists(new, name):
     expect(p.locator('#hint')).to_be_hidden()
 
     # On a plain cat no list claims that something is covered, and a covered part names what lies on it.
-    p.evaluate("""async()=>{ const {LOOK,freshShow}=await import('/src/cats/look.mjs'), {TABS,hidden}=await import('/src/cats/menu.mjs'), {covered}=await import('/src/cats/cover.mjs'), {changed}=await import('/src/cats/card.mjs')
+    p.evaluate("""async()=>{ const {LOOK,freshShow}=await import('/src/cats/look.mjs'), {TABS,hidden}=await import('/src/cats/menu.mjs'), {COVERS}=await import('/src/cats/cover.mjs'), {covered}=await import('/src/closet/cover.mjs'), {changed}=await import('/src/cats/card.mjs')
       const base=freshShow().members[0].look, items=TABS.flatMap(t=>t.items), at=(k,en)=>{ const i=LOOK[k][0].findIndex(o=>o.name[1]===en); if (i<0) throw new Error(k+' '+en); return i }
-      const why=async(k,look)=>{ const it=items.find(i=>i.key===k); return hidden(it,look)??await covered(it,look,changed) }
+      const why=async(k,look)=>{ const it=items.find(i=>i.key===k); return hidden(it,look)??await covered(it,look,changed,COVERS) }
       for (const i of items) if (LOOK[i.key]&&!i.needs) { const w=await why(i.key,base); if (w) throw new Error('false alarm '+i.key+' '+w.text[1]) }
       for (const [k,part,fix,...on] of [['tuft','Mohawk','hat',['hat','Beanie']],['sock','Ankle socks','shoe',['shoe','Rain boots']],['shoe','Rain boots','seat',['seat','Cardboard box'],['leg','Sitting']],['mitt','Long socks','seat',['seat','Bubble bath']]]) {
         const look={...base,[k]:at(k,part)}; for (const [s,en] of on) look[s]=at(s,en)

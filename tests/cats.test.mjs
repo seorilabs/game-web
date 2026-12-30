@@ -2,13 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import * as closet from '../src/closet/look.mjs'
-import {words as closetWords} from '../src/closet/words.mjs'
-import {words} from '../src/cats/words.mjs'
+import {WORDS as DEBUT} from '../src/closet/words.mjs'
+import {WORDS as LIZARD} from '../src/lizard/words.mjs'
+import {WORDS} from '../src/cats/words.mjs'
+import {covered} from '../src/closet/cover.mjs'
+import {ICONS} from '../src/closet/icons.mjs'
+import {TABS as DEBUT_TABS} from '../src/closet/menu.mjs'
+import {TABS as LIZARD_TABS} from '../src/lizard/menu.mjs'
 import {LOOK,SET,EXTRAS,GROUPS,SCHEMES,OUTFIT,MAX_MEMBERS,freshShow,cleanShow,cleanLook,encode,decode,choose,hides,handHidden,behindHead,inFace,tint,wearOutfit,shuffle,partCount,shapeCount} from '../src/cats/look.mjs'
-import {OUTFITS,CONCEPTS,THEMES,conceptOf,met,worn} from '../src/cats/sets.mjs'
+import {OUTFITS,CONCEPTS,COLLECTIONS,conceptOf,met,worn} from '../src/cats/sets.mjs'
 import {BREEDS} from '../src/cats/breeds.mjs'
 import {TABS,ZOOMS,colorsOf,matters,hidden} from '../src/cats/menu.mjs'
-import {covered} from '../src/cats/cover.mjs'
+import {COVERS} from '../src/cats/cover.mjs'
 import {compose,cardSvg,footOf,spots,pieces} from '../src/cats/card.mjs'
 import {doll} from '../src/cats/doll.mjs'
 import {contrast,colorNames,family,HEX,PALETTE,COATS as FURS,EYES,NOSES} from '../src/cats/color.mjs'
@@ -146,7 +151,7 @@ test('cats: hats press tufts down and hoods cover the ears, and the panel says s
 
 test('cats: a covered part names what covers it', async () => {
   const cuffs=item('glove'), on={...base(),glove:3,outer:2}, by=(...keys)=>async(a,b)=>a.glove===b.glove?0:keys.every(k=>!a[k])?100:0
-  assert.equal((await covered(cuffs,on,by('outer'))).clear,'outer'); assert.equal(await covered(cuffs,{...on,outer:0},by('outer')),null); assert.equal(await covered(cuffs,on,async()=>0),null)
+  assert.equal((await covered(cuffs,on,by('outer'),COVERS)).clear,'outer'); assert.equal(await covered(cuffs,{...on,outer:0},by('outer'),COVERS),null); assert.equal(await covered(cuffs,on,async()=>0,COVERS),null)
 })
 
 test('cats: breeds, outfits and color sets only touch what they say', () => {
@@ -155,8 +160,9 @@ test('cats: breeds, outfits and color sets only touch what they say', () => {
   assert.equal(looks.size,BREEDS.length)
   for (const k of keys) assert.ok(!OUTFIT.includes(k),k+' stays when clothes change')
   assert.ok(BREEDS.some(b=>Object.entries(b.look).every(([k,v])=>base()[k]===v)),'a new cat is a known breed')
-  for (const o of OUTFITS) { assert.deepEqual(Object.keys(o.look).sort(),[...OUTFIT].sort(),o.name[0]); const l={...base(),...o.look}; assert.deepEqual(cleanLook(l),l,o.name[0]); assert.ok(l.top&&!(l.bottom&&(TOPS[l.top].dress||TOPS[l.top].suit)),o.name[0]); assert.ok(THEMES[o.theme],o.name[0]) }
-  THEMES.forEach((t,i)=>assert.ok(OUTFITS.filter(o=>o.theme===i).length>=6,t.name[0]))
+  for (const o of OUTFITS) { assert.deepEqual(Object.keys(o.look).sort(),[...OUTFIT].sort(),o.name[0]); const l={...base(),...o.look}; assert.deepEqual(cleanLook(l),l,o.name[0]); assert.ok(l.top&&!(l.bottom&&(TOPS[l.top].dress||TOPS[l.top].suit)),o.name[0]); assert.ok(COLLECTIONS[o.theme],o.name[0]) }
+  for (const t of COLLECTIONS) assert.ok(t.outfits.length>=6,t.name[0])
+  assert.deepEqual(COLLECTIONS.flatMap(t=>t.outfits).sort((a,b)=>a-b),OUTFITS.map((_,i)=>i))
   for (const s of SCHEMES) { const l=tint(base(),s.c); assert.deepEqual(cleanLook(l),l); for (const k of ['furA','furB','eyeR','noseA','top','bottomP']) assert.equal(l[k],base()[k]); assert.deepEqual(tint(l,s.c),l) }
   const other=shuffle(freshShow(),Object.keys(GROUPS),dice(5)).members[0].look, same=wearOutfit(base(),other)
   for (const k of Object.keys(LOOK)) assert.equal(same[k],(OUTFIT.includes(k)?other:base())[k])
@@ -244,13 +250,20 @@ test('cats: rooms are stored apart from Debut Closet, and damage never stops the
   const blocked=open({getItem(){ throw new Error() },setItem(){ throw new Error() }}); assert.deepEqual(blocked.start().show,freshShow()); assert.equal(blocked.save(blocked.start()),false)
 })
 
-test('studio: both games name everything the shared screen says', () => {
-  const said=new Set(['app','card','store','cover'].flatMap(f=>[...file(`src/studio/${f}.mjs`).matchAll(/say\('(\w+)'/g)].map(m=>m[1]))); assert.ok(said.size>40)
-  for (const [game,w] of [['closet',closetWords],['cats',words]]) for (const k of said) { const t=typeof w[k]==='function'?w[k](k==='newDay'?['가','a']:2,2):w[k]; assert.ok(Array.isArray(t)&&t.length===2&&t.every(Boolean),game+' '+k) }
-  assert.deepEqual(Object.keys(words).sort(),Object.keys(closetWords).sort())
-  // The shared engine never reaches into one of the games.
-  for (const f of readdirSync(new URL('../src/studio',import.meta.url))) assert.doesNotMatch(file('src/studio/'+f),/from '\.\.\/(closet|cats)\//,f)
-  for (const f of readdirSync(new URL('../src/cats',import.meta.url))) { assert.doesNotMatch(file('src/cats/'+f),/\/closet\//,f); assert.doesNotMatch(file('src/cats/'+f),/https?:|fetch\(|XMLHttp|import\(/,f) }
+test('cats: the shared screen finds every word it says, and nothing of the other games is loaded', () => {
+  const said=new Set([...file('src/closet/studio.mjs').matchAll(/(?:say|words)\('(\w+)'/g)].map(m=>m[1])); assert.ok(said.size>40)
+  for (const [game,w] of Object.entries({DEBUT,LIZARD,WORDS})) for (const k of said) { const t=typeof w[k]==='function'?w[k](2,2):w[k]; assert.ok(Array.isArray(t)&&t.length===2&&t.every(Boolean),game+' '+k) }
+  assert.deepEqual(Object.keys(WORDS).sort(),Object.keys(DEBUT).sort())
+  // Every tab has its picture, and so has every button.
+  for (const [game,tabs] of Object.entries({DEBUT_TABS,LIZARD_TABS,TABS})) for (const t of tabs) assert.match(ICONS[t.id]??'',/^<svg/,game+' '+t.id)
+  for (const [,k] of file('src/closet/studio.mjs').matchAll(/ICONS\.(\w+)|iconButton\('\w+','(\w+)'/g).map(m=>[0,m[1]??m[2]])) assert.ok(ICONS[k],k)
+  for (const f of readdirSync(new URL('../src/cats',import.meta.url))) assert.doesNotMatch(file('src/cats/'+f),/https?:|fetch\(|XMLHttp|import\(/,f)
+  // Only the shared parts of the closet: none of the idols' or lizards' own drawings.
+  const seen=new Set(), walk=p=>{ if (seen.has(p)) return; seen.add(p); for (const [,q] of file(p).matchAll(/from '(\.[^']+)'/g)) walk(new URL(q,'file:///'+p).pathname.slice(1)) }
+  walk('src/cats/app.mjs'); assert.ok(![...seen].some(p=>p.startsWith('src/lizard/')))
+  for (const f of ['app','hair','face','body','wear','extras','doll','look','sets','menu','card','store','words']) assert.ok(!seen.has(`src/closet/${f}.mjs`),f)
+  // The shared code never reaches into one of the other games.
+  for (const p of seen) if (p.startsWith('src/closet/')) assert.doesNotMatch(file(p),/from '\.\.\/(cats|lizard)\//,p)
 })
 
 test('cats: page, home card and pictures', () => {

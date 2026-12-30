@@ -1,6 +1,6 @@
 // Coat patterns. Each marks the head, body, limbs, ears and tail in up to three fur colors; the outline clips them.
-import {shape,stroke,dot,oval,both,mirror,heart,star,sparkle,n} from '../studio/shape.mjs'
-import {mix,lite,shade} from '../studio/color.mjs'
+import {shape,stroke,dot,oval,both,mirror,heart,star,sparkle,n} from '../closet/shape.mjs'
+import {mix,lite,shade} from '../closet/color.mjs'
 
 // The dark mask of a colorpoint fades out. The id carries the color, so two cats never share the wrong one.
 const glow=(a,b)=>`<radialGradient id="pt${b.slice(1)}"><stop offset=".3" stop-color="${b}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>`

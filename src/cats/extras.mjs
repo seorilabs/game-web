@@ -1,8 +1,9 @@
 // Head wear, collars, paw props, bags, wings, tail charms, small friends and things to sit in. Each takes two colors.
 // Ears stay up beside a hat unless the hat brings its own. Every list is append-only.
-import {CX,shape,stroke,dot,oval,half,n,pt,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union} from '../studio/shape.mjs'
-import {line,shade,lite,mix,crease,lum} from '../studio/color.mjs'
-import {GOLD,SILVER,INK,X,none,pearl,gem,both0,ITEMS as PROPS} from '../studio/props.mjs'
+import {CX,shape,stroke,dot,oval,half,n,pt,both,mirror,star,heart,sparkle,flower,bow,frill,rect,place,union,both0} from '../closet/shape.mjs'
+import {line,shade,lite,mix,crease,lum} from '../closet/color.mjs'
+import {GOLD,SILVER,INK,X,none,pearl,gem} from './craft.mjs'
+import {ITEMS as PROPS} from '../closet/items.mjs'
 import {armWidth} from './body.mjs'
 
 const L=300, GE='#8a6420'

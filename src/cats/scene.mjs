@@ -1,8 +1,8 @@
 // Rooms and places for cats, with the effects and card frames that suit them. Every scene fills any width and height.
 // The floor starts near 84% of the height, where the paws stand.
-import {shape,stroke,dot,oval,n,star,heart,sparkle,flower,bow,rect,place} from '../studio/shape.mjs'
-import {line,shade,lite,mix} from '../studio/color.mjs'
-import {fill,sky,scatter,drift,cloud,floor,beam,twin,hollow,corners,EFFECTS as FX,FRAMES as CARDS} from '../studio/stage.mjs'
+import {shape,stroke,dot,oval,n,star,heart,sparkle,flower,bow,rect,place} from '../closet/shape.mjs'
+import {line,shade,lite,mix} from '../closet/color.mjs'
+import {fill,sky,scatter,drift,cloud,floor,beam,twin,hollow,corners,EFFECTS as FX,FRAMES as CARDS} from '../closet/scene.mjs'
 
 const B = (ko,en,f) => ({name:[ko,en],f})
 const many=(w,step,f)=>[...Array(Math.ceil(w/step)).keys()].map(i=>f(i*step,i)).join('')

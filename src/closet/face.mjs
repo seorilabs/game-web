@@ -1,5 +1,5 @@
 // Face parts. The eye is built from numbers, so every shape takes every iris, lash and color.
-import {CX,shape,stroke,dot,oval,half,star,heart,sparkle,flower,place,both,mirror,pt} from '../studio/shape.mjs'
+import {CX,shape,stroke,dot,oval,half,star,heart,sparkle,flower,place,both,mirror,pt} from './shape.mjs'
 import {line,shade,lite,mix,skinShade,lum,contrast} from './color.mjs'
 
 export const EYE_Y = 248

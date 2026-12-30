@@ -1,7 +1,7 @@
 // The state of a look: which part and color sits in every slot, how it is checked, packed into a link and shuffled.
 // Lists and fields are append-only. Reordering or removing an entry would change looks people already shared.
+import {wardrobe,upTo,from} from './state.mjs'
 import {PALETTE,SKINS,HAIRS,EYES,LIPS} from './color.mjs'
-import {looks} from '../studio/looks.mjs'
 import {ARMS,LEGS,TILTS,skeleton} from './body.mjs'
 import {FACES,EYESHAPES,IRISES,LASHES,BROWS,NOSES,MOUTHS,CHEEKS,SHADOWS,MARKS} from './face.mjs'
 import {BANGS,SIDES,BACKS,TOPS_HAIR,DYES} from './hair.mjs'
@@ -47,8 +47,8 @@ export const LOOK = {
 export const SET = {scene:[SCENES,4],sceneA:[null,'#ffd9e4'],sceneB:[null,'#b9a2ff'],effect:[EFFECTS,0],effectA:[null,'#ff9fbe'],effectB:[null,'#ffffff'],
   frame:[FRAMES,1],frameA:[null,'#ff9fbe'],frameB:[null,'#8a63f0'],formation:[FORMATIONS,0]}
 
-export {MAX_MEMBERS,NAME_MAX,letters,cleanName,checksum} from '../studio/looks.mjs'
-export const {cleanLook,cleanSet,freshShow,cleanShow,encode,decode,partCount,shapeCount} = looks({LOOK,SET,KNOWN:[...new Set([...PALETTE,...SKINS,...HAIRS,...EYES,...LIPS])]})
+export {MAX_MEMBERS,NAME_MAX,letters,cleanName,checksum} from './state.mjs'
+export const {cleanLook,cleanSet,freshShow,cleanShow,encode,decode,partCount,shapeCount,digits} = wardrobe({LOOK,SET,known:[...PALETTE,...SKINS,...HAIRS,...EYES,...LIPS]})
 
 // ---------- color schemes ----------
 const C = (ko,en,...c) => ({name:[ko,en],c})
@@ -118,7 +118,6 @@ export const GROUPS = {
 }
 // How often a slot is filled at all. Everything at once would bury the character.
 const ODDS={hairTop:.2,mark:.25,deco:.6,outer:.45,sock:.8,hat:.3,pin:.45,ears:.15,glasses:.18,earring:.55,neck:.4,glove:.25,itemR:.4,itemL:.12,bag:.25,belt:.2,wing:.12,tail:.08,effect:.5}
-const upTo=(r,n)=>Math.floor(r()*n), from=(r,a)=>a[upTo(r,a.length)]
 export function shuffle(show, groups, r=Math.random) {
   const old=show.members[show.at].look, c=from(r,SCHEMES).c, tones=tint(old,c), next={...old}, set={...show.set}
   for (const g of groups) for (const k of GROUPS[g]) {

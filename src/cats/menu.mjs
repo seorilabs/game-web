@@ -7,13 +7,12 @@ import {FURS} from './face.mjs'
 import {doll,lowered} from './doll.mjs'
 import {compose} from './card.mjs'
 import {BREEDS} from './breeds.mjs'
-import {COATS,EYES,NOSES,PALETTE} from './color.mjs'
+import {catalogue} from '../closet/catalogue.mjs'
+import {COATS,EYES,NOSES} from './color.mjs'
 
 const still={arm:0,leg:0,tilt:0,build:0}, calm={...still,itemR:0,itemL:0,bag:0,neck:0,seat:0,pal:0,glove:0}, plain={...calm,outer:0,wing:0}
-const A=['색 1','Color 1'], B=['색 2','Color 2']
 // box: thumbnail crop in figure units, square or 3:4 for the whole cat (see cats.css); hide: slots cleared in thumbnails so the part itself is visible
-const T = (key,ko,en,box,o={}) => ({key,name:[ko,en],box,list:(LOOK[key]??SET[key])[0],colors:[],hide:{},...o})
-const two = k => [[k+'A',A],[k+'B',B]]
+const {T,two,matters,colorsOf}=catalogue({LOOK,SET,doll,compose})
 const extra = (key,ko,en,box,o={}) => T(key,ko,en,box,{colors:two(key),hide:{...still},...o})
 const bareHead={...still,hat:0,pin:0,glasses:0}, headOff={...bareHead,itemR:0,itemL:0}
 const FUR=[['furA',['바탕 털','Main fur'],COATS],['furB',['무늬','Markings'],COATS],['furC',['무늬 2','Second marking'],COATS],['whiteA',['흰 부분','White parts'],COATS],['beans',['젤리','Toe beans'],NOSES]]
@@ -77,13 +76,7 @@ export const TABS = [
     T('formation','자리','Places to stand',null)]}
 ]
 // Whether a slot changes the picture as things are now, so the panel never offers a control that does nothing.
-export function matters(show, keys, [x,y]=['#123456','#c0ffee']) {
-  const stage=keys[0] in show.set, draw=v=>{ const patch=Object.fromEntries(keys.map(k=>[k,v]))
-    return stage?compose({...show,set:{...show.set,...patch}},{w:648,h:1001,id:'m',frame:true}).svg:doll({...show.members[show.at].look,...patch},{id:'m'}) }
-  return draw(x)!==draw(y)
-}
-export const colorsOf = (item,show) => show?item.colors.filter(c=>matters(show,c[3]??[c[0]])):item.colors
-export const swatches = c => c[2]??PALETTE
+export {matters,colorsOf}
 // Regions of the figure the stage can frame: center x, center y, height, least width. A small cat's head sits lower.
 export const ZOOMS = {head:l=>[300,214+lowered(l),400,390],body:[300,500,380,380],legs:[300,590,300,320],feet:[300,640,220,280],full:null}
 // Why a change might not show, with the slot to clear.
@@ -100,7 +93,7 @@ export function hidden(item, look) {
   }
   if (item.key==='charm'&&!TAILS[look.tail].p) return {text:['꼬리가 있어야 달 수 있어요','It needs a tail to hang on'],go:'cat/tail'}
   if (['top','sleeve','collar','deco'].includes(item.key)&&look.outer) return {text:['겉옷에 가려질 수 있어요','The outerwear may cover this'],clear:'outer',action:['겉옷 벗기','Take it off']}
-  if (item.key==='bottom'&&dressy) return {text:['하의를 고르면 티셔츠로 갈아입어요','Picking a bottom swaps this for a tee'],clear:'top',action:['지금 옷 벗기','Take it off']}
+  if (item.key==='bottom'&&dressy) return {text:['하의를 고르면 티셔츠로 갈아입어요','Picking a bottom swaps this for a tee'],clear:'top',value:0,action:['지금 옷 벗기','Take it off']}
   if (item.key==='sock'&&look.sock&&look.bottom&&!BOTTOMS[look.bottom].skirt&&!BOTTOMS[look.bottom].slim) return {text:['바지에 가려질 수 있어요','The trousers may cover this'],clear:'bottom',action:['바지 벗기','Take them off']}
   if ((item.key==='itemR'||item.key==='itemL')&&look[item.key]&&handHidden(look,item.key)) return {text:['지금 포즈에서는 이 앞발이 가려져요','This pose hides the paw'],clear:'arm',action:['앞발 내리기','Lower the paws']}
   if ((item.key==='itemR'||item.key==='itemL')&&behindHead(look,item.key)) return {text:['이 포즈에서는 물건이 머리 뒤로 가려져요','In this pose the prop is behind the head'],clear:'arm',action:['앞발 내리기','Lower the paws']}

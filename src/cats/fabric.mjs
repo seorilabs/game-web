@@ -1,8 +1,7 @@
 // Cloth patterns: the shared ones by number, then the ones only cats would order. Append-only.
-import {PATTERNS as P} from '../studio/patterns.mjs'
-import {weave} from '../studio/fabric.mjs'
-import {dot,oval,shape,stroke,star} from '../studio/shape.mjs'
-import {mix,shade} from '../studio/color.mjs'
+import {PATTERNS as P,fabric as weave} from '../closet/fabric.mjs'
+import {dot,oval,shape,stroke,star} from '../closet/shape.mjs'
+import {mix,shade} from '../closet/color.mjs'
 
 const N = (ko,en,size,f) => ({name:[ko,en],size,f})
 const paw=(x,y,s,c)=>oval(x,y+3*s,4.6*s,3.8*s,c)+oval(x-5.4*s,y-2*s,1.8*s,2.3*s,c)+oval(x-2*s,y-5*s,1.9*s,2.5*s,c)+oval(x+2*s,y-5*s,1.9*s,2.5*s,c)+oval(x+5.4*s,y-2*s,1.8*s,2.3*s,c)
@@ -18,4 +17,4 @@ export const PATTERNS = [
   N('파도 무늬','Seigaiha',[32,16],(a,b)=>[[0,16],[16,8],[32,16],[0,0],[32,0],[16,24]].map(([x,y])=>[8,5,2].map(r=>`<circle cx="${x}" cy="${y}" r="${r*1.8}" fill="${a}" stroke="${b}" stroke-width="1.5"/>`).join('')).join('')),
   N('생쥐','Little mice',[46,38],(a,b)=>[[12,12],[35,29]].map(([x,y])=>`<path d="M${x-7} ${y+4}C${x-7} ${y-4} ${x+5} ${y-5} ${x+7} ${y+4}Z" fill="${b}"/>`+dot(x-3,y-3,2.6,b)+stroke(`M${x+7} ${y+3}q5 1 4-5`,b,1.5)).join(''))
 ]
-export const fabric=weave(PATTERNS)
+export const fabric=(id,kind,a,b)=>weave(id,kind,a,b,PATTERNS)

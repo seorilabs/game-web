@@ -1,5 +1,6 @@
 // Ready-made outfits and the daily orders.
 import {TABS} from './menu.mjs'
+import {wishes,rota,NAMES} from '../closet/concepts.mjs'
 import {family} from './color.mjs'
 import {TOPS} from './wear.mjs'
 import {TAILS} from './body.mjs'
@@ -15,7 +16,7 @@ const W = (theme,ko,en,o,...c) => {
   return {name:[ko,en],theme,look:{...Object.fromEntries(OUTFIT.map(k=>[k,LOOK[k][1]])),...bare,...parts,...paint(c),...own('hat'),...own('neck')}}
 }
 const DEFAULTS=Object.fromEntries(Object.entries(LOOK).map(([k,[,d]])=>[k,d]))
-export const THEMES = ['일상|Everyday','일하는 냥|At work','동화 속|Storybook','계절과 명절|Seasons','변장 놀이|Dress-up'].map(s=>({name:s.split('|')}))
+const THEMES = ['일상|Everyday','일하는 냥|At work','동화 속|Storybook','계절과 명절|Seasons','변장 놀이|Dress-up'].map(s=>({name:s.split('|')}))
 export const OUTFITS = [
   W(0,'동네 산책','Around the block',{top:6,sleeve:7,deco:5,bottom:4,shoe:1},'#ffdf6b','#ffffff','#4a90f0','#cfe6ff','#ffdf6b','#ffffff','#ffffff','#4a90f0','#ffffff','#ffdf6b','#ff7a45'),
   W(0,'낮잠 잠옷','Nap pajamas',{top:13,sleeve:7,collar:4,topP:18,shoe:9,hat:43,hatC:'#cfe6ff #ffffff'},'#cfe6ff','#ffffff','#cfe6ff','#ffffff','#cfe6ff','#ffffff','#ffffff','#ff9fbe'),
@@ -62,27 +63,21 @@ export const OUTFITS = [
   W(4,'붕대 미라','Wrapped mummy',{top:38,sleeve:6,shoe:0,hat:0,neck:0},'#f7efe4','#c9b99a'),
   W(4,'백조의 호수','Swan lake',{top:22,sleeve:0,collar:15,sock:14,shoe:5,hat:9,neck:0},'#ffffff','#cfe6ff','#ffffff','#cfe6ff','#ffffff','#cfe6ff','#ffffff','#cfe6ff','#ffffff','#cfe6ff')
 ]
+export const COLLECTIONS = THEMES.map((t,i)=>({...t,outfits:OUTFITS.flatMap((o,k)=>o.theme===i?[k]:[])}))
 
 // ---------- orders ----------
-// A wish knows how to check itself, where to find its parts, and one way to meet it (used by tests and hints).
-// Where the menu keeps each slot, so a wish can always take the player there.
-const slotPath={...Object.fromEntries(TABS.flatMap(t=>t.items.flatMap(i=>[[i.key,`${t.id}/${i.key}`],...(i.pattern?[[i.pattern,`${t.id}/${i.key}`]]:[])]))),item:'extra/itemR',pattern:'wear/top'}
-// A collar without a top or a charm without a tail is chosen but not seen, so it does not count.
-const seen = (l,k) => k==='collar'||k==='deco'?l.top:k==='charm'?TAILS[l.tail].p:true
-const any = (ko,en,...pairs) => ({text:[ko,en],go:slotPath[pairs[0][0]],
-  test:(l,s)=>pairs.some(([k,...ids])=>seen(l,k)&&(k==='item'?[l.itemR,l.itemL]:k==='pattern'?[l.top?l.topP:0,l.bottom?l.bottomP:0,l.outer?l.outerP:0]:[k in s?s[k]:l[k]]).some(v=>ids.includes(v))),
-  fix:pairs[0][0]==='item'?{itemR:pairs[0][1]}:pairs[0][0]==='collar'?{top:1,collar:pairs[0][1]}:pairs[0][0]==='pattern'?{top:3,topP:pairs[0][1]}:{[pairs[0][0]]:pairs[0][1]}})
-const item = (ko,en,...ids) => any(ko,en,['item',...ids])
-const print = (ko,en,...ids) => any(ko,en,['pattern',...ids])
 // The colors a person sees: main colors of what is actually worn, the hat included.
 export const worn = l => [l.top&&'topA',l.bottom&&!TOPS[l.top].dress&&!TOPS[l.top].suit&&'bottomA',l.outer&&'outerA',l.shoe&&'shoeA',l.hat&&'hatA'].filter(Boolean).map(k=>family(l[k]))
-const NAMES={white:['흰색','white'],black:['검은색','black'],pink:['분홍','pink'],red:['빨강','red'],blue:['파랑','blue'],green:['초록','green'],purple:['보라','purple'],yellow:['노랑','yellow'],brown:['갈색','brown'],orange:['주황','orange']}
-const HUES={white:'#ffffff',black:'#24202c',pink:'#ff9fbe',red:'#e0245e',blue:'#4a90f0',green:'#4fbf6b',purple:'#8a63f0',yellow:'#ffdf6b',brown:'#6f4a26',orange:'#ff7a45'}
-const tone = (...f) => ({text:[`${f.map(k=>NAMES[k][0]).join('·')} 옷·모자·신발 2개`,`Clothes, hat or shoes: 2 in ${f.map(k=>NAMES[k][1]).join(', ').replace(/, ([^,]*)$/,' or $1')}`],go:'wear/color',test:l=>worn(l).filter(k=>f.includes(k)).length>1,fix:{shoe:1,topA:HUES[f[0]],shoeA:HUES[f.at(-1)],bottomA:HUES[f[0]],hatA:HUES[f[0]],outerA:HUES[f[0]]}})
+// A collar without a top or a charm without a tail is chosen but not seen, so it does not count.
+const drawn = (l,k) => k==='collar'||k==='deco'?l.top:k==='charm'?TAILS[l.tail].p:true
+const wish = wishes({TABS,worn,drawn}), {item,where,K} = wish
+// The way to meet a wish that is offered as a hint has to dress the cat first, or the part would not show.
+const on = w => 'collar' in w.fix?{...w,fix:{top:1,...w.fix}}:'topP' in w.fix?{...w,fix:{top:3,...w.fix}}:w
+const any = (...a) => on(wish.any(...a)), print = (...a) => on(wish.print(...a))
+// A cat wears few clothes at once, so its hat counts too.
+const tone = (...f) => { const w=wish.tone(...f), c=w.fix.topA; return {...w,fix:{shoe:1,...w.fix,hatA:c,outerA:c},text:[`${f.map(k=>NAMES[k][0]).join('·')} 옷·모자·신발 2개`,`Clothes, hat or shoes: 2 in ${f.map(k=>NAMES[k][1]).join(', ').replace(/, ([^,]*)$/,' or $1')}`]} }
 // For an order that names no garment of its own.
 const dressed = wish => ({...wish,fix:{top:1,...wish.fix}})
-const where = (ko,en,...ids) => any(ko,en,['scene',...ids])
-const K = (id,ko,en,story,storyEn,...wishes) => ({id,name:[ko,en],story:[story,storyEn],wishes})
 
 export const CONCEPTS = [
   K('fish-market','생선 가게 단골','Fish market regular','오늘 들어온 생선은 제가 먼저 볼게요.','I get first look at today’s catch.',where('생선 가게','The fish market',8),item('생선 들기','Hold a fish',1,27),any('장바구니나 생선 가방','A basket or fish bag',['bag',5,1]),any('메이드복이나 멜빵 달린 옷','A maid dress or something with straps',['top',21,11,20],['bottom',18])),
@@ -122,6 +117,5 @@ export const CONCEPTS = [
   K('circus-day','놀이공원 하루','Day at the park','회전목마는 세 번 탔어요.','I rode the carousel three times.',where('놀이공원','The amusement park',26),any('풍선이나 솜사탕','Balloons or cotton candy',['item',30,29,38],['wing',13],['charm',8]),any('머리띠나 고깔','A headband or party hat',['hat',37,10,31,38],['pin',11,12,13,15]),any('한 발 들기나 폴짝','One foot up or a hop',['leg',3,6])),
   K('laundry-day','햇볕에 빨래하는 날','Laundry day','갓 말린 이불은 제가 데울게요.','I will warm the fresh blanket.',where('옥상 빨래터나 햇살 창가','The rooftop or sunny window',27,3),any('담요 두르기나 방석','A blanket or a cushion',['outer',16],['seat',1]),any('기지개나 세수','A stretch or a face wash',['arm',15,16]),any('메롱이나 하품','Tongue out or a yawn',['mouth',2,3,9]))
 ]
-export {dayNumber} from '../studio/looks.mjs'
-export const conceptOf = day => CONCEPTS[((day*11)%CONCEPTS.length+CONCEPTS.length)%CONCEPTS.length]
-export const met = (concept,look,set) => concept.wishes.map(w=>!!w.test(look,set))
+export {dayNumber,met} from '../closet/concepts.mjs'
+export const conceptOf = rota(CONCEPTS)

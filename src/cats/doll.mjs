@@ -5,8 +5,8 @@ import {head,mane,features,tuft,chest} from './face.mjs'
 import {fabric} from './fabric.mjs'
 import * as W from './wear.mjs'
 import * as X from './extras.mjs'
-import {Strip,place,shape,heart,n} from '../studio/shape.mjs'
-import {line} from '../studio/color.mjs'
+import {Strip,place,shape,heart,n} from '../closet/shape.mjs'
+import {line} from '../closet/color.mjs'
 
 let serial=0
 // The tail's tip and a point two thirds along, where charms hang.
