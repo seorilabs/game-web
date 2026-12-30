@@ -51,9 +51,10 @@ export function pack(list, s, [W,H]=PAGE, head=170) {
 // size: ground, where the shoes rest; tall, from there to the tip of the tallest hat, which has to fit above the floor line;
 // alone and each, the width one figure needs by itself and in a group; gap and back, how far apart a group stands sideways and in depth; face, its height and the radius effects
 // keep clear; near, the crop that measures head parts and the tallest thumbnail it is for; stand, the paper foot that is folded back.
+// A figure that stands differently may bring lines, its own places in a group, and cut, how low it stands on the cut-out.
 export function camera({doll,SCENES,EFFECTS,FRAMES,pieces,size,credit}) {
   function spots(count, formation, w, h, foot=.93, side=0) {
-    const raw=[...Array(count).keys()].map(i=>count>1?LINES[formation](i,count).map((v,k)=>v*[size.gap,size.back??1,1][k]):[0,0,1]), high=Math.max(...raw.map(r=>r[1]+size.tall*r[2])), wide=Math.max(...raw.map(r=>Math.abs(r[0])*2+(count===1?size.alone:size.each)*r[2]))
+    const raw=[...Array(count).keys()].map(i=>count>1?(size.lines??LINES)[formation](i,count).map((v,k)=>v*[size.gap,size.back??1,1][k]):[0,0,1]), high=Math.max(...raw.map(r=>r[1]+size.tall*r[2])), wide=Math.max(...raw.map(r=>Math.abs(r[0])*2+(count===1?size.alone:size.each)*r[2]))
     const s=Math.min((w-side*2)/wide,h*(foot-.012)/high)
     return raw.map(([x,back,k],i)=>({i,back,s:s*k,x:w/2+x*s-300*s*k,y:h*foot-back*s-size.ground*s*k})).sort((a,b)=>b.back-a.back)
   }
@@ -77,7 +78,7 @@ export function camera({doll,SCENES,EFFECTS,FRAMES,pieces,size,credit}) {
   }
 
   // Shoes stand clear of the names and of a frame with a deep lower edge, so two lines of text lift the figure a little.
-  const footOf = (show, kind) => kind==='cut'?.97:Math.min(FRAMES[show.set.frame].floor??1,kind==='card'&&show.group&&show.members[show.at].name?.868:.9)
+  const footOf = (show, kind) => kind==='cut'?size.cut??.97:Math.min(FRAMES[show.set.frame].floor??1,kind==='card'&&show.group&&show.members[show.at].name?.868:.9)
   function cardSvg(show, kind, id='c') {
     const f=FORMATS[kind], all=kind==='poster', bare=kind==='cut'
     return sheet(f.vw,f.vh,compose(show,{w:f.vw,h:f.vh,id,all,frame:!bare,bare,foot:footOf(show,kind)}).svg,f.w,f.h)

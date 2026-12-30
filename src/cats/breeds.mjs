@@ -1,0 +1,48 @@
+// Ready-made cats: real breeds first, then street favorites and dreamed-up ones. A breed sets the whole coat and build,
+// and leaves the expression, tufts and clothes to the player.
+const base={furA:'#f6b26b',furB:'#c9743a',furC:'#fff6e8',whiteA:'#ffffff',coat:0,white:0,mitt:0,build:0,fur:0,head:0,ear:0,tail:0,eyeR:'#7cc46a',eyeL:'#7cc46a',noseA:'#f08a9c',beans:'#ff9fb0',whiskerA:'#6b4a40'}
+const B = (ko,en,[furA,furB=furA,furC='#ffffff'],eye,o={}) => ({name:[ko,en],look:{...base,furA,furB,furC,eyeR:eye,eyeL:eye,...o}})
+const dark={noseA:'#4a3a3c',beans:'#8a6a72',whiskerA:'#d5d8e0'}
+export const BREED_KEYS=Object.keys(base)
+export const BREEDS = [
+  B('치즈냥','Orange tabby',['#f6b26b','#c9743a'],'#7cc46a',{coat:1,white:5,mitt:1}),
+  B('고등어냥','Mackerel tabby',['#a9adb8','#4a4a58'],'#b5cf4a',{coat:1,white:5,mitt:3}),
+  B('턱시도냥','Tuxedo',['#24202c'],'#ffd34d',{coat:4,white:5,mitt:3,whiskerA:'#d5d8e0'}),
+  B('젖소냥','Cow cat',['#ffffff','#24202c'],'#7cc46a',{coat:5}),
+  B('삼색이','Calico',['#ffffff','#ff9f43','#3a2a26'],'#b5cf4a',{coat:6}),
+  B('카오스냥','Tortie',['#3a2a26','#e0702a','#f6b26b'],'#f0a83a',{coat:7,noseA:'#8a5a4a',beans:'#a9707a'}),
+  B('올블랙','Black cat',['#24202c'],'#ffd34d',{...dark}),
+  B('오드아이 흰냥이','Odd-eyed white',['#ffffff'],'#6ab6f0',{eyeL:'#f0a83a',ear:8}),
+  B('러시안 블루','Russian Blue',['#9aa3b8','#777c8c'],'#3f9f5f',{coat:14,build:1,noseA:'#777c8c',beans:'#b98ad8'}),
+  B('샴','Siamese',['#f5e6d3','#5a3626'],'#6ab6f0',{coat:8,build:1,head:2,ear:1,tail:1,noseA:'#8a5a4a',beans:'#a9707a'}),
+  B('페르시안','Persian',['#fff6e8','#e8cfa8'],'#f0a83a',{coat:14,fur:2,tail:4,ear:4,head:1,build:2}),
+  B('친칠라','Chinchilla',['#ffffff','#a9adb8'],'#3f9f5f',{coat:15,fur:2,tail:4,ear:11}),
+  B('스코티시 폴드','Scottish Fold',['#a9adb8','#777c8c'],'#f0a83a',{coat:2,ear:2,head:0,build:2,tail:14}),
+  B('아메리칸 컬','American Curl',['#e8cfa8','#c9743a'],'#7cc46a',{coat:14,ear:3,white:2,fur:3}),
+  B('먼치킨','Munchkin',['#f6b26b','#e0702a','#ffffff'],'#7cc46a',{coat:1,white:2,mitt:3,build:5}),
+  B('메인쿤','Maine Coon',['#8a4f2a','#3a2a26'],'#b5cf4a',{coat:2,white:2,ear:5,fur:3,tail:4,build:2,head:5,whiskerA:'#f3e6d6'}),
+  B('노르웨이 숲','Norwegian Forest',['#c9743a','#5a3626'],'#7cc46a',{coat:1,white:5,mitt:3,ear:5,fur:7,tail:4}),
+  B('벵갈','Bengal',['#f6b26b','#5a3626'],'#3f9f5f',{coat:13,build:1,head:2,whiteA:'#fff6e8',white:4}),
+  B('아비시니안','Abyssinian',['#c9743a','#8a4f2a'],'#f0a83a',{coat:14,build:1,head:2,ear:9,tail:1,white:1,whiteA:'#fff6e8'}),
+  B('랙돌','Ragdoll',['#fff6e8','#777c8c'],'#6ab6f0',{coat:8,white:3,mitt:3,fur:3,tail:4}),
+  B('브리티시 숏헤어','British Shorthair',['#777c8c'],'#f0a83a',{build:2,head:1,ear:4,noseA:'#4a3a3c',beans:'#8a6a72'}),
+  B('스핑크스','Sphynx',['#f5c9b8','#e0a090'],'#5fd0d8',{fur:6,build:1,ear:1,head:4,tail:5,noseA:'#e0607a'}),
+  B('데본렉스','Devon Rex',['#e8cfa8','#c9743a'],'#7cc46a',{coat:14,fur:4,ear:1,head:4,build:1}),
+  B('터키시 앙고라','Turkish Angora',['#ffffff'],'#5fd0d8',{fur:3,tail:4,ear:9,build:1}),
+  B('버만','Birman',['#fff6e8','#5a3626'],'#3f7de0',{coat:8,mitt:3,fur:2,tail:4}),
+  B('봄베이','Bombay',['#24202c'],'#c9742a',{build:0,head:5,...dark}),
+  B('재패니즈 밥테일','Japanese Bobtail',['#ffffff','#ff9f43','#24202c'],'#ffd34d',{coat:11,tail:5,build:1}),
+  B('반반이','Two-face',['#24202c','#ff9f43'],'#ffd34d',{coat:9,eyeL:'#6ab6f0'}),
+  B('앞가르마냥','Curtain-fringe cat',['#ffffff','#777c8c'],'#7cc46a',{coat:10}),
+  B('콧수염냥','Mustache cat',['#ffffff','#24202c'],'#ffd34d',{coat:16,build:2}),
+  B('판다냥','Panda cat',['#ffffff','#24202c'],'#5a3a2a',{coat:17,build:3,ear:4}),
+  B('아기 호랑이','Tiger cub',['#ff9f43','#24202c'],'#ffd34d',{coat:3,white:6,mitt:0,ear:4,build:4}),
+  B('민트 초코냥','Mint choco cat',['#8fd8c4','#5a3626'],'#5a3a2a',{coat:22,noseA:'#8a5a4a'}),
+  B('딸기 우유냥','Strawberry milk cat',['#ffb7c9','#e0607a'],'#e07ab8',{coat:23,white:6,tail:8,ear:12}),
+  B('은하수냥','Galaxy cat',['#4a4a8a','#ffe27a','#b9a2ff'],'#9a7be8',{coat:24,tail:7,whiskerA:'#e8e2ff'}),
+  B('무지개냥','Rainbow cat',['#ffffff','#8fc1ff'],'#6ab6f0',{coat:25,tail:4}),
+  B('솜구름냥','Cloud cat',['#8fc1ff','#ffffff'],'#3f7de0',{coat:26,fur:4,tail:4}),
+  B('꿀벌냥','Bumblebee cat',['#ffe27a','#5a3626'],'#5a3a2a',{coat:27,build:2,tail:5}),
+  B('눈꽃냥','Snowdust cat',['#9aa3b8','#ffffff'],'#5fd0d8',{coat:31,white:2,mitt:3,tail:4}),
+  B('복숭아냥','Peach cat',['#ffcfb0','#ffb7c9'],'#e07ab8',{coat:20,white:1,ear:12,tail:8})
+]

@@ -27,12 +27,12 @@ export function family(c) {
   if (l>.9 || (s<.14 && l>.78)) return 'white'
   if (l<.17 || (s<.12 && l<.3)) return 'black'
   if (s<.13) return 'gray'
-  if (h>=12 && h<48 && l<.42) return 'brown'
+  if (h>=12 && h<48 && l<.45) return 'brown'
   if (h<12 || h>=338) return l>.64 ? 'pink' : 'red'
   if (h<40) return l>.84 ? 'yellow' : 'orange'
   if (h<68) return 'yellow'
   if (h<165) return 'green'
-  if (h<255) return 'blue'
+  if (h<250) return 'blue'
   if (h<292) return 'purple'
   return 'pink'
 }
@@ -40,7 +40,8 @@ export function family(c) {
 // The same families as words, for people who hear a color instead of seeing it.
 const WORDS={white:['흰색','white'],black:['검정','black'],gray:['회색','gray'],brown:['갈색','brown'],pink:['분홍','pink'],red:['빨강','red'],orange:['주황','orange'],yellow:['노랑','yellow'],green:['초록','green'],blue:['파랑','blue'],purple:['보라','purple']}
 function word(c) {
-  const f=family(c), l=hsl(c)[2], [ko,en]=WORDS[f]
+  // A pale pink counts as white for a wish, but it is still called pink.
+  const l=hsl(c)[2], tint=Math.max(...parts(c))-Math.min(...parts(c))>30, f=family(l>.9&&tint?mix(c,'#000000',.12):c), [ko,en]=WORDS[f]
   if (f==='white'||f==='black') return [ko,en]
   const tone=l>.82?['아주 연한 ','pale ']:l>.68?['연한 ','light ']:l<.36?['진한 ','dark ']:['','']
   return [tone[0]+ko,tone[1]+en]

@@ -205,7 +205,7 @@ test('closet: each concept can be met, is not met by accident, and comes round',
 })
 
 test('closet: colors carry the names people use', () => {
-  const want={'#ffffff':'white','#24202c':'black','#9a94a6':'gray','#e0245e':'red','#ff9fbe':'pink','#ff5f94':'pink','#ffdf6b':'yellow','#ff7a45':'orange','#4fbf6b':'green','#5f6b34':'green','#4a90f0':'blue','#17307d':'blue','#8a63f0':'purple','#6f4a26':'brown'}
+  const want={'#ffffff':'white','#24202c':'black','#9a94a6':'gray','#e0245e':'red','#ff9fbe':'pink','#ff5f94':'pink','#ffdf6b':'yellow','#ff7a45':'orange','#4fbf6b':'green','#5f6b34':'green','#4a90f0':'blue','#17307d':'blue','#8a63f0':'purple','#6f4a26':'brown','#a9762f':'brown','#e39a12':'orange','#b9a2ff':'purple','#ffd9e4':'white'}
   for (const [c,f] of Object.entries(want)) assert.equal(family(c),f,c+' '+hsl(c))
   assert.deepEqual(worn({...base(),top:TOPS.findIndex(t=>t.dress),topA:'#ff9fbe',bottom:1,outer:0,shoe:1,shoeA:'#24202c'}),['pink','black'])
 })
@@ -330,6 +330,7 @@ test('closet: a locked tab keeps everything on it, whatever else is shuffled', (
 
 test('closet: every color has its own name in both languages', () => {
   for (const list of [PALETTE,SKINS,HAIRS,EYES,LIPS,[...new Set([...HAIRS,...PALETTE])]]) for (const i of [0,1]) {
+    assert.deepEqual(colorNames(['#ffd9e4','#cfe6ff','#ffffff']).map(x=>x[1]),['pale pink','pale blue','white'])
     const names=colorNames(list).map(x=>x[i]); assert.equal(new Set(names).size,list.length); for (const x of names) assert.match(x,i?/^[a-z ]+\d*$/:/^[가-힣 ]+\d*$/)
   }
 })

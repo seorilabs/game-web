@@ -1,6 +1,9 @@
 // What Debut Closet calls the people on stage and the groups they form.
 export const WORDS={
   title:['데뷔 옷장','Debut Closet'],paper:['데뷔 옷장 종이인형','Debut Closet paper doll'],ready:['무대 준비 완료!','Ready for the stage!'],
+  studio:['내 작업실','Studio'],stage:['무대','Stage'],today:['오늘의 컨셉','Today’s concept'],picked:['고른 컨셉','Your pick'],chosen:['고른 컨셉','Chosen concept'],
+  newDay:(ko,en)=>[`날이 바뀌어 오늘의 컨셉 ‘${ko}’로 돌아왔어요.`,`A new day: back to today’s concept, “${en}”.`],
+  album:['다른 컨셉을 골라 도전해도 스탬프를 받아요. 오늘의 컨셉은 매일 한국 시간 오전 9시에 바뀌어요.','Pick any concept to earn its stamp. Today’s concept changes at 00:00 UTC.'],
   member:i=>[`멤버 ${i}`,`Member ${i}`],group:i=>[`그룹 ${i}`,`Group ${i}`],members:['멤버','Members'],groups:['그룹','Groups'],people:['인물','People'],
   solo:['솔로','Solo'],fresh:['솔로','Solo'],count:n=>[n+'명',n+' members'],guests:n=>[`멤버 ${n}명`,`${n} members`],memberName:['멤버 이름','Member name'],groupName:['그룹 이름','Group name'],
   create:['새 인물 만들기','Create a solo'],add:['멤버 추가','Add a member'],added:['새 멤버가 왔어요!','A new member joined!'],

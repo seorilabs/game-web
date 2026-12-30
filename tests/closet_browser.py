@@ -61,10 +61,10 @@ def part(p, k):
 
 
 def drawn(p):
-    # Every thumbnail in view turns into a real picture.
+    # Every thumbnail in view turns into a real picture. A tablet shows 36 at once, which takes a busy computer a while.
     p.wait_for_function('''()=>{const g=document.querySelector('#grid').getBoundingClientRect()
       const list=[...document.querySelectorAll('#grid img')].filter(i=>{const r=i.getBoundingClientRect();return r.bottom>Math.max(0,g.top)&&r.top<Math.min(innerHeight,g.bottom)})
-      return list.length&&list.every(i=>i.naturalWidth>0)}''')
+      return list.length&&list.every(i=>i.naturalWidth>0)}''', timeout=30000)
 
 
 def png(path):
@@ -350,7 +350,7 @@ def group(new, name):
     assert [m['name'] for m in look(f)['members']] == ['하늘'*6]
     f.context.close()
     q.goto(one[:-9])
-    expect(q.locator('#toast')).to_contain_text('올바르지 않아요')
+    expect(q.locator('#toast')).to_contain_text('이 게임의 링크가 아니에요')
     expect(q.locator('#dialog')).not_to_be_visible()
     assert look(q)['members'] == got['members']
 
@@ -541,7 +541,7 @@ def edges(new, name):
     k.keyboard.press('Escape'); k.wait_for_timeout(60)
     assert at() != 'body' and '#' not in k.url
     k.goto(URL+'#c='+code[:40]+('A' if code[40] != 'A' else 'B')+code[41:])
-    expect(k.locator('#toast')).to_contain_text('올바르지 않아요')
+    expect(k.locator('#toast')).to_contain_text('이 게임의 링크가 아니에요')
 
     # Two tabs follow each other, so an old one never writes over a newer group.
     a = new()

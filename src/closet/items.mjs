@@ -2,10 +2,10 @@
 import {shape,stroke,dot,oval,star,heart,sparkle,flower,bow,rect,place,union,both0} from './shape.mjs'
 import {line,shade,lite,crease} from './color.mjs'
 
-const GOLD='#f0c24b', INK='#3a2440'
-const X = (ko,en,f=()=>'',o={}) => ({name:[ko,en],f,...o})
-const none = X('없음','None',()=>'',{none:1})
-const pearl=(x,y,r)=>dot(x,y,r,'#fffaf2',' stroke="#b9a9b8" stroke-width="1.3"')+dot(x-r*.3,y-r*.3,r*.3,'#fff')
+export const GOLD='#f0c24b', INK='#3a2440'
+export const X = (ko,en,f=()=>'',o={}) => ({name:[ko,en],f,...o})
+export const none = X('없음','None',()=>'',{none:1})
+export const pearl=(x,y,r)=>dot(x,y,r,'#fffaf2',' stroke="#b9a9b8" stroke-width="1.3"')+dot(x-r*.3,y-r*.3,r*.3,'#fff')
 const stick=(c,y0,y1,w=6)=>stroke(`M0 ${y0}V${y1}`,line(c),w+3)+stroke(`M0 ${y0}V${y1}`,c,w)
 export const ITEMS = [
   none,

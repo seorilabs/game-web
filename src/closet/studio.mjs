@@ -1,5 +1,7 @@
 // The studio screen: stage on one side, parts on the other. State is one immutable show object, so undo is a list of shows.
 // Every dress-up game opens this same screen with its own figure, parts, concepts and words. See app.mjs for what a game brings.
+// A game may also bring told(key, before, next): what to say when a pick changed something else.
+// An item with custom:'preset' brings its own list of {name, look} to put on at once.
 import {el,t,lang,language} from '../../assets/language.mjs'
 import {box as statsBox} from '../../assets/stats.mjs'
 import {fabric} from './fabric.mjs'
@@ -193,7 +195,7 @@ export function studio(game) {
     setView(viewNow??target())
   }
   function target() {
-    const z=close&&frame.solo?ZOOMS[item().zoom??TABS.find(x=>x.id===tab).zoom]:null
+    const area=close&&frame.solo?ZOOMS[item().zoom??TABS.find(x=>x.id===tab).zoom]:null, z=typeof area==='function'?area(look()):area
     if (!z) return [0,0,frame.w,frame.h]
     const p=frame.at[0], ratio=frame.w/frame.h, high=Math.min(frame.h,Math.max(z[2],z[3]/ratio)*p.s), wide=high*ratio
     return [Math.max(0,Math.min(frame.w-wide,p.x+z[0]*p.s-wide/2)),Math.max(-40*p.s,Math.min(frame.h-high,p.y+z[1]*p.s-high/2)),wide,high]
@@ -259,9 +261,10 @@ export function studio(game) {
       const b=button(label,'',()=>{ theme=i-1; drawColors(); drawGrid(true) })
       b.dataset.theme=i-1; b.setAttribute('aria-pressed',theme===i-1); filters.append(b)
     })
-    const more=button(n(`파츠 ${collections[theme]?.parts.length}종`,`${collections[theme]?.parts.length} parts`),'soft',themeDialog)
+    // A theme may be no more than a way to sort the outfits.
+    const parts=collections[theme]?.parts?.length, more=button(n(`파츠 ${parts}종`,`${parts} parts`),'soft',themeDialog)
     more.id='theme-more'
-    redraw(row,theme<0?[filters]:[filters,more])
+    redraw(row,parts?[filters,more]:[filters])
     const active=filters.children[theme+1]
     filters.scrollLeft=active.offsetLeft-(filters.clientWidth-active.offsetWidth)/2
   }
@@ -308,7 +311,7 @@ export function studio(game) {
       const btn=h('button',{type:'button',onclick:()=>{ paint[id]=x.key; drawColors() }},(x.print?`<i class="drop">${print(look()[x.key],'t'+(++uid))}</i>`:`<i class="drop" style="background:${valueOf(x.key)}"></i>`)+`<span>${t(...x.name)}</span>`)
       btn.dataset.f='t'+x.key; btn.setAttribute('aria-pressed',x===chosen); pick.append(btn)
     }
-    if (chosen.print) PATTERNS.forEach((p,k)=>{ const btn=h('button',{type:'button',className:'swatch print',ariaLabel:name(p),title:name(p),onclick:()=>setLook({...look(),[chosen.key]:k})},print(k,'w'+(++uid))); btn.dataset.f='p'+k; btn.setAttribute('aria-pressed',look()[chosen.key]===k); sw.append(btn) })
+    if (chosen.print) PATTERNS.forEach((p,k)=>{ const btn=h('button',{type:'button',className:'swatch print',ariaLabel:name(p),title:name(p),onclick:()=>putOn(chosen.key,k)},print(k,'w'+(++uid))); btn.dataset.f='p'+k; btn.setAttribute('aria-pressed',look()[chosen.key]===k); sw.append(btn) })
     else {
       const now=valueOf(chosen.key), own=h('label',{className:'swatch own',title:n('직접 고르기','Pick any color')},ICONS.plus), input=h('input',{type:'color',value:now,ariaLabel:n('직접 고르기','Pick any color')})
       input.dataset.f='own'; input.oninput=()=>{ dragging=true; try { put(chosen.keys,input.value.toLowerCase(),'color:'+chosen.key) } finally { dragging=false } }; input.onchange=()=>drawColors(); own.append(input); sw.append(own)
@@ -345,6 +348,7 @@ export function studio(game) {
   function thumb(it,k) {
     const l=look(), figure=v=>sheet(it.box[2],it.box[3],`<g transform="translate(${-it.box[0]} ${-it.box[1]})">${doll(v,{id:'g'})}</g>`)
     if (it.custom==='outfit') return figure({...l,...OUTFITS[k].look,...it.hide})
+    if (it.custom==='preset') return figure({...l,...it.list[k].look,...it.hide})
     if (it.custom==='scheme') return figure({...paintOf(it)(l,listOf(it)[k].c),...it.hide})
     if (it.box) return figure({...choose(l,it.key,k),...it.hide,[it.key]:k})
     const s={...show.set,[it.key]:k}
@@ -356,18 +360,22 @@ export function studio(game) {
   // An item may bring its own color sets and its own way to paint them on.
   const listOf=it=>it.custom==='outfit'?OUTFITS:it.custom==='scheme'?it.list??SCHEMES:it.list, paintOf=it=>it.paint??tint
   function current(it) {
-    if (it.custom==='outfit') return OUTFITS.findIndex(o=>Object.entries(o.look).every(([k,v])=>look()[k]===v))
+    if (it.custom==='outfit'||it.custom==='preset') return listOf(it).findIndex(o=>Object.entries(o.look).every(([k,v])=>look()[k]===v))
     if (it.custom==='scheme') return listOf(it).findIndex(s=>JSON.stringify(paintOf(it)(look(),s.c))===JSON.stringify(look()))
     return valueOf(it.key)
   }
   function pick(it,k) {
-    if (it.custom==='outfit') return setLook({...look(),...OUTFITS[k].look})
+    if (it.custom==='outfit'||it.custom==='preset') return setLook({...look(),...listOf(it)[k].look})
     if (it.custom==='scheme') return setLook(paintOf(it)(look(),listOf(it)[k].c))
     if (it.key in show.set) { if (it.key==='formation'&&show.members.length>1&&!together) { together=true; viewNow=null } return commit({...show,set:{...show.set,[it.key]:k}}) }
-    const next=choose(look(),it.key,k)
-    if (it.key==='bottom'&&next.top!==look().top) toast(n('하의가 보이게 티셔츠로 갈아입었어요.','Changed into a tee so the bottom shows.'))
-    if (it.key==='arm'&&hides(next)&&!hides(look())) toast(n('이 포즈에서는 손에 든 물건이 가려져요.','This pose hides what the hand is holding.'))
-    if (next.arm!==look().arm&&it.key!=='arm') toast(n('물건이 보이게 팔을 내렸어요.','Lowered the arms so the prop shows.'))
+    putOn(it.key,k)
+  }
+  const usual=(key,was,now)=>key==='bottom'&&now.top!==was.top?['하의가 보이게 티셔츠로 갈아입었어요.','Changed into a tee so the bottom shows.']
+    :key==='arm'?hides(now)&&!hides(was)&&['이 포즈에서는 손에 든 물건이 가려져요.','This pose hides what the hand is holding.']
+    :now.arm!==was.arm&&['물건이 보이게 팔을 내렸어요.','Lowered the arms so the prop shows.']
+  function putOn(key,k) {
+    const next=choose(look(),key,k), told=(game.told??usual)(key,look(),next)
+    if (told) toast(t(...told))
     setLook(next)
   }
   function drawGrid(fresh) {
@@ -411,9 +419,9 @@ export function studio(game) {
   // ---------- concept ----------
   function drawConcept() {
     // A picked concept lasts until the day turns over, and its end is said out loud.
-    if (picked&&picked.day!==dayNumber()) { picked=null; keep(); toast(n(`날이 바뀌어 오늘의 컨셉 ‘${name(goal())}’로 돌아왔어요.`,`A new day: back to today’s concept, “${name(goal())}”.`)) }
+    if (picked&&picked.day!==dayNumber()) { picked=null; keep(); toast(say('newDay',...goal().name)) }
     const c=goal(), ok=met(c,look(),show.set), count=ok.filter(Boolean).length, b=el('concept')
-    const kind=c===conceptOf(dayNumber())?n('오늘의 컨셉','Today’s concept'):n('고른 컨셉','Your pick')
+    const kind=c===conceptOf(dayNumber())?say('today'):say('picked')
     b.innerHTML=`${ICONS.star}<span><small>${kind}</small> ${name(c)}</span> <b>${count}/4</b>`; b.dataset.done=count===4
     if (count===4&&!(c.id in stamps)) {
       stamps={...store.stamps(),...stamps,[c.id]:dayNumber()}; if (!store.keepStamps(stamps)) warnStorage()
@@ -461,8 +469,8 @@ export function studio(game) {
     c.wishes.forEach((w,i)=>{ const li=h('li'); li.dataset.ok=ok[i]; li.append(h('i',{},ok[i]?ICONS.check:''),h('span',{textContent:t(...w.text)})); if (ok[i]) li.append(h('em',{textContent:n('완료','Done')})); else li.append(button(n('고르기','Choose'),'soft',()=>{ close=true; goTo(w.go); focusList() })); list.append(li) })
     const album=h('div',{className:'album'})
     for (const x of CONCEPTS) { const b=h('button',{type:'button',onclick:()=>{ picked=x.id===today.id?null:{id:x.id,day:dayNumber()}; keep(); drawConcept(); conceptDialog() }},`<i>${x.id in stamps?ICONS.star:''}</i><span>${name(x)}</span>`); b.dataset.f='c'+x.id; b.dataset.got=x.id in stamps; b.setAttribute('aria-pressed',x===c); b.setAttribute('aria-label',name(x)+(x.id in stamps?n(', 스탬프 받음',', stamped'):'')); album.append(b) }
-    sheetOf(c===today?n('오늘의 컨셉','Today’s concept'):n('고른 컨셉','Chosen concept'),[h('p',{className:'big',textContent:name(c)}),h('p',{textContent:t(...c.story)}),list,
-      h('h3',{textContent:n(`스탬프 ${Object.keys(stamps).length}/${CONCEPTS.length}`,`Stamps ${Object.keys(stamps).length}/${CONCEPTS.length}`)}),h('p',{className:'muted',textContent:n('다른 컨셉을 골라 도전해도 스탬프를 받아요. 오늘의 컨셉은 매일 한국 시간 오전 9시에 바뀌어요.','Pick any concept to earn its stamp. Today’s concept changes at 00:00 UTC.')}),album])
+    sheetOf(c===today?say('today'):say('chosen'),[h('p',{className:'big',textContent:name(c)}),h('p',{textContent:t(...c.story)}),list,
+      h('h3',{textContent:n(`스탬프 ${Object.keys(stamps).length}/${CONCEPTS.length}`,`Stamps ${Object.keys(stamps).length}/${CONCEPTS.length}`)}),h('p',{className:'muted',textContent:say('album')}),album])
   }
 
   function memberDialog() {
@@ -546,7 +554,7 @@ export function studio(game) {
       empty.hidden=!!grid.childElementCount
     }
     search.oninput=render
-    sheetOf(n('내 작업실','Studio'),[libraryTabs(mode),add,note,find,grid,empty,statsBox],'wide')
+    sheetOf(say('studio'),[libraryTabs(mode),add,note,find,grid,empty,statsBox],'wide')
     render()
   }
   function appendCopy(member) {
@@ -599,7 +607,7 @@ export function studio(game) {
       closetDialog(); toast(n('옷장에 넣었어요.','Kept in your closet.')) })
     add.disabled=looks.length>=LOOK_MAX
     for (const p of looks) { const b=h('button',{type:'button',onclick:()=>{ shelfAt=el('dialog').scrollTop; lookDialog(p) }},`${shelf(p)}<span>${esc(titleOf(p))}</span>`); b.dataset.f='k'+p.id; grid.append(b) }
-    sheetOf(n('내 작업실','Studio'),[libraryTabs('looks'),h('p',{className:'muted',textContent:n(`마음에 든 룩을 ${LOOK_MAX}벌까지 이 브라우저에 보관해요. (${looks.length}/${LOOK_MAX})`,`Keep up to ${LOOK_MAX} looks in this browser. (${looks.length}/${LOOK_MAX})`)}),add,looks.length?grid:h('p',{className:'empty',textContent:n('아직 비어 있어요. 첫 룩을 넣어 보세요!','Still empty. Keep your first look!')}),statsBox],'wide')
+    sheetOf(say('studio'),[libraryTabs('looks'),h('p',{className:'muted',textContent:n(`마음에 든 룩을 ${LOOK_MAX}벌까지 이 브라우저에 보관해요. (${looks.length}/${LOOK_MAX})`,`Keep up to ${LOOK_MAX} looks in this browser. (${looks.length}/${LOOK_MAX})`)}),add,looks.length?grid:h('p',{className:'empty',textContent:n('아직 비어 있어요. 첫 룩을 넣어 보세요!','Still empty. Keep your first look!')}),statsBox],'wide')
     if (back) { el('dialog').scrollTop=shelfAt; focusOn(controls(grid).find(e=>e.dataset.f==='k'+back)??add) }
   }
   // One look by itself, so what can be done with it is always in view.
@@ -681,7 +689,7 @@ export function studio(game) {
     const code=location.hash.match(/^#c=(.*)$/)?.[1]; if (code==null) return
     const guest=decode(code)
     if (guest) { asked=location.hash; return guestDialog(guest) }
-    history.replaceState(null,'',location.pathname+location.search); toast(n('링크가 잘렸거나 올바르지 않아요.','This link is broken or incomplete.'))
+    history.replaceState(null,'',location.pathname+location.search); toast(n('링크가 잘렸거나 이 게임의 링크가 아니에요.','This link is broken or belongs to another game.'))
   }
 
   // ---------- wiring ----------
@@ -728,8 +736,8 @@ export function studio(game) {
   midnight()
   language(()=>{
     for (const b of document.querySelectorAll('[data-ko-label]')) { const s=n(b.dataset.koLabel,b.dataset.enLabel); b.setAttribute('aria-label',s); b.title=s }
-    el('closet').textContent=n('내 작업실','Studio')
-    el('stage').setAttribute('aria-label',n('무대','Stage')); el('panel').setAttribute('aria-label',n('꾸미기','Parts')); el('members').setAttribute('aria-label',say('members'))
+    el('closet').textContent=say('studio')
+    el('stage').setAttribute('aria-label',say('stage')); el('panel').setAttribute('aria-label',n('꾸미기','Parts')); el('members').setAttribute('aria-label',say('members'))
     draw(); if (!saved.raw&&!store.unsaved(saved.id)) keep(); reopen?.()
   })
   readLink()

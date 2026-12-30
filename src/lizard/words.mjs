@@ -1,6 +1,9 @@
 // What Lizard Closet calls the animals on stage and the families they form.
 export const WORDS={
   title:['도마뱀 옷장','Lizard Closet'],paper:['도마뱀 옷장 종이인형','Lizard Closet paper doll'],ready:['외출 준비 완료!','Ready to head out!'],
+  studio:['내 작업실','Studio'],stage:['무대','Stage'],today:['오늘의 컨셉','Today’s concept'],picked:['고른 컨셉','Your pick'],chosen:['고른 컨셉','Chosen concept'],
+  newDay:(ko,en)=>[`날이 바뀌어 오늘의 컨셉 ‘${ko}’로 돌아왔어요.`,`A new day: back to today’s concept, “${en}”.`],
+  album:['다른 컨셉을 골라 도전해도 스탬프를 받아요. 오늘의 컨셉은 매일 한국 시간 오전 9시에 바뀌어요.','Pick any concept to earn its stamp. Today’s concept changes at 00:00 UTC.'],
   member:i=>[`도마뱀 ${i}`,`Lizard ${i}`],group:i=>[`가족 ${i}`,`Family ${i}`],members:['도마뱀','Lizards'],groups:['가족','Families'],people:['도마뱀','Lizards'],
   solo:['한 마리','Just one'],fresh:['새 무대','New'],count:n=>[n+'마리',n+' lizards'],guests:n=>[`도마뱀 ${n}마리`,`${n} lizards`],memberName:['도마뱀 이름','Lizard name'],groupName:['가족 이름','Family name'],
   create:['새 도마뱀 만들기','Start a new lizard'],add:['도마뱀 추가','Add a lizard'],added:['새 식구가 왔어요!','A new lizard joined!'],
