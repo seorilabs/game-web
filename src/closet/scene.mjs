@@ -101,3 +101,6 @@ function lace(w,h,c,edge,u) {
   for (let i=0;i<=ny;i++) p.push([u*.034,i*h/ny],[w-u*.034,i*h/ny])
   return p.map(([x,y])=>dot(x,y,r,c,` stroke="${lite(edge,.3)}" stroke-width="3"`)).join('')+hollow(w,h,u*.034,0,c)+p.map(([x,y])=>dot(x,y,r*.3,lite(edge,.2))).join('')
 }
+
+// Drawing helpers for the scenes and frames of other closet games.
+export {fill,sky,scatter,drift,cloud,floor,beam,twin,hollow,corners}

@@ -116,6 +116,8 @@ export const oval = (x,y,rx,ry,fill,extra='') => `<ellipse cx="${n(x)}" cy="${n(
 export const place = (s,x,y,angle=0,scale=1) => `<g transform="translate(${n(x)} ${n(y)})${angle?` rotate(${n(angle)})`:''}${scale===1?'':typeof scale==='number'?` scale(${n(scale*100)/100})`:` scale(${scale.join(' ')})`}">${s}</g>`
 export const mirror = s => `<g transform="matrix(-1 0 0 1 600 0)">${s}</g>`
 export const both = s => s+mirror(s)
+// The same around 0,0, for parts that are placed afterwards.
+export const both0 = s => s+`<g transform="scale(-1 1)">${s}</g>`
 
 // One outline around several overlapping shapes: outlines first, fills on top.
 export const union = (list,fill,edge,w=2.6) => list.map(d=>shape(d,edge,edge,w*2)).join('')+list.map(d=>shape(d,fill)).join('')
