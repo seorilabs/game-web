@@ -43,7 +43,7 @@
 
 [여우불 미궁](https://game.seorilabs.com/ko/play/foxfire-maze/)은 등불을 든 여우의 눈으로 지하 미로 다섯 층을 걷는 3D 게임이다. 층마다 열쇠를 찾아 문을 열고 내려간다. 보석은 100점, 동전은 10점, 보물 상자는 50점부터 200점까지이며 상자에서 하트가 나오기도 한다. 함정은 가시 바닥, 금 간 바닥, 화살 석상, 구르는 바위 네 가지이고 모두 다치게 하기 전에 움직임과 빛, 소리로 알린다. 하트 세 개를 잃으면 끝나고, 다섯째 층의 문 너머에서 여우불 왕관을 찾으면 성공이다.
 
-화면을 누르고 있으면 걷고, 옆으로 밀면 90도 돌고, 아래로 밀면 뒤돈다. 아래 단추도 같은 일을 한다. 길이 꺾이기만 하는 모퉁이는 걷는 동안 저절로 따라 돌고, 갈림길과 모퉁이 바로 뒤에 함정이 있는 곳에서는 멈춘다. 키보드는 ↑(W)로 걷고 ↓(S)로 뒷걸음하고 ←→(A, D)로 돌고 X로 뒤돌며, M은 지도, P와 Esc는 멈춤이다. 층마다 처음 상태를 `seori:foxfire:v1`에 저장해 이어 할 수 있다. 미로는 시드로 만들므로 `src/foxfire/maze.mjs`의 생성 순서를 바꾸면 저장해 둔 판의 층 모양이 달라진다.
+1인칭 슈팅 게임처럼 자유롭게 움직인다. 키보드는 ↑↓(W, S)로 걷고 ←→로 누르는 동안 돌고 A, D로 옆걸음하며, X는 뒤돌기, M은 지도, P와 Esc는 멈춤이다. 화면을 누르면 마우스로 둘러본다. 휴대폰에서는 왼손 엄지를 대고 밀면 그쪽으로 걷고 오른손 엄지로 밀면 둘러본다. 한 손으로 할 때는 아래 단추를 쓰며, ↑ 단추를 누른 채 옆으로 밀면 걸으면서 돈다. 벽에 비스듬히 닿으면 벽을 따라 미끄러진다. 층마다 처음 상태를 `seori:foxfire:v1`에 저장해 이어 할 수 있다. 미로는 시드로 만들므로 `src/foxfire/maze.mjs`의 생성 순서를 바꾸면 저장해 둔 판의 층 모양이 달라진다.
 
 규칙(`maze.mjs`, `rules.mjs`)은 화면 없이 1초에 60번 계산하고, `scene.mjs`가 그 상태를 읽어 그린다. 3D는 three.js 0.188.0(MIT)에서 쓰는 이름만 `vendor/three/entry.mjs`에 적어 `assets/foxfire/three.mjs` 하나로 묶었다. 쓰는 이름을 늘리면 빈 폴더에 `three@0.188.0`과 `esbuild`를 설치하고 그 폴더에 entry.mjs를 복사해 다시 묶는다.
 
@@ -108,6 +108,7 @@ python3 tests/closet_browser.py
 python3 tests/cats_browser.py
 python3 tests/lizard_browser.py
 python3 tests/foxfire_browser.py
+python3 tests/cannon_crest_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.
@@ -140,3 +141,11 @@ BROWSER=webkit python3 tests/amberwatch_browser.py
 python3 tests/amberwatch_browser.py --errors
 python3 tests/amberwatch_browser.py --campaign
 ```
+
+## 캐논 크레스트
+
+[한국어](https://game.seorilabs.com/ko/play/cannon-crest/)와 [영어](https://game.seorilabs.com/play/cannon-crest/)에서 탱크 6종과 파괴 가능한 전장 5곳으로 바람·각도·파워·딜레이 턴제를 겨루는 포트리스형 턴제 포격 게임이다. 5전 원정 캠페인, 자유 대전(AI 난이도 3단계), 같은 기기 2인 대전(Pass & Play)을 지원한다.
+
+PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 휴대폰은 하단 조작판과 탱크 주변 드래그 조준, 하늘 드래그 시점 이동을 지원한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
+
+개발 서버를 연 뒤 `python3 tests/cannon_crest_browser.py`와 `BROWSER=webkit python3 tests/cannon_crest_browser.py`로 화면, 조작, 언어 전환, 2인 대전과 저장 예외를 검사한다.

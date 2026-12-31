@@ -1,0 +1,68 @@
+{
+  "style": "style-guide.md",
+  "provider": "antigravity-image-generator (Nano Banana, Google AI subscription)",
+  "postprocess": "Border flood-fill + 2px ink de-halo + height-normalized 192px sprites packed with >=14px side gutters into 2040x204 transparent sprite sheet assets/cannon-crest/tanks.webp (6x 340x204 cells); cover cropped 1200x630 WebP (quality 88) & quantized 160-color PNG (<300KB)",
+  "anchor": {
+    "id": "ironclad",
+    "finalPath": "assets/cannon-crest/tanks.webp#cell=0",
+    "prompt": "Pure 90-degree flat 2D orthographic side-profile heavy siege tank (Ironclad) facing right, Studio Ghibli / Metal Slug / Advance Wars hand-painted miniature style, riveted teal-cobalt armor, antique brass trim and flush curved brass gun-mount collar with no protruding barrel, dark-umber ink outlines, pure #FFFFFF white background."
+  },
+  "assets": [
+    {
+      "name": "ironclad",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=0",
+      "cellSize": "340x204",
+      "transparent": true,
+      "role": "Heavy Siege tank sprite (style anchor)"
+    },
+    {
+      "name": "striker",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=1",
+      "cellSize": "340x204",
+      "transparent": true,
+      "refs": ["ironclad"],
+      "role": "Missile Salvo crimson racing-stripe tank sprite"
+    },
+    {
+      "name": "arcbolt",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=2",
+      "cellSize": "340x204",
+      "transparent": true,
+      "refs": ["ironclad"],
+      "role": "Fast Pulse royal-blue & ivory plasma-coil tank sprite"
+    },
+    {
+      "name": "bowshot",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=3",
+      "cellSize": "340x204",
+      "transparent": true,
+      "refs": ["ironclad"],
+      "role": "High-Arc forest-emerald & oak wood clockwork tank sprite"
+    },
+    {
+      "name": "bastion",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=4",
+      "cellSize": "340x204",
+      "transparent": true,
+      "refs": ["ironclad"],
+      "role": "Fortress Wall bronze & charcoal bulldozer-ram tank sprite"
+    },
+    {
+      "name": "zephyr",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=5",
+      "cellSize": "340x204",
+      "transparent": true,
+      "refs": ["ironclad"],
+      "role": "Sky Trickster violet & gold aviator winglet/propeller tank sprite"
+    },
+    {
+      "name": "cannon-crest-cover",
+      "finalPath": "assets/cannon-crest.webp",
+      "sharePath": "assets/share/cannon-crest.png",
+      "size": "1200x630",
+      "transparent": false,
+      "refs": ["ironclad"],
+      "role": "Home feature card cover & Open Graph share artwork"
+    }
+  ]
+}

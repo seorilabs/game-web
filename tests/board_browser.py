@@ -472,6 +472,16 @@ def senses(browser, game):
     for button in ('[data-act=resign]', '#menu'):
         s.twice(button)
         expect(p.locator('#sheet')).to_be_visible()
+        # Dragging from inside the window to outside it, or back in, is not pressing outside.
+        for start, stop in ((None, (5, 795)), ((5, 795), None)):
+            box = p.locator('#sheet button').last.bounding_box()
+            inside = (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+            p.mouse.move(*(start or inside))
+            p.mouse.down()
+            p.mouse.move(*(stop or inside), steps=4)
+            p.mouse.up()
+            p.wait_for_timeout(100)
+            expect(p.locator('#sheet')).to_be_visible()
         p.mouse.click(5, 795)
         expect(p.locator('#sheet')).not_to_be_visible()
         p.locator(button).click()
