@@ -89,7 +89,7 @@ npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
 
 ## 개발과 검증
 
-저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유, 게시할 페이지를 검증한다. 두 번째와 세 번째 명령으로 게시할 사이트를 `_build`에 만들어 로컬 서버로 열고, 별도 터미널에서 나머지 명령을 실행한다. 원본을 고치면 두 번째 명령을 다시 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다.
+저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유, 게시할 페이지를 검증한다. 두 번째와 세 번째 명령으로 게시할 사이트를 `_build`에 만들어 로컬 서버로 열고, 별도 터미널에서 나머지 명령을 실행한다. 원본을 고치면 두 번째 명령을 다시 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다. 아래는 전체 목록이고, 작업할 때는 바꾼 게임의 검사만 실행한다. 범위는 [AGENTS.md](AGENTS.md)에 있다.
 
 ```sh
 node --test tests/*.test.mjs
