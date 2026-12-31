@@ -779,7 +779,9 @@ def janggi(browser, game):
     s.act('rest')
     expect(p.locator('#hint')).to_have_text('상대가 쉬었어요. 나도 쉬면 점수로 끝나요.')
     s.act('undo')
-    s.act('rest')
+    # Pressed twice by mistake, it is one side resting and not both.
+    s.twice('[data-act=rest]')
+    assert s.moves()[3:] == ['rest'] and not p.locator('#sheet[open]').count()
     s.act('rest')
     expect(p.locator('#sheet-title')).to_have_text('초가 이겼어요.')
     expect(p.locator('#sheet')).to_contain_text('두 쪽이 잇달아 쉬었어요. 초 72점, 한 71.5점이에요.')
