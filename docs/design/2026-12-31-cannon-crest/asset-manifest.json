@@ -1,7 +1,7 @@
 {
   "style": "style-guide.md",
   "provider": "antigravity-image-generator (Nano Banana, Google AI subscription)",
-  "postprocess": "Border flood-fill + 2px ink de-halo + height-normalized 196px packed into 1920x196 transparent sprite sheet assets/cannon-crest/tanks.webp (6x 320x196 cells); cover cropped 1200x630 WebP (quality 88) & quantized 160-color PNG (<300KB)",
+  "postprocess": "Border flood-fill + 2px ink de-halo + height-normalized 192px sprites packed with >=14px side gutters into 2040x204 transparent sprite sheet assets/cannon-crest/tanks.webp (6x 340x204 cells); cover cropped 1200x630 WebP (quality 88) & quantized 160-color PNG (<300KB)",
   "anchor": {
     "id": "ironclad",
     "finalPath": "assets/cannon-crest/tanks.webp#cell=0",
@@ -10,47 +10,47 @@
   "assets": [
     {
       "name": "ironclad",
-      "finalPath": "assets/cannon-crest/tanks/ironclad.webp",
-      "size": "290x196",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=0",
+      "cellSize": "340x204",
       "transparent": true,
       "role": "Heavy Siege tank sprite (style anchor)"
     },
     {
       "name": "striker",
-      "finalPath": "assets/cannon-crest/tanks/striker.webp",
-      "size": "318x196",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=1",
+      "cellSize": "340x204",
       "transparent": true,
       "refs": ["ironclad"],
       "role": "Missile Salvo crimson racing-stripe tank sprite"
     },
     {
       "name": "arcbolt",
-      "finalPath": "assets/cannon-crest/tanks/arcbolt.webp",
-      "size": "301x196",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=2",
+      "cellSize": "340x204",
       "transparent": true,
       "refs": ["ironclad"],
       "role": "Fast Pulse royal-blue & ivory plasma-coil tank sprite"
     },
     {
       "name": "bowshot",
-      "finalPath": "assets/cannon-crest/tanks/bowshot.webp",
-      "size": "294x196",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=3",
+      "cellSize": "340x204",
       "transparent": true,
       "refs": ["ironclad"],
       "role": "High-Arc forest-emerald & oak wood clockwork tank sprite"
     },
     {
       "name": "bastion",
-      "finalPath": "assets/cannon-crest/tanks/bastion.webp",
-      "size": "317x196",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=4",
+      "cellSize": "340x204",
       "transparent": true,
       "refs": ["ironclad"],
       "role": "Fortress Wall bronze & charcoal bulldozer-ram tank sprite"
     },
     {
       "name": "zephyr",
-      "finalPath": "assets/cannon-crest/tanks/zephyr.webp",
-      "size": "286x196",
+      "finalPath": "assets/cannon-crest/tanks.webp#cell=5",
+      "cellSize": "340x204",
       "transparent": true,
       "refs": ["ironclad"],
       "role": "Sky Trickster violet & gold aviator winglet/propeller tank sprite"

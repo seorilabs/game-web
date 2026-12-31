@@ -238,6 +238,35 @@ def test_versus_and_victory_flow(browser):
     txt = page.locator('#modal-body').inner_text()
     assert '1P 승리' in txt and '번지' in txt, f'unexpected result modal text: {txt}'
     snap(page, 'bungee-victory-modal')
+    # Verify campaign rematch does not double-count stage score
+    page.goto(ORIGIN + '/ko/play/cannon-crest/?seed=9002', wait_until='networkidle')
+    page.locator('#btn-campaign').click()
+    page.locator('#deck').wait_for(state='visible')
+    page.evaluate("""() => {
+      const m = window.__cannonCrest.match;
+      m.tanks[1].hp = 1;
+      m.tanks[1].alive = false;
+      m.phase = 'ended';
+      m.winnerIndex = 0;
+      m.endReason = 'hp';
+      m.events.push({ type: 'ended', winnerIndex: 0, reason: 'hp' });
+    }""")
+    page.locator('#modal').wait_for(state='visible', timeout=5000)
+    score1 = page.evaluate('window.__cannonCrest.ui.campaignScore')
+    page.locator('#btn-rematch').click()
+    page.locator('#deck').wait_for(state='visible')
+    page.evaluate("""() => {
+      const m = window.__cannonCrest.match;
+      m.tanks[1].hp = 1;
+      m.tanks[1].alive = false;
+      m.phase = 'ended';
+      m.winnerIndex = 0;
+      m.endReason = 'hp';
+      m.events.push({ type: 'ended', winnerIndex: 0, reason: 'hp' });
+    }""")
+    page.locator('#modal').wait_for(state='visible', timeout=5000)
+    score2 = page.evaluate('window.__cannonCrest.ui.campaignScore')
+    assert score2 == score1, f'campaign rematch double-counted score ({score1} -> {score2})'
     ctx.close()
     print('ok: versus_and_victory_flow')
 

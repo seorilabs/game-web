@@ -6,7 +6,7 @@
 - **Outlines**: Crisp warm dark-umber ink lines (`#1c1816`), medium uniform weight, readable at 56px mobile sprite scale
 - **Lighting & Shading**: Warm sunlit top-left key light, rich layered cel-painterly shading, subtle metallic highlights, rivets and painted enamel wear
 - **Tank Barrel Convention**: Sprites depict chassis, treads, turret dome, exhausts/accessories, and a front-right circular turret collar mount without an extended barrel; the Canvas 2D engine draws each tank's custom-matched articulated rotating barrel from the turret pivot for crisp 0°–90° aiming and recoil animation
-- **Cutout Contract**: Generated on pure `#FFFFFF` white background with no ground shadow, then background-removed cleanly to transparent RGBA and exported as compact lossless/high-quality WebP (`256px` width) in `assets/cannon-crest/tanks/`
+- **Cutout Contract**: Generated on pure `#FFFFFF` white background with no ground shadow, then background-removed cleanly to transparent RGBA and packed into a single `2040×204` transparent WebP sprite sheet (`6 × 340×204` cells with ≥14px horizontal gutters) at `assets/cannon-crest/tanks.webp`
 - **Tank Palette Signatures**:
   1. `ironclad`: Teal-cobalt `#1f7a8c` / `#56c1d3` + antique brass `#f6c453`
   2. `striker`: Crimson `#c94a38` / `#f2836b` + cream-white `#fff5e4` + gold `#ffd166`

@@ -229,6 +229,17 @@ test('save & restore handles blocked or corrupted storage gracefully', () => {
   assert.equal(again.bestCampaignScore, 4200)
   assert.deepEqual(again.clearedStages, ['twin-hills', 'sky-bridge'])
   assert.equal(again.sound, false)
+
+  // Invalid stage/tank ids in corrupted storage are filtered out cleanly
+  const dirty = new Map([['seori:cannon-crest:v1', JSON.stringify({
+    selectedTank: 'fake-tank',
+    clearedStages: ['x', 'twin-hills', 'y', 'twin-hills'],
+    bestStageScores: { bogus: 9999, 'sky-bridge': 1500 },
+  })]])
+  const cleaned = loadState({ getItem: k => dirty.get(k) ?? null, setItem() {} })
+  assert.equal(cleaned.selectedTank, 'ironclad')
+  assert.deepEqual(cleaned.clearedStages, ['twin-hills'])
+  assert.deepEqual(cleaned.bestStageScores, { 'sky-bridge': 1500 })
 })
 
 test('words dictionary: every entry has both Korean and English strings with no empty values', () => {

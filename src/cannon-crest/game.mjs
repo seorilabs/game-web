@@ -44,6 +44,7 @@ const ui = {
   selectedStage: 'sky-bridge',
   aiDifficulty: 2,
   campaignStageIndex: Math.min(STAGES.length - 1, saved.clearedStages.length),
+  campaignStageScores: {},
   campaignScore: 0,
   paused: false,
   charging: false,
@@ -115,7 +116,10 @@ function nextSeed() {
 
 function startBattle({ mode, stageId, playerTankId, enemyTankId, aiLevel, resetCampaignScore = false }) {
   sound.unlock()
-  if (resetCampaignScore) ui.campaignScore = 0
+  if (resetCampaignScore) {
+    ui.campaignStageScores = {}
+    ui.campaignScore = 0
+  }
   ui.screen = 'battle'
   ui.paused = false
   ui.charging = false
@@ -695,7 +699,8 @@ function showResultModal() {
   const isLastStage = isCampaign && match.stageIndex >= STAGES.length - 1
 
   if (isCampaign && won) {
-    ui.campaignScore += score
+    ui.campaignStageScores[match.stage.id] = score
+    ui.campaignScore = Object.values(ui.campaignStageScores).reduce((sum, v) => sum + v, 0)
     if (!saved.clearedStages.includes(match.stage.id)) saved.clearedStages.push(match.stage.id)
     saved.bestStageScores[match.stage.id] = Math.max(saved.bestStageScores[match.stage.id] || 0, score)
     if (ui.campaignScore > saved.bestCampaignScore) saved.bestCampaignScore = ui.campaignScore
