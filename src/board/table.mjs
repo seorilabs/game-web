@@ -253,7 +253,7 @@ const PAGES={
 ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새 대국','New game')):''}${button('sound',sound?t('소리 끄기','Turn sound off'):t('소리 켜기','Turn sound on'))}
 ${view.menu?.({pick})??''}
 <h3>${t('규칙','Rules')}</h3><ul>${view.rules().map(line=>`<li>${line}</li>`).join('')}</ul>
-<p><a href="../../assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
+<p><a href="/assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
   quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p id="sheet-text">${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
   resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p id="sheet-text">${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
   promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>`,
