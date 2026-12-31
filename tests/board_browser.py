@@ -560,6 +560,31 @@ def senses(browser, game):
     expect(p.locator('#sheet[data-page=resign]')).to_be_visible()
     p.keyboard.up('Enter')
     s.close()
+    # A phone held sideways with large text keeps a board worth touching, and nothing covers anything else.
+    for lang in ('ko', 'en'):
+        s = Player(browser, game, lang, size=(568, 320))
+        p = s.p
+        p.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='24px')")
+        s.context.route('**/src/board/brain.mjs', lambda route: route.abort())
+        s.go()
+        s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': options, 'moves': GAMES[game]['moves'].split()[:1]}})
+        s.go()
+        p.locator('#acts [data-act=retry]').wait_for()
+        fits = lambda: p.evaluate('''()=>{const at=s=>document.querySelector(s).getBoundingClientRect(),hint=document.createRange(),d=document.documentElement,sheet=document.querySelector('#sheet')
+          hint.selectNodeContents(document.querySelector('#hint')); const h=hint.getBoundingClientRect()
+          return h.top>at('#foe').bottom-1&&h.bottom<at('#mine').top+1&&d.scrollWidth<=innerWidth&&at('#board').height>200&&(!sheet.open||sheet.scrollHeight<=sheet.clientHeight+1)}''')
+        assert fits(), (lang, 'stuck')
+        s.act('resign')
+        s.act('give')
+        p.locator('#sheet[data-page=end]').wait_for()
+        assert fits(), (lang, 'result')
+        s.act('close')
+        assert fits(), (lang, 'end')
+        # What was read out is not left behind in the other language.
+        assert p.locator('#news').inner_text()
+        s.press('#language')
+        assert not p.locator('#news').inner_text()
+        s.close()
     # On a slow line the page is drawn before its scripts arrive, and the way out does not take the second press then either.
     s = Player(browser, game, 'ko')
     p = s.p

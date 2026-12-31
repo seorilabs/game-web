@@ -196,5 +196,16 @@ i { font-style:normal }
   #setup h2 { margin-top:.2rem }
 }
 @media (min-aspect-ratio:11/10) and (max-height:360px) { [data-game=janggi] #goal { display:none } }
-@media (min-aspect-ratio:11/10) and (min-width:540px) and (max-width:760px) { .playing h1 { font-size:1.15rem } }
+/* A phone held sideways with large text: the side column may not squeeze the board, and what is left over scrolls. */
+@media (min-aspect-ratio:11/10) and (min-width:540px) and (max-height:480px) {
+  body.playing { --side:clamp(min(15.5rem,50vw),36vw,22rem);height:auto;min-height:100svh }
+  .playing header { min-height:min(2.9rem,15svh) }
+  .playing .strip { min-height:min(2.9rem,15svh) }
+  .playing .strip .face { width:min(2.55rem,13svh) }
+  .playing .strip strong { font-size:min(1rem,6svh) }
+  .playing .strip small { font-size:min(.82rem,5svh) }
+  #acts [data-act],#sheet [data-act] { min-height:max(44px,min(2.8rem,14svh)) }
+  #acts [data-act] { font-size:min(1rem,3.1vw) }
+}
+@media (min-aspect-ratio:11/10) and (min-width:540px) and (max-width:760px) { .playing h1 { font-size:min(1.15rem,3.6vw) }.playing header button { font-size:min(.9rem,3.2vw) } }
 @media (prefers-reduced-motion:reduce) { *,::before,::after { animation:none!important } }
