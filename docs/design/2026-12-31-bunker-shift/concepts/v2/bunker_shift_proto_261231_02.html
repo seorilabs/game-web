@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+
+<title>벙커 시프트</title>
+<style>
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --ink: #1f2a29;
+  --muted: #5a6866;
+  --line: #d5dddb;
+  --accent: #2b6f7b;
+  --accent-soft: #e0eeef;
+  --ok: #2f7a45;
+  --warn: #9a6512;
+  --bad: #a33a32;
+  --sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131a1a;
+    --surface: #1c2525;
+    --ink: #e2eae8;
+    --muted: #9eaeab;
+    --line: #314140;
+    --accent: #7cc2cc;
+    --accent-soft: #213a3d;
+    --ok: #7fcf95;
+    --warn: #e6b866;
+    --bad: #f08a80;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.65 var(--sans);
+  /* 한국어는 어절 단위로 줄을 바꾸고, 긴 경로나 영문 토큰만 필요할 때 끊는다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  padding: 32px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px));
+}
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 44px; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+:root{--mint:#86ffd8;--amber:#ffc766;--dim:#b2c1c5;--slate:#141c20;--hud:176px;--head:54px;--edge:#536065;--cut:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+body{background:#070b0d;color:#f2f6f6;padding:0;user-select:none;-webkit-user-select:none;overscroll-behavior:none;font-size:14px;letter-spacing:-.02em}
+body.deck{--mint:#ffdb94;--slate:#28221e;--edge:#736458}
+button{position:relative;font:inherit;font-weight:700;line-height:1.2;letter-spacing:-.03em;color:inherit;cursor:pointer;border:1px solid #626d71;border-bottom-color:#273033;background:linear-gradient(170deg,#394448,#1a2125 68%,#272f33);padding:0 9px;border-radius:2px;box-shadow:inset 0 1px #ffffff17,0 1px 2px #0008;touch-action:manipulation}
+button:disabled{cursor:default;color:#859197;background:#192124;border-color:#374347;box-shadow:none}
+button:not(:disabled):hover,button.on,button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:linear-gradient(#304646,#112825)}
+button:not(:disabled):active{transform:translateY(1px);filter:brightness(1.35)}
+[hidden]{display:none!important}
+#game{position:relative;isolation:isolate;max-width:calc((100dvh - var(--head) - var(--hud))*2.22);min-width:min(100%,965px);margin:auto;height:100svh;height:100dvh;min-height:600px;display:grid;grid-template-rows:var(--head) minmax(0,1fr) var(--hud);overflow:hidden;background:#101b1e;border-inline:1px solid #364047}
+header,footer{background:repeating-linear-gradient(0deg,#ffffff04 0 1px,transparent 1px 3px),linear-gradient(175deg,#435057,var(--slate) 44%,#0d1316);display:flex;align-items:center;gap:clamp(9px,1.4vw,32px);padding:0 15px;box-shadow:inset 0 1px #707f80,inset 0 -2px #090d0e,0 0 13px #000a;z-index:1}
+h1{display:flex;gap:8px;align-items:center;color:#ecf6f5;font:950 italic clamp(16px,1.55vw,24px)/.9 Arial,sans-serif;letter-spacing:-.055em;margin:0;white-space:nowrap;text-shadow:0 2px 1px #000}
+h1 svg{width:34px;fill:var(--mint)}
+#wave{color:var(--mint);font:900 17px var(--mono);margin-right:7px}
+#mission{white-space:nowrap;font-size:14px;font-weight:700}
+.reading{font:700 12px var(--sans);color:var(--dim);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.reading strong{font:700 18px var(--mono);color:#e9efec}
+.reading svg{width:19px;fill:currentColor}
+#shield{margin-left:auto;color:var(--mint)}
+#shield strong{color:inherit}
+#supply,#cash,.fee{color:var(--amber)}
+.flex{display:flex;gap:5px}
+header button{height:34px;min-width:36px;padding:0 8px;font-size:13px}
+#field{position:relative;width:100%;height:100%;overflow:hidden;box-shadow:inset 0 0 16px #000}
+canvas{display:block;touch-action:none;-webkit-touch-callout:none}
+#scene{width:100%;height:100%;cursor:crosshair}
+#scene.target{cursor:cell}
+#scene.can{cursor:pointer}
+#maps,#quick{position:absolute;top:12px;display:flex;gap:4px}
+#maps{left:14px}#quick{right:14px}
+#field button{min-height:33px;color:#dfe7e8;background:#0b1014d9;border-color:#717a7f;backdrop-filter:blur(6px);font-size:12px}
+#field button[aria-pressed=true],#field button:hover{border-color:var(--mint);color:var(--mint)}
+#notice{position:absolute;bottom:11px;left:50%;transform:translateX(-50%);font-size:14px;font-weight:650;color:#f0f5f4;text-shadow:0 1px 3px #000;pointer-events:none;text-align:center;line-height:1.45;padding:6px 18px;white-space:nowrap;background:linear-gradient(90deg,transparent,#061012de 8% 92%,transparent)}
+#notice.alert{color:#ffe9b3}
+#tally{position:absolute;bottom:12px;right:14px;color:#cedadb;background:#060a0bd9;border:1px solid #ffffff35;padding:3px 9px;font:700 13px var(--mono)}
+footer{position:relative;display:grid;grid-template-columns:1.02fr 1.48fr 1.22fr 1.38fr minmax(138px,.8fr);gap:9px;align-items:stretch;padding:12px 11px 11px;border-top:2px solid #101619}
+footer:before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(#728085,#353e42 49%,#151a1e 50%,#414c52)}
+.module{background:linear-gradient(135deg,#0e1619,#090e12);box-shadow:inset 0 2px 5px #0009,0 1px #66757a;border:2px solid #101517;border-radius:3px;min-width:0;padding:8px;display:flex;flex-direction:column;gap:6px}
+.label{font-weight:700;color:#b9c9ca;font-size:12px;display:flex;align-items:center;justify-content:space-between;min-height:17px;line-height:1.15}
+.label span:last-child{color:var(--mint);font:700 12px var(--mono)}
+#mapbox{display:block;position:relative;overflow:hidden;padding:0}
+#radar{width:100%;height:100%;cursor:crosshair}
+#mapbox:after,.photo:after{position:absolute;content:"";inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#0f2e2a3d 2px 3px);box-shadow:inset 0 0 16px #0009}
+.briefing{display:flex;gap:10px;height:calc(100% - 45px);min-height:54px}
+.photo{position:relative;flex:0 0 34%;background:#1b272b url(images/crew.webp) no-repeat 0 center;background-size:300% 100%;box-shadow:inset 0 0 0 1px #5c7475;clip-path:var(--cut)}
+#data{min-width:0;display:flex;justify-content:center;flex-direction:column;line-height:1.35;gap:3px}
+#selected{font-weight:800;color:var(--mint);font-size:clamp(15px,1.32vw,21px)}
+#status,#role{font-size:12px;color:#c9d3d2}
+#roster{display:flex;gap:4px;flex:1;min-height:31px}
+#roster button{flex:1;padding:0;font-size:12px;min-width:0}
+#roster .seat{color:var(--mint);border-color:#455558}
+#orders,#recruits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:1}
+#orders button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;padding:0}
+#orders svg{width:23px;height:23px;fill:none;stroke:var(--amber);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#orders button:disabled svg{stroke:#687479}
+kbd{position:absolute;top:3px;left:5px;font:700 10px var(--mono);color:#b4c6c6}
+#recruits button{display:grid;grid-template-rows:1fr auto auto;gap:3px;padding:0 0 4px;min-width:0;font-size:13px;overflow:hidden}
+#recruits .photo{width:100%;height:100%;min-height:28px;clip-path:none;background-size:300% 100%}
+#recruits button:disabled .photo{filter:saturate(.58) brightness(.66)}
+.fee{font:700 13px var(--mono)}
+#launch{display:grid;grid-template-rows:1fr auto auto;gap:6px;font-size:12px;min-width:0}
+#dispatch{display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.4;font-size:14px;background:#11191c;box-shadow:inset 0 1px 4px #000a,0 1px #58656a;min-height:0}
+#dispatch b{color:var(--amber);font-size:12px}#dispatch span{font:700 14px var(--mono);margin-top:3px}
+#main{font-weight:850;letter-spacing:-.02em;font-size:clamp(15px,1.15vw,20px);min-height:49px;clip-path:var(--cut)}
+.action:not(:disabled){color:#251b0a;border:1px solid #ffe7a3;background:linear-gradient(#ffd984,#e49836);box-shadow:inset 0 2px 1px #fff6,inset 0 -3px #8b5221}
+#again{height:30px}
+#shade{position:absolute;inset:0;background:#05080bbd;backdrop-filter:blur(4px);display:grid;place-items:center;z-index:5}
+.dialog{width:min(450px,94%);max-height:94%;overflow:auto;border:2px solid var(--edge);box-shadow:0 16px 65px #000a,inset 0 2px #a5b1b1;background:linear-gradient(160deg,#29353b,#0f171d 67%);padding:24px}
+h2{margin:0;color:var(--mint);font-size:24px}
+#details{font-size:15px;white-space:pre-line;margin:13px 0 20px;color:#d7e0de;line-height:1.6}
+.dialog button{flex:1;min-height:45px}
+
+@media(max-width:1120px){
+header{padding:0 8px;gap:10px}h1{font-size:17px}
+header .reading{gap:4px}
+footer{grid-template-columns:1fr 1.48fr 1.2fr 1.34fr .85fr;gap:5px;padding:10px 6px}
+.module{padding:5px;gap:4px}#orders button{font-size:11px}
+}
+@media(max-width:960px) and (min-aspect-ratio:6/5),(max-height:580px) and (min-aspect-ratio:6/5){
+:root{--head:39px;--hud:127px}
+#game{max-width:none;min-height:355px}
+header{gap:8px;padding:0 6px}
+h1{font-size:0;gap:0}h1 svg{width:24px}
+#mission,#wave,.reading strong{font-size:13px}
+#field button{min-height:28px;font-size:11px;padding:0 6px}
+#maps,#quick{top:4px}
+#maps{left:6px}#quick{right:6px}
+#notice{font-size:12px;bottom:1px}
+#mapbox,#tally,.reading span,kbd{display:none}
+footer{grid-template-columns:1.55fr 1.28fr 1.29fr .9fr;padding:6px 4px 3px;gap:4px}
+.module{padding:3px;gap:3px}.briefing{height:calc(100% - 35px);gap:5px}
+#main{font-size:13px;min-height:34px}#orders svg{width:17px;height:17px}
+#orders button,.label,#orders kbd,#recruits button,#data div,#roster button{font-size:11px}
+#data #selected{font-size:13px}
+#launch{gap:3px}#dispatch b,#dispatch span{font-size:11px}#again{height:26px}
+#recruits button{gap:1px}
+}
+@media(max-width:960px) and (max-aspect-ratio:6/5){
+#game{min-width:0;min-height:690px;max-width:none;grid-template-rows:77px minmax(265px,1fr) 343px}
+header{display:grid;grid-template-columns:repeat(3,auto) 1fr;gap:2px 8px;padding:3px 8px}
+h1{font-size:16px;gap:4px;grid-column:1/3}
+h1 svg{width:22px}#mission{grid-column:3/5;justify-self:end;font-size:12px}
+#wave{font-size:14px}
+#shield{margin:0}.reading strong{font-size:15px}.reading{font-size:11px}.reading svg{width:14px}
+#army span,#supply span,#tally,#mapbox,kbd{display:none}
+header .flex{justify-self:end;gap:3px}header button{min-width:32px;height:32px;padding:0 6px}
+#maps,#quick{top:4px}
+#maps{left:5px}#quick{right:5px}
+#notice{font-size:12px;width:100%;bottom:0;white-space:normal;padding:5px 8px}
+#field button{min-height:30px;padding:0 6px;font-size:11px}
+footer{grid-template-columns:1.12fr 1fr;grid-template-rows:139px 115px 59px;gap:5px;padding:10px 5px}
+#recruit{grid-column:1/3;display:grid;grid-template-columns:70px 1fr}
+#recruit .label{flex-direction:column;justify-content:center;gap:7px}
+#recruits button{display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:0;gap:1px;font-size:12px}
+#recruits .photo{flex:1;background-size:300% auto}
+#launch{grid-column:1/3;grid-template-columns:1fr 1.25fr .8fr;grid-template-rows:1fr}
+#again{height:auto}#main{font-size:16px}
+#dispatch span{font-size:13px}
+#roster button,#role,#status{font-size:11px}#roster{gap:2px}
+.briefing{gap:5px}
+#orders svg{width:20px;height:20px}
+#orders button{font-size:11px}
+}
+@media(max-width:365px){
+#shield span,#squad .photo{display:none}#orders button{font-size:10px}
+header{gap:2px 4px}h1{font-size:14px}
+#dispatch b,#dispatch span{font-size:11px}
+}
+#game{gap:0}
+@media(max-width:960px) and (max-aspect-ratio:6/5){
+#scene{position:absolute;top:37px;height:calc(100% - 72px)}
+#field{background:linear-gradient(#263035,#10191d)}
+#notice{height:35px;display:flex;align-items:center;justify-content:center;font-size:11.5px;line-height:1.2}
+}
+@media(max-width:960px) and (min-aspect-ratio:6/5),(max-height:580px) and (min-aspect-ratio:6/5){
+#notice{max-width:43%;font-size:10px;white-space:normal}
+}
+@media(max-width:355px){#field button{padding:0 4px;font-size:10px}}
+@media(min-width:960px){#clear{font-size:11px}}
+@media(max-width:960px) and (max-aspect-ratio:6/5) and (max-height:700px){
+#game{min-height:570px;grid-template-rows:69px minmax(230px,1fr) 262px}
+footer{grid-template-rows:109px 83px 44px;padding:8px 5px;gap:4px}
+#recruits .photo{background-size:300% auto}#recruits button{font-size:11px}
+#orders button{font-size:10px}#orders svg{width:18px;height:18px}
+#squad .briefing{height:calc(100% - 35px)}
+#main{min-height:38px}#dispatch span{margin:0}
+#scene{height:calc(100% - 65px)}
+#notice{height:28px;font-size:11px}
+}
+@media(min-aspect-ratio:6/5) and (max-height:505px){
+#game{min-height:315px;--head:36px;--hud:119px}
+#field{display:flex;justify-content:center;background:repeating-linear-gradient(135deg,#131c1f 0 6px,#151e21 6px 12px)}
+#maps,#quick{flex-direction:column;justify-content:center;height:100%;top:0;width:79px}
+#field button{padding:0 1px;min-height:40px;font-size:11px}
+#scene{width:calc(100% - 182px)}
+#notice{max-width:65%;bottom:0;font-size:10px;line-height:1.1;padding:4px 8px}
+#tally{display:none}
+footer{grid-template-columns:1.04fr 1.04fr 1fr .83fr}
+#squad .briefing{gap:3px}#data{line-height:1.15}#squad .photo{flex-basis:29%}
+#orders button{font-size:10px}
+#roster{gap:1px}#roster button{font-size:10px}
+#launch{gap:3px}#dispatch{line-height:1.12}
+#recruits button,.fee{font-size:11px}
+}
+@media(max-width:665px) and (min-aspect-ratio:6/5){
+#squad .photo{display:none}
+#orders button{letter-spacing:-.06em}
+#recruits{gap:2px}
+#orders svg{height:15px}
+#data #selected{font-size:12px}
+#squad .briefing{height:calc(100% - 36px)}
+#main,#again{padding:0 3px}
+}
+#roster.guide button:nth-child(2){border-color:#ffc86b;box-shadow:0 0 7px #fba23175,inset 0 0 9px #e694392e}
+@media(max-height:505px) and (min-aspect-ratio:6/5){
+  #notice{background:#071015e8;padding:3px 6px}
+}
+#threats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:1}
+#threats button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:1px;font-size:12px;min-height:44px;background:linear-gradient(140deg,#38272a,#171d1f 80%);color:#ffcab0}
+#threats button:disabled{color:#97a1a3;background:#1b2326}
+#threats small{font:700 11px var(--mono);color:#f7e4d6}
+.foePhoto{background:url(images/squad.webp) no-repeat;background-size:800% 3500%;height:clamp(28px,4.3vw,60px);aspect-ratio:1;max-height:50%;max-width:100%}
+@media(max-width:960px){#threats button{font-size:11px}#threats small{font-size:10px} .foePhoto{height:32px}}
+@media(max-width:665px) and (min-aspect-ratio:6/5){#threats{gap:2px}#threats button{font-size:10px}#threats small{font-size:9px}}
+
+</style>
+</head>
+<body>
+<main id="game">
+<header>
+  <h1><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M0 30 9 6 20 1 32 6 40 30 30 30 25 14 14 14 10 30Z M16 18H24L27 30H13Z"/></svg>BUNKER SHIFT</h1>
+  <div id="mission"><b id="wave"></b><span id="name"></span></div>
+  <div class="reading" id="shield" title="승강기 내구도"><svg viewBox="0 0 24 24"><path d="M12 1 22 5V11Q22 18 12 23Q2 18 2 11V5Z M12 5V19Q18 15 18 11V8Z" fill-rule="evenodd"/></svg><span>승강기</span><strong id="lift"></strong></div>
+  <div class="reading" id="supply" title="보급"><svg viewBox="0 0 24 24"><path d="M12 1 23 6 12 11 1 6ZM2 8 11 13V23L2 18ZM22 8 13 13V23L22 18Z"/></svg><span>보급</span><strong id="cash"></strong></div>
+  <div class="reading" id="army" title="가용 병력과 최대 병력"><svg viewBox="0 0 24 24"><path d="M2 10 Q12 -9 22 10V14H2ZM5 16H19V20L12 23 5 20Z"/></svg><span>병력</span><strong id="size"></strong></div>
+  <div class="flex"><button id="speed" aria-label="속도 변경">1×</button><button id="pause" aria-label="일시정지">Ⅱ</button><button id="help" aria-label="조작법">?</button></div>
+</header>
+<div id="field">
+  <canvas id="scene" width="1920" height="1080" aria-label="전장. 드래그로 선택하고 우클릭으로 이동하거나 벙커에 입장합니다."></canvas>
+  <div id="maps"><button id="ash" aria-pressed="true">A 월면 채석장</button><button id="deck" aria-pressed="false">B 제련소 갑판</button></div>
+  <div id="quick"><button id="clear">선택 해제</button><button id="drill">8차 실전 연습</button></div>
+  <div id="notice" aria-live="polite"></div><span id="tally"></span>
+</div>
+<footer>
+  <div id="mapbox" class="module"><canvas id="radar" width="352" height="220" aria-label="작전 지도. 누르면 선택한 병력이 이동합니다."></canvas></div>
+  <div id="squad" class="module">
+    <div class="briefing"><div class="photo" id="portrait"></div><div id="data"><div id="selected"></div><div id="role"></div><div id="status"></div></div></div>
+    <div id="roster"></div>
+  </div>
+  <div class="module"><div class="label">전술 명령<span id="mode"></span></div><div id="orders"></div></div>
+  <div class="module" id="recruit"><div class="label"><b id="recruitTitle">병력 증원</b><span id="stock"></span></div><div id="recruits"></div><div id="threats" hidden></div></div>
+  <div id="launch"><div id="dispatch"><b id="state"></b><span id="inbound"></span></div><button class="action" id="main"></button><button id="again">처음부터</button></div>
+</footer>
+<div id="shade" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="ending"><h2 id="ending"></h2><div id="details"></div><div class="flex"><button id="cancel">취소</button><button class="action" id="resume">계속하기</button></div></section></div>
+</main>
+<script>
+(()=>{
+"use strict";
+
+/*CORE_START*/
+var TUNE = {
+  save_version:2,key:"bunker-shift:design:2",fps:30,seats:4,cap:20,reward:3,repair:70,boost:120,
+  lift:[640,607],sites:[[274,425],[640,353],[1006,425]],
+  team:[
+    {name:"속사수",role:"중거리 연사",cost:2,hp:76,range:261,power:7,rate:6,hits:1,speed:182},
+    {name:"화염수",role:"근접 부채꼴",cost:3,hp:112,range:137,power:9,rate:10,hits:7,speed:154,cos:0.70},
+    {name:"저격수",role:"장거리 관통",cost:4,hp:55,range:495,power:81,rate:47,hits:4,speed:179,width:16}
+  ],
+  foes:[
+    {name:"갈퀴벌레",hp:26,armor:0,speed:93,hit:6,size:1},
+    {name:"돌진벌레",hp:17,armor:0,speed:157,hit:4,size:.86},
+    {name:"철갑벌레",hp:194,armor:4,speed:64,hit:13,size:1.58},
+    {name:"여왕벌레",hp:1220,armor:4,speed:49,hit:25,size:2.3}
+  ]
+};
+var WAVES = [
+  {title:"중앙 돌파",tip:"중앙 화염수를 B 벙커에 넣어 보세요.",gap:75,lanes:[[6],[22],[6]]},
+  {title:"왼쪽 기습",tip:"빠른 무리가 왼쪽으로 몰려옵니다.",gap:53,lanes:[[15,24],[9],[8]]},
+  {title:"오른쪽 철갑",tip:"저격수는 옆길의 철갑벌레도 노립니다.",gap:64,lanes:[[13],[14],[12,6,4]]},
+  {title:"양쪽 협공",tip:"중앙에서 양쪽을 지원해 보세요.",gap:45,lanes:[[21,14,2],[6],[21,14,2]]},
+  {title:"선봉 여왕",tip:"가운데 여왕을 먼저 쓰러뜨리세요.",gap:41,lanes:[[12,9],[28,5,1,1],[12,9]]},
+  {title:"고속 떼몰이",tip:"화염수를 나눠 배치하고 틈을 막으세요.",gap:33,lanes:[[19,23],[29,25],[15,22]]},
+  {title:"강철 행렬",tip:"왼쪽 철갑을 뚫을 저격수가 필요합니다.",gap:40,lanes:[[18,10,9],[21,15,3],[15,20,4]]},
+  {title:"마지막 승강기",tip:"양쪽 여왕과 중앙의 떼를 동시에 막으세요.",gap:36,lanes:[[22,10,3,1],[40,28,3],[22,10,3,1]]}
+];
+var DBG_SNAPS = [
+  {wave:0,lift:100,hp:[100,100,100],cash:4,slots:[[0],[0],[0]],field:[[0,375,332],[1,522,256],[0,640,226],[1,758,256],[2,905,332]],kills:0},
+  {wave:7,lift:55,hp:[65,88,65],cash:4,slots:[[0,2,1],[1,0,1,0],[0,2,1]],field:[[2,389,396],[1,498,296],[0,640,230],[1,782,296],[2,891,396]],kills:544}
+];
+const xy=([x,y])=>({x,y}),limit=(n,a,b)=>Math.min(b,Math.max(a,n)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const count=a=>a.reduce((x,y)=>x+y,0),alive=u=>u.hp>0,field=u=>alive(u)&&u.base<0;
+const post=(s,i)=>s.units.filter(u=>u.base===i),booked=(s,i)=>s.units.filter(u=>u.to===i);
+function fresh(n=0){
+  const p=DBG_SNAPS[n];
+  const s={phase:"prep",wave:p.wave,t:0,clock:0,drill:!!n,lift:p.lift,cash:p.cash,kills:p.kills,units:[],nextId:0,
+    spent:false,boost:0,queue:[],next:0,foes:[],bases:TUNE.sites.map(([x,y],i)=>({x,y,hp:p.hp[i]}))};
+  p.slots.forEach((a,i)=>a.forEach(k=>spawn(s,k,s.bases[i],i)));
+  for(const [k,x,y] of p.field)spawn(s,k,{x,y}).face=-Math.PI/2+Math.sign(x-640)*Math.PI/4;
+  return s;
+}
+function spawn(s,kind,p,base=-1){
+  const u={kind,x:p.x,y:p.y,id:++s.nextId,hp:TUNE.team[kind].hp,face:-Math.PI/2,base,wait:0,to:-1,order:"hold",goal:null,target:null,walking:false,flash:0};
+  s.units.push(u);return u;
+}
+function halt(u){u.to=-1;u.order="hold";u.walking=false;u.target=null;u.goal=null;}
+function hire(s,k){
+  const a=TUNE.team[k];
+  if(s.phase!=="prep"||s.units.length>=TUNE.cap||s.cash<a.cost)return null;
+  s.cash-=a.cost;
+  return spawn(s,k,freePoint(s,{x:640,y:502}));
+}
+function repair(s,i){
+  const b=s.bases[i];
+  if(s.phase!=="prep"||!b||b.hp>=100||s.cash<1)return false;
+  s.cash--;b.hp=Math.min(100,b.hp+TUNE.repair);return true;
+}
+// 건물 바닥을 타원으로 취급한다. 벙커 옆을 돌아서 가고 도착 지점은 구조물과 겹치지 않는다.
+const blocks=[...TUNE.sites,TUNE.lift].map(([x,y],i)=>({x,y,r:i<3?92:108}));
+function ground(p){
+  const q={x:limit(p.x,142,1138),y:limit(p.y,46,656)};
+  for(const b of blocks){
+    const dx=q.x-b.x,dy=(q.y-b.y)*1.38,r=Math.hypot(dx,dy);
+    if(r<b.r){const phi=r?Math.atan2(dy,dx):-Math.PI/2;q.x=b.x+Math.cos(phi)*b.r;q.y=b.y+Math.sin(phi)*b.r/1.38;}
+  }
+  if(q.y>656){
+    const b=blocks[3],dx=Math.sqrt(b.r**2-((656-b.y)*1.38)**2);
+    q.y=656;q.x=b.x+(p.x<b.x?-1:1)*dx;
+  }
+  return q;
+}
+function freePoint(s,p,ignore=[],others=[]){
+  let q=ground(p);
+  for(let j=1;j<=120;j++){
+    if(!s.units.some(u=>field(u)&&!ignore.includes(u)&&dist(q,u)<46)&&!others.some(m=>dist(q,m)<46))break;
+    q=ground({x:p.x+50*Math.ceil(j/7)*Math.cos(j*2.4),y:p.y+45*Math.ceil(j/7)*Math.sin(j*2.4)});
+  }
+  return q;
+}
+function move(s,group,p,type="move"){
+  const troops=group.filter(field),cols=Math.ceil(Math.sqrt(troops.length)),pts=[];
+  troops.sort((a,b)=>a.y-b.y||a.x-b.x);
+  troops.forEach((u,j)=>{
+    const x=p.x+(j%cols-(Math.min(cols,troops.length-Math.floor(j/cols)*cols)-1)/2)*54;
+    const y=p.y+(Math.floor(j/cols)-(Math.ceil(troops.length/cols)-1)/2)*48;
+    halt(u);u.order=type;u.goal=freePoint(s,{x,y},troops,pts);pts.push(u.goal);
+  });
+  return pts;
+}
+function load(s,group,i){
+  if(!s.bases[i]?.hp)return 0;
+  let left=TUNE.seats-post(s,i).length-booked(s,i).length,n=0;
+  for(const u of group.filter(field).sort((a,b)=>dist(a,s.bases[i])-dist(b,s.bases[i]))){
+    if(u.to===i){n++;continue;}
+    if(!left)continue;
+    halt(u);u.to=i;u.order="enter";u.goal=ground(s.bases[i]);n++;left--;
+  }
+  return n;
+}
+function unload(s,group){
+  for(const u of group){
+    if(u.base<0)continue;
+    const b=s.bases[u.base],pt=freePoint(s,{x:b.x,y:b.y+85});
+    halt(u);u.base=-1;u.x=pt.x;u.y=pt.y;u.face=-Math.PI/2;
+  }
+}
+function pursue(u,f){if(field(u)){halt(u);u.order="focus";u.target=f;}}
+function walk(u,p,d){
+  const dx=p.x-u.x,dy=p.y-u.y;
+  u.face=Math.atan2(dy,dx);u.walking=true;
+  let nx=u.x+Math.cos(u.face)*d,ny=u.y+Math.sin(u.face)*d;
+  for(const b of blocks){
+    const rx=nx-b.x,ry=(ny-b.y)*1.38;
+    if(Math.hypot(rx,ry)>=b.r-3)continue;
+    const a=Math.atan2((u.y-b.y)*1.38,u.x-b.x);
+    const end=Math.atan2((p.y-b.y)*1.38,p.x-b.x);
+    const an=a+(Math.sin(end-a)<0?-1:1)*d/b.r;
+    nx=b.x+Math.cos(an)*b.r;ny=b.y+Math.sin(an)*b.r/1.38;
+    u.face=Math.atan2(ny-u.y,nx-u.x);
+  }
+  u.x=nx;u.y=ny;
+}
+function boost(s){
+  if(s.phase!=="fight"||s.spent)return false;
+  s.boost=TUNE.boost;s.spent=true;return true;
+}
+function inbound(wave){
+  const out=[],w=WAVES[wave];
+  w.lanes.forEach((counts,lane)=>{
+    const total=count(counts),order=[];
+    counts.forEach((n,k)=>{for(let m=0;m<n;m++)order.push([k,(m+[0.5,0.67,0.24,0.14][k])/n]);});
+    order.sort((a,b)=>a[1]-b[1]);
+    const packs=Math.min(7,Math.ceil(total/6));
+    order.forEach(([kind],j)=>{
+      const g=TUNE.foes[kind],pack=Math.floor(j*packs/total),seed=j*67+lane*73+wave*89;
+      const x=TUNE.sites[lane][0]+((seed*17)%215-107),y=-22-(seed*37%42);
+      out.push({kind,lane,x,y,born:pack*w.gap+(j%3)*4,hp:g.hp,angle:(seed*31%270-135)/95,seed,face:Math.PI/2,cd:5,flash:0});
+    });
+  });
+  return out.sort((a,b)=>a.born-b.born);
+}
+function start(s){
+  if(s.phase!=="prep")return false;
+  s.phase="fight";s.t=0;s.spent=false;s.next=0;s.queue=inbound(s.wave);s.foes=[];
+  return true;
+}
+function aim(s,u,range){
+  if(u.target&&alive(u.target))return dist(u,u.target)<=range?u.target:null;
+  let best=Infinity,f=null;
+  for(const e of s.foes){
+    if(e.hp<=0||e.y<7)continue;
+    const d=dist(e,u);
+    if(d>range)continue;
+    const v=d-(u.kind===2&&e.kind>=2?e.kind*1000:0);
+    if(v<best){f=e;best=v;}
+  }
+  return f;
+}
+function fire(s,u,foe,range,effect){
+  const k=u.kind,a=TUNE.team[k];
+  u.wait=a.rate;
+  const cx=Math.cos(u.face),cy=Math.sin(u.face);
+  let n=0;
+  function damage(f){
+    const p=k===2?a.power:Math.max(1,a.power-TUNE.foes[f.kind].armor);
+    f.hp-=p;f.flash=3;n++;
+    if(f.hp<=0){s.kills++;effect("burst",f.x,f.y,f.kind);}
+  }
+  damage(foe);
+  if(k!==0)for(const f of s.foes){
+    if(n>=a.hits)break;
+    if(f===foe||f.hp<=0||f.y<7)continue;
+    const dx=f.x-u.x,dy=f.y-u.y,d=Math.hypot(dx,dy),dot=dx*cx+dy*cy;
+    if(d<=range&&dot>0&&(k===1?dot>=a.cos*d:Math.abs(dx*cy-dy*cx)<=a.width))damage(f);
+  }
+  effect("shot",u.x,u.y,k,u.face,k===0?dist(u,foe):range,u.base);
+}
+function orders(s,u,effect){
+  if(!alive(u))return;
+  if(u.flash)u.flash--;
+  u.walking=false;
+  if(u.wait>0)u.wait-=s.boost?2:1;
+  if(u.target&&!alive(u.target))halt(u);
+  const a=TUNE.team[u.kind],range=a.range+(u.base<0?0:70);
+  if(s.phase==="fight"&&u.order!=="move"&&u.order!=="enter"){
+    const e=aim(s,u,range);
+    if(e){
+      u.face=Math.atan2(e.y-u.y,e.x-u.x);
+      if(u.wait<=0)fire(s,u,e,range,effect);
+      return;
+    }
+  }
+  const p=u.target||u.goal;
+  if(!p)return;
+  const b=s.bases[u.to];
+  if(u.to>=0&&(!b||!b.hp)){halt(u);return;}
+  const d=a.speed/TUNE.fps;
+  if(b&&Math.hypot(u.x-b.x,(u.y-b.y)*1.38)<=blocks[u.to].r+10){u.base=u.to;u.x=b.x;u.y=b.y;halt(u);effect("enter",u.x,u.y);return;}
+  if(dist(u,p)<=d){u.x=p.x;u.y=p.y;halt(u);return;}
+  walk(u,p,d);
+}
+function swarm(s,f,effect){
+  const g=TUNE.foes[f.kind],b=s.bases[f.lane];
+  if(f.flash)f.flash--;
+  let prey=null,close=103;
+  for(const u of s.units)if(field(u)){
+    const d=dist(u,f);if(d<close){prey=u;close=d;}
+  }
+  const p=prey||(b.hp?b:xy(TUNE.lift)),r=prey?13+g.size*9:(b.hp?64:83)+g.size*8+f.seed%17;
+  const x=p.x+Math.sin(f.angle)*r,y=p.y-Math.cos(f.angle)*r*.77;
+  const dx=x-f.x,dy=y-f.y,d=Math.hypot(dx,dy);
+  f.walking=d>4;
+  if(f.walking){
+    const v=Math.min(1,g.speed/(TUNE.fps*d));
+    f.x+=dx*v+Math.sin(f.seed+s.t*.13)*Math.min(.45,d/100);f.y+=dy*v;
+    f.face=Math.atan2(dy,dx);
+  }else if(--f.cd<=0){
+    f.face=Math.atan2(p.y-f.y,p.x-f.x);f.cd=24;
+    if(prey){
+      prey.hp=Math.max(0,prey.hp-g.hit);prey.flash=4;
+      if(!prey.hp){halt(prey);effect("down",prey.x,prey.y);}
+    }else if(b.hp){
+      b.hp=Math.max(0,b.hp-g.hit);
+      if(!b.hp){
+        unload(s,post(s,f.lane));booked(s,f.lane).forEach(halt);
+        effect("wreck",b.x,b.y,f.lane);
+      }
+    }else s.lift=Math.max(0,s.lift-g.hit);
+    effect("hit",x,y);
+  }
+}
+function step(s,effect=()=>{}){
+  if(s.phase!=="fight"&&s.phase!=="prep")return;
+  s.clock++;
+  if(s.phase==="fight"){
+    while(s.next<s.queue.length&&s.queue[s.next].born<=s.t)s.foes.push(s.queue[s.next++]);
+    s.t++;
+    for(const f of s.foes){
+      swarm(s,f,effect);
+      if(!s.lift){s.phase="lost";return;}
+    }
+  }
+  for(const u of s.units)orders(s,u,effect);
+  if(s.phase!=="fight")return;
+  if(s.boost)s.boost--;
+  s.foes=s.foes.filter(alive);
+  if(s.next===s.queue.length&&!s.foes.length){
+    if(s.wave===WAVES.length-1){s.phase="won";return;}
+    s.cash+=TUNE.reward;s.wave++;s.phase="prep";s.spent=false;s.boost=0;
+    for(const u of s.units){
+      if(!alive(u))Object.assign(u,freePoint(s,{x:640,y:500}));
+      u.hp=TUNE.team[u.kind].hp;u.wait=0;u.flash=0;
+      if(u.target)halt(u);
+    }
+  }
+}
+/*CORE_END*/
+
+const $=id=>document.getElementById(id),canvas=$("scene"),ctx=canvas.getContext("2d"),radar=$("radar"),map=radar.getContext("2d");
+const images={},keys=["ash","deck","bunker","lift","squad","crew"];
+const loading=Promise.all(keys.map(async k=>{const img=images[k]=new Image();img.src="images/"+k+".webp";await img.decode();}));
+const tone=["#57eaf4","#ffaa4c","#ceafff"],letters="ABC",tau=Math.PI*2;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let s=fresh(),skin="ash",selected=s.units.filter(field),site=-1,groups=[[],[],[]],speed=1,mode="",paused=false,action=null;
+let fx=[],drag=null,hover=null,notice="",noticeUntil=0,shake=0,touch=matchMedia("(pointer: coarse)").matches;
+let rosterKey="",oldPhase="",lastTap=null,last=0,debt=0,tick=0,aspect=1;
+const chosen=()=>selected.filter(field);
+function notify(text,time=2250){notice=text;noticeUntil=performance.now()+time;}
+function effect(type,x,y,k=0,a=0,r=0,b=-1){
+  if(type==="wreck"){notify(letters[k]+" 벙커 파괴  ·  생존 병력 긴급 하차");shake=9;}
+  if(type==="burst"&&k>1)shake=4;
+  const ttl=({shot:[4,10,7][k],burst:18,wreck:34,down:19,hit:7,enter:12,order:15,focus:18})[type];
+  fx.push({type,x,y,k,a,r,b,t:ttl,ttl,seed:s.clock%13});
+}
+function circle(x,y,w,h,fill,stroke,line=2){
+  ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,tau);
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.lineWidth=line;ctx.strokeStyle=stroke;ctx.stroke();}
+}
+function path(pts,col,w=2){
+  ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();
+  pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+}
+function textAt(msg,x,y,col="#fff",size=16){
+  ctx.font="800 "+size+"px ui-monospace, Menlo, monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.lineWidth=3;ctx.strokeStyle="#051012dd";ctx.strokeText(msg,x,y);ctx.fillStyle=col;ctx.fillText(msg,x,y);
+}
+function glow(x,y,r,col){
+  const gradient=ctx.createRadialGradient(x,y,0,x,y,r);
+  gradient.addColorStop(0,col);gradient.addColorStop(1,col.slice(0,7)+"00");
+  ctx.fillStyle=gradient;ctx.fillRect(x-r,y-r,2*r,2*r);
+}
+function bar(x,y,w,value,c="#70ff93",h=5){
+  ctx.fillStyle="#030909de";ctx.fillRect(x-w/2-1,y-1,w+2,h+2);
+  ctx.fillStyle=value<.28?"#ff5e49":value<.55?"#ffc658":c;ctx.fillRect(x-w/2,y,w*limit(value,0,1),h);
+}
+function terrain(){
+  ctx.drawImage(images[skin],0,0,1280,720);
+  ctx.fillStyle=skin==="ash"?"#1a191520":"#09122109";ctx.fillRect(0,0,1280,720);
+  for(const [bx,by] of TUNE.sites){
+    for(let i=0;i<3;i++){
+      const x=bx-7+i*7;
+      const pts=[[x,by],[x,by+73],[x+(640-bx)*.32,by+128],[x+(640-bx)*.76,by+128],[640,607+i*6]];
+      path(pts,"#0b0b0baa",6);path(pts,i===1?"#91704a":"#515354",3);path(pts,"#b3a49277",1);
+    }
+  }
+  for(let j=-1;j<=1;j+=2){
+    path([[640+j*28,609],[640+j*28,720]],"#171819",13);
+    path([[640+j*28,609],[640+j*28,720]],"#8a8075",6);
+  }
+  for(let i=0;i<40&&!reduce;i++){
+    const y=(i*117-tick*(.1+.13*(i%4))+72000)%720,x=(i%2?0:1171)+i*91%100+10*Math.sin(i+tick*.025);
+    glow(x,y,4+i%6,skin==="ash"?"#ffbc584d":"#ff7830ab");
+  }
+  const g=ctx.createRadialGradient(640,333,265,640,340,730);
+  g.addColorStop(0,"#02070b00");g.addColorStop(1,"#01060870");ctx.fillStyle=g;ctx.fillRect(0,0,1280,720);
+}
+function arrivals(){
+  const lanes=WAVES[s.wave].lanes;
+  lanes.forEach((a,i)=>{
+    const x=TUNE.sites[i][0],y=61;
+    const threat=a[3]?"여왕 ":a[2]?"철갑 ":"";
+    const left=count(a);
+
+    const zoom=uiScale();ctx.save();ctx.translate(x,y);ctx.scale(zoom,zoom*aspect);ctx.translate(-x,-y);const w=threat?100:54;
+    ctx.fillStyle="#1d0d0dd9";ctx.fillRect(x-w/2,y-12,w,24);
+    textAt(threat+left,x,y+1,"#ffb3a0",18);
+    for(let j=0;j<2;j++){
+      const off=y+18+j*9+(reduce?0:Math.sin(tick*.12)*3);
+      path([[x-10,off],[x,off+5],[x+10,off]],j===0?"#ff8862":"#ce4832",3);
+    }
+    ctx.restore();
+  });
+}
+function uiScale(){return limit(1024/canvas.clientWidth,1,2.12);}
+function building(b,i){
+  const lift=i===3,sel=site===i||hover===b||chosen().some(u=>u.to===i);
+  const x=b.x,y=b.y,w=lift?166:160,h=w*(lift?.91:.89)*aspect;
+  circle(x+5,y+7,w*.53,w*.28*aspect,"#0002");
+  circle(x+4,y+6,w*.46,w*.24*aspect,"#08070355");
+  if(sel)circle(x,y,101,66*aspect,"#7bff8b22","#92ff8c",3);
+  ctx.save();ctx.shadowColor="#050706be";ctx.shadowOffsetX=7;ctx.shadowOffsetY=7;ctx.shadowBlur=7;
+  if(!b.hp){ctx.filter="brightness(32%) grayscale(80%)";ctx.globalAlpha=.85;}
+  const dh=b.hp?h:h*.55;
+  ctx.drawImage(images[lift?"lift":"bunker"],x-w/2,y-dh*.74,w,dh);
+  ctx.restore();
+  glow(x+w*.334,y-dh*.56,19,"#ffad36b8");
+  if(b.hp<45)for(let j=0;j<6;j++){
+    const t=((tick+j*7)%41)/41;
+    circle(x-21+18*Math.sin(j)+t*10,y-45-t*80,8+t*23,9+t*30,"rgba(22,20,18,"+(.43-.41*t)+")");
+    glow(x-22,y-45,28,"#ff581150");
+  }
+  if(lift){bar(x,y+43*aspect,110,b.hp/100,"#73eccf",7);return;}
+  const occupants=post(s,i),book=booked(s,i),py=y+45*aspect;ctx.save();ctx.translate(x,py);ctx.scale(Math.min(1.55,uiScale()),Math.min(1.55,uiScale())*aspect);ctx.translate(-x,-py);
+  ctx.fillStyle="#070c0eef";ctx.fillRect(x-57,py-3,114,26);
+  textAt(letters[i],x-42,py+11,sel?"#89ff98":"#ffda89",20);
+  bar(x+10,py+1,76,b.hp/100,"#62ee95",6);
+  for(let k=0;k<4;k++){
+    const u=occupants[k]||book[k-occupants.length];
+    ctx.fillStyle=!u?"#485456":k<occupants.length?tone[u.kind]:"#ecfcff";
+    ctx.fillRect(x-28+k*20,py+11,16,7);
+  }
+  ctx.restore();
+}
+function actor(u,enemy){
+  const k=enemy?u.kind+3:u.kind,info=enemy?TUNE.foes[u.kind]:TUNE.team[k];
+  const sel=!enemy&&selected.includes(u),mark=enemy&&chosen().some(ally=>ally.target===u);
+  const size=(enemy?55*info.size:96)*(uiScale()*.23+.77),dx=u.x,dy=u.y,baseline=dy+size*(enemy?.11:.16)*aspect;
+  const frame=u.walking?1+Math.floor((s.clock+(u.id||u.seed)) / (enemy?2:3))%4:0;
+  const dir=(Math.round(u.face*4/Math.PI)+8)%8;
+  circle(dx+3,baseline+2,size*.247,size*.108*aspect,"#04060766");
+  if(sel||hover===u||mark)circle(dx,baseline,size*.284,size*.16*aspect,sel?"#72ff8e21":null,enemy?"#ff5844":"#7bff86",2.6);
+  if(u.flash)ctx.filter="brightness(180%) saturate(55%)";
+  const bob=u.walking&&frame%2?1.5:0;
+  ctx.drawImage(images.squad,dir*112,(k*5+frame)*112,112,112,dx-size/2,dy-size*.55*aspect-bob,size,size*aspect);
+  if(u.flash)ctx.filter="none";
+  if(!enemy||u.hp<info.hp||hover===u||u.kind>=2){
+    const w=enemy?size*.59:39;
+    bar(dx,baseline+size*.19*aspect,w,u.hp/info.hp,enemy?"#f5614f":"#65ff87",enemy?3.6:4.5);
+  }
+}
+
+function tracer(e){
+  const {x,y,k,a,r,b,type}=e,t=1-e.t/e.ttl;
+  ctx.save();ctx.globalAlpha=1-t;
+  if(type==="shot"){
+    const dx=Math.cos(a),dy=Math.sin(a),rear=b<0?15:47;
+    const x0=x+dx*rear,y0=y+dy*rear-(b<0?6:21);
+    ctx.globalCompositeOperation="lighter";
+    if(k===1){
+      for(let j=0;j<14;j+=reduce?3:1){
+        const phi=a+Math.sin(j*23+e.seed)*(.21+.46*t),q=rear+(r-rear)*(j/16*.72+.32*t);
+        const xx=x+Math.cos(phi)*q,yy=y+Math.sin(phi)*q-9-t*10;
+        glow(xx,yy,13+j*.85,"#ff4d0698");glow(xx,yy,7+j*.65,"#ff9b1a9a");
+      }
+    }else{
+      const x1=x+dx*r,y1=y+dy*r;
+      if(k===2)path([[x0,y0],[x1,y1]],"#a444ff85",8);
+      path([[x0,y0],[x1,y1]],k===2?"#efa2ff":"#ffc34d",k===2?2:1.4);
+      glow(x1,y1,14,"#ffaa48cd");
+    }
+    glow(x0,y0,k===1?27:19,"#ffbe67e0");
+    path([[x0-5,y0],[x0+5,y0]],"#ffeaba",3);
+  }else if(type==="enter"||type==="order"||type==="focus"){
+    const w=type==="enter"?92:28;
+    circle(x,y,w*(1-t*.85),w*.65*(1-t*.85),null,type==="focus"?"#ff4930":"#86ff89",3);
+  }else{
+    const n=type==="hit"?4:type==="wreck"?33:11;
+    const size=type==="wreck"?92:type==="burst"?22*TUNE.foes[k].size:23;
+    if(type==="burst")circle(x,y,size*.72,size*.41,"#4d1112bd");
+    glow(x,y,size*(1-t),type==="burst"?"#ce302689":"#ff7822df");
+    for(let j=0;j<n;j+=reduce?3:1){
+      const phi=j*2.399+e.seed,q=size*t*(j%3+1)*.7;
+      const dx=x+Math.cos(phi)*q,dy=y+Math.sin(phi)*q*.7-11*Math.sin(t*Math.PI);
+      ctx.fillStyle=type==="burst"?(j%3?"#7e1617":"#ff905c"):"#ffbd62";ctx.fillRect(dx,dy,3,3);
+    }
+  }
+  ctx.restore();
+}
+function mini(){
+  if(!radar.offsetWidth)return;
+  map.save();map.scale(352/1280,220/720);
+  map.fillStyle="#041513";map.fillRect(0,0,1280,720);
+  map.globalAlpha=.36;map.drawImage(images[skin],0,0,1280,720);map.globalAlpha=1;
+  for(let i=1;i<8;i++){map.fillStyle="#86dfbf36";map.fillRect(i*160,0,2,720);map.fillRect(0,i*90,1280,2);}
+  function blip(u,col,r){map.fillStyle=col;map.fillRect(u.x-r,u.y-r,2*r,2*r);}
+  s.bases.forEach((b,i)=>blip(b,b.hp?i===site?"#fff":"#6bbcc3":"#673124",35));
+  blip(xy(TUNE.lift),"#ffbe61",38);
+  for(const u of s.units.filter(field))blip(u,selected.includes(u)?"#aaff8b":"#50d6b0",20);
+  for(const f of s.foes)blip(f,"#ff5341",12+f.kind*4);
+  map.restore();
+}
+function render(){
+  aspect=limit(canvas.clientWidth*720/(1280*canvas.clientHeight),.55,1.29);
+  ctx.setTransform(1.5,0,0,1.5,0,0);
+  ctx.save();
+  if(shake&&!reduce)ctx.translate(Math.sin(s.clock*13)*shake,Math.cos(s.clock*9)*shake);
+  terrain();
+  const squad=chosen();
+  if(squad.length===1&&!drag){
+    const u=squad[0];
+    ctx.setLineDash([9,8]);circle(u.x,u.y,TUNE.team[u.kind].range,TUNE.team[u.kind].range,"#66ff9606","#9dffb98c",1.5);ctx.setLineDash([]);
+  }
+  for(const u of squad)if(u.goal||u.target){
+    const end=u.target||s.bases[u.to]||u.goal;
+    ctx.setLineDash([5,6]);path([[u.x,u.y],[end.x,end.y]],u.target?"#ff664d":"#85ffc1a8",2);ctx.setLineDash([]);
+    circle(end.x,end.y,8,5,null,"#89ff85");
+  }
+  const stack=s.bases.map((b,i)=>({y:b.y,draw:()=>building(b,i)}));
+  stack.push({y:607,draw:()=>building({x:640,y:607,hp:s.lift},3)});
+  for(const u of s.units.filter(field))stack.push({y:u.y,draw:()=>actor(u,false)});
+  for(const f of s.foes)stack.push({y:f.y,draw:()=>actor(f,true)});
+  stack.sort((a,b)=>a.y-b.y).forEach(obj=>obj.draw());
+  for(const f of fx)tracer(f);
+  if(s.phase==="prep")arrivals();
+  if(s.phase==="prep"&&s.wave===0&&squad.length===2&&squad.every(u=>u.kind===1&&u.to<0&&!u.walking)&&post(s,1).length===1){
+    ctx.save();ctx.setLineDash([11,5]);circle(640,353,99,61*aspect,null,"#ffd45f",3.5);ctx.restore();
+  }
+  if(drag?.box){
+    const {x,y,end}=drag;
+    ctx.fillStyle="#76ff9c23";ctx.fillRect(x,y,end.x-x,end.y-y);
+    ctx.lineWidth=1.7;ctx.strokeStyle="#82ff8f";ctx.strokeRect(x,y,end.x-x,end.y-y);
+  }
+  ctx.restore();mini();
+}
+
+const commands=[
+  ["move","이동","M","M3 19 20 3M8 3H20V15M3 12V19H10"],
+  ["attack","공격 이동","A","M2 12H8M16 12H22M12 2V8M12 16V22M20 12A8 8 0 1 1 4 12 8 8 0 1 1 20 12"],
+  ["stop","위치 사수","H","M4 4H20V13L12 21 4 13ZM12 8V15M9 11H15"],
+  ["all","야외 전체","F","M3 5H21V19H3ZM7 12H8M12 12H13M17 12H18"],
+  ["exit","모두 하차","U","M7 19H3V5H14V8M9 13H22L17 8M22 13 17 18"],
+  ["repair","수리 ▣1","R","M7 12 2 17 7 22 13 15Q22 15 21 6L16 10 13 7 17 2Q7 1 7 12Z"]
+];
+function put(id,str){if($(id).textContent!==str)$(id).textContent=str;}
+function choose(list,add=false){
+  selected=add?Array.from(new Set([...chosen(),...list])):list.slice();site=-1;mode="";
+}
+function inspect(i){site=i;selected=[];mode="";}
+function exit(list){
+  if(!list.length)return;
+  unload(s,list);choose(list);
+  notify(list.length+"명 하차  ·  전장에서 이동 지점을 지정하세요.");
+}
+function command(cmd){
+  if(paused||$(cmd).disabled)return;
+  const troops=chosen();
+  if(cmd==="all")choose(s.units.filter(field));
+  if(cmd==="exit")exit(post(s,site));
+  if(cmd==="repair"&&repair(s,site))notify(letters[site]+" 벙커 수리 완료");
+  if(cmd==="stop"){troops.forEach(halt);mode="";notify("현 위치 사수  ·  사거리 안의 적을 공격합니다.");}
+  if(cmd==="attack"||cmd==="move"){mode=mode===cmd?"":cmd;noticeUntil=0;}
+  hud();
+}
+function go(p,explicit=false){
+  const troops=chosen(),i=siteAt(p),foe=enemyAt(p);
+  if(!troops.length){if(i>=0)inspect(i);else notify("먼저 야외 병력을 선택하세요.");return;}
+  if(foe&&mode!=="move"&&(i<0||mode==="attack"||explicit&&dist(foe,p)<16)){
+    for(const u of troops)pursue(u,foe);
+    effect("focus",foe.x,foe.y);notify(TUNE.foes[foe.kind].name+" 지정 공격",1100);
+  }else if(i!==-1&&mode!=="attack"){
+    const n=load(s,troops,i);
+    if(n){
+      effect("order",s.bases[i].x,s.bases[i].y);
+      notify(letters[i]+" 벙커로 "+n+"명 이동"+(n<troops.length?"  ·  남은 병력은 기존 명령 유지":""));
+    }else notify(s.bases[i].hp?"빈자리가 없습니다. 벙커를 선택해 하차시키세요.":"파괴된 벙커는 준비 중에 수리할 수 있습니다.");
+  }else{
+    const pts=move(s,troops,p,mode||"move");
+    for(const q of pts)effect("order",q.x,q.y);
+    notify(mode==="attack"?"교전하며 이동합니다.":"목표 지점으로 이동합니다.",900);
+  }
+  mode="";
+}
+function roster(troops,base){
+  const members=base?post(s,site):troops,waiting=base?booked(s,site):[];
+  const key=site+"/"+members.map(u=>u.id).join(",")+"/"+waiting.length;
+  if(rosterKey===key)return;
+  rosterKey=key;
+  $("roster").replaceChildren();
+  function seat(label,fn,kind){
+    const b=document.createElement("button");b.textContent=label;b.className="seat";
+    if(kind!==undefined)b.style.color=tone[kind];
+    b.disabled=!fn;if(fn)b.onclick=()=>{noticeUntil=0;fn();};$("roster").append(b);
+  }
+  if(base){
+    for(let j=0;j<4;j++){
+      const u=members[j];
+      if(u)seat(TUNE.team[u.kind].name,()=>{if(u.base===site)exit([u]);hud();},u.kind);
+      else seat(j<members.length+waiting.length?"이동 중":"—",null);
+    }
+  }else{
+    for(let k=0;k<3;k++){
+      const ofKind=members.filter(u=>u.kind===k);
+      seat(TUNE.team[k].name+" "+ofKind.length,ofKind.length?()=>{choose(ofKind.filter(field));hud();}:null,k);
+    }
+  }
+}
+function displayedKills(){return s.kills-(s.drill?DBG_SNAPS[1].kills:0);}
+function priority(i){
+  let target=null;
+  for(const f of s.foes){
+    if(f.lane!==i||!alive(f)||f.y<7)continue;
+    if(!target||target.kind<f.kind||target.kind===f.kind&&f.y>target.y)target=f;
+  }
+  return target;
+}
+function priorityHud(fight,armed){
+  $("threats").hidden=!fight;$("recruits").hidden=fight;
+  put("recruitTitle",fight?"지정 공격":"병력 증원");
+  put("stock",fight?armed?"표적 선택":"병력 선택":"▣ "+s.cash);
+  if(!fight)return;
+  for(let i=0;i<3;i++){
+    const f=priority(i),button=$("strike"+i),sprite=button.firstElementChild;
+    button.disabled=!f||!armed;
+    const label=f?TUNE.foes[f.kind].name.replace("벌레",""):"대기";
+    put("lane"+i,letters[i]+" "+label);
+    put("life"+i,f?"HP "+f.hp:"—");
+    sprite.style.backgroundPosition=f?"14.286% "+((3+f.kind)*500/34)+"%":"0 0";
+    sprite.style.visibility=f?"visible":"hidden";
+  }
+}
+function hud(){
+  const troops=chosen(),b=s.bases[site],lead=troops[0],a=lead?TUNE.team[lead.kind]:null,w=WAVES[s.wave];
+  const fight=s.phase==="fight",prep=s.phase==="prep",active=s.units.filter(alive).length;
+  const inboundCount=fight?s.foes.length+s.queue.length-s.next:count(w.lanes.map(count));
+  put("wave",String(s.wave+1).padStart(2,"0")+" / 08");put("name",w.title);put("cash",String(s.cash));put("size",active+"/"+TUNE.cap);
+  put("lift",s.lift+"%");put("tally","처치 "+String(displayedKills()).padStart(3,"0"));priorityHud(fight,!!lead);
+  put("state",prep?"공세 준비":s.boost?"집중 사격 "+(s.boost/30).toFixed(1)+"초":"교전 중");
+  put("inbound",(prep?"접근 ":"남은 적 ")+inboundCount);
+  put("main",prep?(s.wave+1)+"차 방어 시작":s.spent?"집중 사격 사용함":"집중 사격");
+  $("main").disabled=!prep&&(!fight||s.spent);
+  put("mode",mode==="attack"?"공격 지점":mode==="move"?"이동 지점":b?"거점 "+letters[site]:"야외 "+s.units.filter(field).length);
+  for(const [id] of commands)$(id).classList.toggle("on",mode===id);
+  for(const id of ["move","attack","stop"])$(id).disabled=!lead;
+  $("clear").disabled=!b&&!lead;
+  $("exit").disabled=!b||!post(s,site).length;
+  $("all").disabled=!s.units.some(field);
+  $("repair").disabled=!prep||!b||b.hp>=100||s.cash<1;
+  TUNE.team.forEach((u,i)=>$("hire"+i).disabled=!prep||s.units.length>=TUNE.cap||s.cash<u.cost);
+  const state={move:"이동 중",enter:"입장 중",attack:"공격 이동",hold:"위치 사수",focus:"지정 공격"};
+  const one=troops.length===1;
+  put("selected",b?letters[site]+" 벙커":lead?one?a.name:"선택 병력 "+troops.length+"명":"지휘 대기");
+  put("role",b?"내구도 "+b.hp+"%  ·  "+post(s,site).length+"/4명":lead?one?a.role+"  "+a.range:"속사 "+troops.filter(u=>u.kind===0).length+"   화염 "+troops.filter(u=>u.kind===1).length+"   저격 "+troops.filter(u=>u.kind===2).length:"야외 "+s.units.filter(field).length+"명");
+  put("status",b?b.hp?"보호 중  ·  사거리 +70":"준비 중 수리 가능":lead?one?"HP "+lead.hp+"/"+a.hp+"  "+state[lead.order]:troops.some(u=>u.walking)?"대형 이동 중":"명령 대기":"병사나 벙커 선택");
+  const photo=$("portrait"),pic=b?"b":String(lead?.kind||0);
+  if(photo.dataset.pic!==pic){photo.dataset.pic=pic;photo.style.backgroundImage="url(images/"+(b?"bunker":"crew")+".webp)";photo.style.backgroundSize=b?"contain":"300% 100%";photo.style.backgroundPosition=b?"center":Number(pic)*50+"% center";}
+  roster(troops,b);
+  const intro=prep&&s.wave===0&&s.units.length===8&&post(s,1).length===1&&!booked(s,1).length;
+  const firePair=troops.filter(u=>u.kind===1&&u.to<0&&!u.walking).length===2;
+  const pick=touch?"중앙 B를 탭하세요.":"중앙 B를 우클릭하세요.";
+  const guide=intro&&firePair&&!mode&&(troops.length===5||troops.length===2);
+  const hint=guide?(troops.length===5?"아래 ‘화염수 2’를 누르고 ":"화염수 2명 선택  ·  ")+pick:mode?"목표 지점이나 적을 선택하세요.":b?touch?"병종을 눌러 한 명씩 하차시키세요.":"병종을 눌러 개별 하차  ·  모두 하차 U":!lead?"병력을 선택하거나 벙커를 누르세요.":touch||innerWidth<700?"병사 선택 후 땅이나 벙커를 탭하세요.":fight?"우클릭 이동   ·   A 공격 이동   ·   F 야외 전체":"드래그로 병력을 선택하고 땅이나 벙커를 우클릭하세요.";
+  const flashing=performance.now()<noticeUntil;
+  $("roster").classList.toggle("guide",guide&&!flashing&&troops.length===5);
+  put("notice",flashing?notice:hint);$("notice").classList.toggle("alert",flashing);
+}
+
+function close(){
+  paused=false;action=null;$("shade").hidden=true;last=performance.now();debt=0;
+}
+function dialog(title,desc,ok="계속하기",fn=close,cancel=false){
+  put("cancel","취소");paused=true;mode="";drag=null;action=fn;
+  put("ending",title);put("details",desc);put("resume",ok);$("cancel").hidden=!cancel;$("shade").hidden=false;
+  $("resume").focus({preventScroll:true});
+}
+function reset(n=0){
+  s=fresh(n);oldPhase="prep";fx=[];groups=[[],[],[]];hover=null;lastTap=null;rosterKey="";shake=0;
+  speed=1;put("speed","1×");choose(s.units.filter(field));close();hud();render();
+  noticeUntil=0;if(n)notify("8차 연습  ·  양쪽 여왕을 막으세요.");
+}
+function phase(){
+  if(oldPhase===s.phase)return;
+  oldPhase=s.phase;
+  if(s.phase==="prep"&&s.wave>0)notify("방어 성공  ·  보급 +3     "+WAVES[s.wave].tip,3800);
+  if(s.phase==="won"||s.phase==="lost"){
+    const success=s.phase==="won";
+    dialog((s.drill?"연습  ·  ":"")+(success?"구조 완료":"승강기 파괴"),
+      (success?s.drill?"마지막 공세에서 광부들을 지켰습니다.":"여덟 공세를 막아 광부들이 탈출했습니다.":"승강기가 무너졌습니다. "+WAVES[s.wave].tip)+"\n\n"+(s.wave+1)+"차 공세    적 "+displayedKills()+"마리 처치\n승강기 "+s.lift+"%    남은 벙커 "+s.bases.filter(alive).length+"개\n벙커 내구도  "+s.bases.map((b,i)=>letters[i]+" "+b.hp).join("   "),
+      s.drill?"다시 연습":"다시 시작",()=>reset(s.drill?1:0),s.drill);
+    if(s.drill)put("cancel","첫 공세로");
+  }
+}
+function point(e,target=canvas){
+  const r=target.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*1280,y:(e.clientY-r.top)/r.height*720};
+}
+function siteAt(p){return s.bases.findIndex(b=>Math.abs(p.x-b.x)<89&&p.y>=b.y-96*aspect&&p.y<=b.y+72*aspect);}
+function allyAt(p){
+  return s.units.filter(field).filter(u=>dist(p,u)<(touch?54:31)).sort((a,b)=>dist(p,a)-dist(p,b))[0];
+}
+function enemyAt(p){
+  const byTouch=f=>Math.hypot((p.x-f.x)*canvas.clientWidth/1280,(p.y-f.y)*canvas.clientHeight/720);
+  const distance=touch?byTouch:f=>dist(p,f);
+  return s.foes.filter(f=>distance(f)<(touch?22:28*TUNE.foes[f.kind].size)).sort((a,b)=>distance(a)-distance(b))[0];
+}
+function tap(p,shift){
+  const u=allyAt(p),i=siteAt(p),foe=enemyAt(p);
+  if(mode&&chosen().length){go(p,true);return;}
+  if(u){
+    const dbl=lastTap&&lastTap.id===u.id&&performance.now()-lastTap.t<320;
+    if(dbl)choose(s.units.filter(v=>field(v)&&v.kind===u.kind),shift);
+    else if(shift&&chosen().includes(u))choose(chosen().filter(v=>v!==u));
+    else choose([u],shift);
+    lastTap={id:u.id,t:performance.now()};noticeUntil=0;
+  }else if((touch||foe)&&chosen().length)go(p,true);
+  else if(i!==-1){inspect(i);noticeUntil=0;}
+  else choose([]);
+}
+canvas.oncontextmenu=radar.oncontextmenu=e=>e.preventDefault();
+canvas.onpointerdown=e=>{
+  if(paused||!e.isPrimary)return;
+  e.preventDefault();touch=e.pointerType==="touch"||e.pointerType==="pen";
+  const p=point(e);
+  if(e.button===2){go(p,true);hud();return;}
+  if(e.button!==0)return;
+  canvas.setPointerCapture(e.pointerId);drag={...p,id:e.pointerId,end:p,box:false};
+};
+canvas.onpointermove=e=>{
+  if(paused)return;
+  const p=point(e);
+  if(drag&&e.pointerId===drag.id){drag.end=p;if(dist(drag,p)>(touch?39:9))drag.box=true;}
+  hover=allyAt(p)||enemyAt(p)||s.bases[siteAt(p)];
+  canvas.classList.toggle("can",!!hover);
+};
+canvas.onpointerleave=()=>{hover=null;};
+canvas.onpointercancel=()=>{drag=null;};
+canvas.onpointerup=e=>{
+  if(!drag||e.pointerId!==drag.id||e.button!==0||paused)return;
+  const p=point(e);
+  if(drag.box){
+    const inBox=s.units.filter(u=>field(u)&&(u.x-p.x)*(u.x-drag.x)<=0&&(u.y-p.y)*(u.y-drag.y)<=0);
+    choose(inBox,e.shiftKey);notify(chosen().length?"야외 병력 "+chosen().length+"명 선택":"선택 해제",700);
+  }else tap(p,e.shiftKey);
+  drag=null;hud();
+};
+radar.onpointerdown=e=>{if(!paused){e.preventDefault();go(point(e,radar));hud();}};
+for(const id of ["ash","deck"])$(id).onclick=()=>{
+  skin=id;document.body.classList.toggle("deck",skin==="deck");
+  for(const k of ["ash","deck"])$(k).setAttribute("aria-pressed",String(skin===k));render();
+};
+for(const [id,name,key,d] of commands){
+  const b=document.createElement("button");b.id=id;b.title=name+" ("+key+")";
+  b.innerHTML='<kbd>'+key+'</kbd><svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'+name;
+  b.onclick=()=>command(id);$("orders").append(b);
+}
+for(let i=0;i<3;i++){
+  const b=document.createElement("button");b.id="strike"+i;
+  b.title=letters[i]+" 진입로에서 가장 큰 적을 지정 공격합니다.";
+  b.innerHTML='<span class="foePhoto"></span><span id="lane'+i+'"></span><small id="life'+i+'"></small>';
+  b.onclick=()=>{
+    const foe=priority(i),troops=chosen();
+    if(!foe||!troops.length||paused)return;
+    for(const u of troops)pursue(u,foe);
+    mode="";effect("focus",foe.x,foe.y);notify(letters[i]+" 진입로  ·  "+TUNE.foes[foe.kind].name+" 지정 공격");hud();
+  };
+  $("threats").append(b);
+}
+TUNE.team.forEach((a,k)=>{
+  const b=document.createElement("button");b.id="hire"+k;b.title=a.role+"  사거리 "+a.range+"  체력 "+a.hp;
+  b.innerHTML='<span class="photo" style="background-position:'+k*50+'% center"></span>'+a.name+'<span class="fee">▣ '+a.cost+'</span>';
+  b.onclick=()=>{
+    const u=hire(s,k);
+    if(u){choose([u]);effect("order",u.x,u.y);notify(a.name+" 도착  ·  이동할 곳을 지정하세요.");hud();}
+  };$("recruits").append(b);
+});
+$("main").onclick=()=>{
+  if(s.phase==="prep"){start(s);notify(s.wave?WAVES[s.wave].tip:"적이 몰리면 집중 사격을 누르세요.",1900);}
+  else if(boost(s))notify("4초간 아군 전원 사격 속도 2배");
+  hud();
+};
+$("clear").onclick=()=>{choose([]);noticeUntil=0;hud();};
+$("drill").onclick=()=>dialog("마지막 공세 연습","현재 전투를 종료하고 양쪽 여왕이 오는 8차부터 연습합니다.","연습 시작",()=>reset(1),true);
+$("again").onclick=()=>dialog("처음부터 시작","현재 전투를 종료하고 1차 준비로 돌아갑니다.","새로 시작",()=>reset(),true);
+$("help").onclick=()=>dialog("전술 명령",
+  "세 벙커로 여덟 공세를 막으세요. 승강기 내구도가 0이 되면 패배합니다. 준비할 때 보급으로 병력을 뽑거나 벙커를 수리하세요.\n\n병사를 클릭하거나 드래그로 묶고 우클릭하세요. 땅은 이동, 적은 지정 공격, 벙커는 입장입니다. 터치에서는 두 번째 탭으로 명령합니다. 교전 중에는 아래 지정 공격에서 진입로별 주요 적을 고를 수 있습니다.\n\n벙커를 클릭하고 병종을 눌러 하차하세요. 터치에서는 선택 해제를 누른 뒤 벙커를 누르세요. 벙커는 4인승이고 사거리가 70 늘어납니다. 쓰러진 병력은 다음 준비 때 회복합니다.\n\n더블클릭으로 같은 병종을 선택합니다. Shift로 추가 선택하고 Ctrl과 1~3으로 분대를 저장하세요. 숫자로 다시 선택합니다. A는 공격 이동, H는 사수, F는 야외 전체입니다. 스페이스로 공세를 시작하거나 4초간 집중 사격합니다.");
+$("pause").onclick=()=>dialog("일시정지",WAVES[s.wave].tip);
+$("speed").onclick=()=>{speed=speed===1?2:1;put("speed",speed+"×");};
+$("resume").onclick=()=>action?.();
+$("cancel").onclick=()=>{if(["won","lost"].includes(s.phase))reset();else close();put("cancel","취소");};
+document.addEventListener("keydown",e=>{
+  if(e.repeat||e.metaKey||e.altKey)return;
+  const k=e.key.toUpperCase();
+  if(paused){
+    if(k==="ESCAPE"&&!["won","lost"].includes(s.phase))close();
+    return;
+  }
+  if(k==="ESCAPE"){if(mode)mode="";else choose([]);noticeUntil=0;}
+  else if(["1","2","3"].includes(k)){
+    e.preventDefault();const n=Number(k)-1;
+    if(e.ctrlKey){groups[n]=chosen().slice();notify(k+"분대 저장  ·  "+groups[n].length+"명");}
+    else {choose(groups[n].filter(field));notify(k+"분대  ·  야외 "+chosen().length+"명");}
+  }else if(e.ctrlKey)return;
+  else if(k===" "){e.preventDefault();$("main").click();}
+  else if(k==="P")$("pause").click();
+  else if(k==="S")command("stop");
+  else {const c=commands.find(v=>v[2]===k);if(c)command(c[0]);}
+  hud();
+});
+document.onvisibilitychange=()=>{if(document.hidden&&!paused&&s.phase==="fight")$("pause").click();};
+function loop(now){
+  if(!paused){
+    debt+=Math.min(120,now-last)*speed;
+    let dirty=false;
+    while(debt>=1000/30){
+      debt-=1000/30;dirty=true;tick++;shake*=.72;
+      fx=fx.filter(e=>--e.t>0);
+      const entering=chosen().find(u=>u.to>=0);
+      step(s,effect);
+      if(entering&&entering.base>=0&&!chosen().length){
+        inspect(entering.base);
+        if(post(s,site).filter(u=>u.kind===1).length>=2)notify("화염수 2명 엄호 중  ·  사거리 "+TUNE.team[1].range+"에서 "+(TUNE.team[1].range+70)+"로 증가",3200);
+        else notify(letters[site]+" 벙커 입장  ·  보호 및 사거리 +70");
+      }
+      if(!chosen().length)mode="";
+      phase();
+      if(paused)break;
+    }
+    if(dirty||drag){hud();render();}
+  }
+  last=now;requestAnimationFrame(loop);
+}
+loading.then(()=>{reset();requestAnimationFrame(loop);}).catch(()=>dialog("전장 파일을 열 수 없습니다","HTML 파일과 같은 위치에 images 폴더가 있어야 합니다.","다시 불러오기",()=>location.reload()));
+
+})();
+</script>
+</body>
+</html>

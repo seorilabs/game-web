@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "features": [
+    { "id": "bunker-shift", "core": true, "paths": ["play/bunker-shift/**", "src/bunker-shift/**", "assets/bunker-shift/**", "assets/share/bunker-shift.png"] },
     { "id": "home", "core": true, "paths": ["index.html", "assets/**", "404.html", "scripts/build.mjs"] },
     { "id": "daily-puzzle", "core": true, "paths": ["src/puzzle*"] },
     { "id": "crossing", "core": true, "paths": ["play/duckling-crossing/**", "src/game*", "src/art*"] },

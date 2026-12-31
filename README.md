@@ -157,3 +157,13 @@ python3 tests/amberwatch_browser.py --campaign
 PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 화면 전체 마우스·터치 드래그와 실시간 미니맵 누르기·끌기, 화면 밖 적 배지 누르기로 자유롭게 시점을 옮길 수 있고 이동·조준·발사 시 내 탱크로 자동 복귀한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
 
 개발 서버를 연 뒤 `python3 tests/cannon_crest_browser.py`와 `BROWSER=webkit python3 tests/cannon_crest_browser.py`로 화면, 조작, 언어 전환, 2인 대전과 저장 예외를 검사한다.
+
+## 벙커 시프트
+
+[월면 채석장](https://game.seorilabs.com/ko/play/bunker-shift/)에서 여덟 차례의 습격을 막는다. 야외 병사를 드래그로 선택하고 지면, 적, 벙커를 우클릭해 이동과 공격, 입장을 지시한다. 터치는 병사와 목표를 차례대로 누른다. 벙커를 선택한 뒤 병종 이름을 누르면 개별 하차한다.
+
+한 판의 기록은 브라우저의 `seori:bunker-shift:v1`에 저장한다. 전투가 중단되면 마지막 출전 직전으로 돌아간다. 마지막 공세 연습은 일반 진행이나 기록을 바꾸지 않는다.
+
+- `node --test tests/bunker-shift.test.mjs tests/build.test.mjs`로 전투와 저장, 사이트 빌드를 검사한다.
+- 빌드 폴더를 로컬에서 제공하고 `GAME_ORIGIN`을 해당 주소로 지정한 뒤 공용 Playwright 환경에서 `python tests/bunker_shift_browser.py`를 실행한다.
+- [설계와 테스트 계획](docs/design/2026-12-31-bunker-shift/design.md)과 [효과음 출처](docs/design/2026-12-31-bunker-shift/audio-sources.md)를 참고한다.

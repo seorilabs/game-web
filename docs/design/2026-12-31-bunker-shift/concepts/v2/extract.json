@@ -1,0 +1,8 @@
+{
+  "globals": [
+    {"name":"TUNE","as":"tune"},
+    {"name":"WAVES","as":"waves","expect_count":8},
+    {"name":"DBG_SNAPS","as":"presets","expect_count":2}
+  ],
+  "round":"js"
+}
