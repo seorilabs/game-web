@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="Wobble Timber - 3D Block Tower Balance Game | Seori Arcade">흔들 나무탑 - 나무 블록 빼서 쌓기 게임 | Seori Arcade</title>
+<meta name="description" content="나무 블록을 하나씩 빼서 맨 위에 올리는 무료 3D 균형 게임. 무너질 때까지 몇 개나 옮길까요? 혼자 하거나 한 기기로 둘이 번갈아 하세요." data-en="Pull wooden blocks out of a wobbly 3D tower and stack them on top. How many can you move before it falls? Play free on your own or take turns with a friend.">
+<meta name="theme-color" content="#0e0704">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/timber/timber.css">
+</head>
+<body data-game="wobble-timber">
+<div id="board" role="group" tabindex="0" aria-describedby="hint"><canvas></canvas></div>
+<header>
+<a class="brand" href="../../"><span data-en="All games">전체 게임</span></a>
+<h1 data-en="Wobble Timber">흔들 나무탑</h1>
+<div><button id="language" type="button" lang="en" data-en="한국어">English</button><button id="menu" type="button" data-en="Menu">메뉴</button></div>
+</header>
+<main>
+<div id="hud" hidden></div>
+<div id="free"></div>
+<div id="foot" hidden>
+<p id="hint" aria-live="polite"></p>
+<div id="gauge"><span></span><i></i></div>
+<div id="acts"></div>
+</div>
+<section id="setup">
+<p id="goal" data-en="Pull out a block, set it on top, and keep the tower standing.">블록을 하나 빼서 맨 위에 올리세요. 탑이 무너지면 끝나요.</p>
+<button type="button" data-do="solo" class="main" data-en="Play alone">혼자 하기</button>
+<button type="button" data-do="duo" data-en="Two players, one device">둘이 번갈아 하기</button>
+<div id="privacy"></div>
+</section>
+<p id="notice" role="alert" hidden></p>
+</main>
+<dialog aria-labelledby="title"></dialog>
+<script type="module" src="../../src/timber/game.mjs"></script>
+</body>
+</html>

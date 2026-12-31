@@ -30,6 +30,7 @@
     { "id": "three-kingdoms", "core": true, "paths": ["play/three-kingdoms/**", "src/three-kingdoms/**", "assets/three-kingdoms/**", "assets/share/three-kingdoms.png"] },
     { "id": "debut-closet", "core": true, "paths": ["play/debut-closet/**", "src/closet/**", "assets/closet.css", "assets/closet/**", "assets/debut-closet.*"] },
     { "id": "lizard-closet", "core": true, "paths": ["play/lizard-closet/**", "src/lizard/**", "assets/lizard.css", "assets/lizard-closet.*", "assets/share/lizard-closet.png"] },
-    { "id": "cat-atelier", "core": true, "paths": ["play/cat-atelier/**", "src/cats/**", "assets/cats.css", "assets/cat-atelier.*", "assets/share/cat-atelier.png"] }
+    { "id": "cat-atelier", "core": true, "paths": ["play/cat-atelier/**", "src/cats/**", "assets/cats.css", "assets/cat-atelier.*", "assets/share/cat-atelier.png"] },
+    { "id": "wobble-timber", "core": true, "paths": ["play/wobble-timber/**", "src/timber/**", "assets/timber/**", "assets/wobble-timber.*", "assets/share/wobble-timber.png"] }
   ]
 }

@@ -1,0 +1,132 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+
+const rules=()=>import('../src/timber/tower.mjs')
+const files=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+// A repeatable shuffle, so every run sees the same tower.
+export const dice=(seed=7)=>()=>(seed=seed*16807%2147483647)/2147483647
+const at=(T,level,slot)=>T.blocks.find(b=>b.level===level&&b.slot===slot)
+const run=(R,T,steps,until=()=>false)=>{ for(let i=0;i<steps&&!until();i++) R.tick(T);return T.phase }
+// Pulls one block straight out by hand and leaves it above the tower.
+const pull=(R,T,b,{end=1,speed=3,side=()=>0}={})=>{
+  assert.ok(R.grab(T,b,end))
+  for(let i=1;i<400&&T.phase==='pull';i++){ R.drag(T,Math.min(3.6,i*speed/60),side(i));R.tick(T) }
+  return T.phase
+}
+const move=(R,T,b,slot,options)=>{
+  if(pull(R,T,b,options)!=='carry') return T.phase
+  const free=R.slots(T).filter(s=>s.free)
+  R.place(T,slot??free[0].slot)
+  run(R,T,400,()=>T.phase!=='settle')
+  return T.phase
+}
+
+test('timber AC-2 a new tower has twelve crossed floors and stands still untouched',async()=>{
+  const R=await rules(),T=R.create(dice())
+  assert.equal(T.blocks.length,36);assert.equal(R.floors(T),12);assert.equal(T.moved,0);assert.equal(T.phase,'pick')
+  for(let l=0;l<12;l++) assert.equal(T.blocks.filter(b=>b.level===l).length,3)
+  const before=T.blocks.map(b=>[...b.p])
+  T.awake=true
+  run(R,T,300)
+  T.blocks.forEach((b,i)=>b.p.forEach((v,k)=>assert.ok(Math.abs(v-before[i][k])<.04,`block ${i} axis ${k}`)))
+  assert.equal(T.phase,'pick');assert.equal(T.awake,false)
+  const grips=new Set(T.blocks.map(b=>b.grip));assert.deepEqual([...grips].sort(),[0,1,2])
+})
+
+test('timber AC-2 only blocks below the highest finished floor can be pulled',async()=>{
+  const R=await rules(),T=R.create(dice())
+  assert.equal(R.reason(T,at(T,11,1)),'top');assert.equal(R.grab(T,at(T,11,1),1),false);assert.equal(T.phase,'pick')
+  assert.equal(R.reason(T,at(T,10,1)),null);assert.equal(R.reason(T,at(T,0,0)),null)
+  assert.equal(move(R,T,at(T,5,1)),'pick')
+  // One block on floor 13: floor 12 is still the highest finished floor and stays closed.
+  assert.equal(R.floors(T),13);assert.equal(R.reason(T,at(T,12,0)),'top');assert.equal(R.reason(T,at(T,11,1)),'top');assert.equal(R.reason(T,at(T,10,1)),null)
+})
+
+test('timber AC-2 a block pulled out and placed counts once and starts a crossed floor',async()=>{
+  const R=await rules(),T=R.create(dice()),b=at(T,5,1)
+  assert.equal(pull(R,T,b),'carry')
+  assert.equal(T.moved,0)
+  const slots=R.slots(T);assert.equal(slots.length,3);assert.ok(slots.every(s=>s.free))
+  assert.equal(R.place(T,7),false);assert.equal(T.phase,'carry')
+  assert.equal(R.place(T,1),true);assert.equal(R.place(T,1),false)
+  run(R,T,400,()=>T.phase!=='settle')
+  assert.equal(T.phase,'pick');assert.equal(T.moved,1);assert.equal(b.level,12);assert.equal(b.slot,1)
+  assert.ok(Math.abs(b.p[1]-(12*.6+.3))<.15,String(b.p[1]))
+  // Its long side crosses the floor below.
+  const along=x=>[x.R[2],x.R[8]],[ax,az]=along(b),[bx,bz]=along(at(T,11,1))
+  assert.ok(Math.abs(ax*bx+az*bz)<.05)
+  assert.deepEqual(R.slots(T).map(s=>s.free),[true,false,true])
+  for(const [level,slot] of [[7,1],[3,1]]) assert.equal(move(R,T,at(T,level,slot)),'pick')
+  assert.equal(T.moved,3);assert.equal(R.floors(T),13)
+  assert.ok(R.slots(T).every(s=>s.free),'a finished floor opens three new places')
+})
+
+test('timber AC-2 letting go early leaves the block, letting go past half finishes the pull',async()=>{
+  const R=await rules(),T=R.create(dice()),b=at(T,6,1)
+  R.grab(T,b,1)
+  for(let i=1;i<20;i++){ R.drag(T,i*.04,0);R.tick(T) }
+  R.release(T)
+  assert.equal(run(R,T,200),'pick');assert.equal(T.moved,0);assert.equal(T.blocks.length,36)
+  R.grab(T,b,1)
+  for(let i=1;i<70;i++){ R.drag(T,i*.04,0);R.tick(T) }
+  R.release(T)
+  run(R,T,200,()=>T.phase==='carry')
+  assert.equal(T.phase,'carry')
+})
+
+test('timber AC-2 taking a floor down to one side block brings the tower down, once',async()=>{
+  const R=await rules(),T=R.create(dice())
+  assert.equal(move(R,T,at(T,4,1)),'pick')
+  const risky=R.danger(T)
+  const last=pull(R,T,at(T,4,0))
+  run(R,T,600,()=>T.phase==='over')
+  assert.equal(T.phase,'over',last);assert.equal(T.moved,1)
+  assert.ok(risky<1&&R.danger(T)===1)
+  assert.equal(R.grab(T,at(T,2,1),1),false);assert.equal(R.place(T,0),false);R.release(T);run(R,T,30)
+  assert.equal(T.phase,'over');assert.equal(T.moved,1)
+  assert.ok(T.blocks.every(b=>b.p.every(Number.isFinite)&&b.p[1]>.2))
+})
+
+test('timber AC-2 weak floors read as more dangerous than whole ones',async()=>{
+  const R=await rules(),T=R.create(dice()),calm=R.danger(T)
+  assert.ok(calm<.2,String(calm))
+  move(R,T,at(T,4,0));const one=R.danger(T)
+  move(R,T,at(T,4,2));const two=R.danger(T)
+  assert.ok(one>calm&&two>calm,[calm,one,two].join())
+  assert.equal(T.phase,'pick')
+})
+
+test('timber AC-2 a straight slow pull disturbs the tower less than a wild one',async()=>{
+  const R=await rules(),shake=options=>{
+    const T=R.create(dice()),top=at(T,11,1)
+    let most=0
+    R.grab(T,at(T,5,2),1)
+    for(let i=1;i<300&&T.phase==='pull';i++){ R.drag(T,Math.min(3.6,i*options.speed/60),options.side(i));R.tick(T);most=Math.max(most,Math.hypot(top.p[0],top.p[2])) }
+    return most
+  }
+  const calm=shake({speed:2.4,side:()=>0}),wild=shake({speed:9,side:i=>i%12<6?.45:-.45})
+  assert.ok(wild>calm*1.5,`${calm} ${wild}`)
+})
+
+test('timber AC-2 bad input changes nothing',async()=>{
+  const R=await rules(),T=R.create(dice())
+  R.drag(T,1,0);R.release(T);assert.equal(R.place(T,0),false);assert.equal(R.grab(T,undefined,1),false)
+  assert.equal(T.phase,'pick');assert.equal(T.moved,0)
+  R.grab(T,at(T,3,1),1);assert.equal(R.grab(T,at(T,5,1),1),false)
+  R.drag(T,NaN,NaN);R.tick(T)
+  assert.ok(T.blocks.every(b=>b.p.every(Number.isFinite)))
+})
+
+test('timber AC-2 the same shuffle and the same pulls always end the same way',async()=>{
+  const R=await rules(),play=()=>{ const T=R.create(dice(21));move(R,T,at(T,6,0));move(R,T,at(T,2,1));return JSON.stringify(T.blocks.map(b=>b.p)) }
+  assert.equal(play(),play())
+})
+
+test('timber AC-1 the page is on the home page, runs without outside files and avoids the trademark',()=>{
+  assert.match(files('index.html'),/class="feature" href="play\/wobble-timber\/"/)
+  const page=files('play/wobble-timber/index.html')
+  assert.doesNotMatch(page,/https?:/)
+  assert.match(page,/data-game="wobble-timber"/)
+  for(const name of ['index.html','play/wobble-timber/index.html','src/timber/words.mjs','src/timber/game.mjs']) assert.doesNotMatch(files(name),/jenga|젠가/i,name)
+})
