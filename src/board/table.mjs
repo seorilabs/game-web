@@ -318,13 +318,8 @@ const ACTS={
 el('menu').onclick=()=>open('menu')
 // The second half of a double press, less than .6 seconds after the first, may find something new in the same place: a window
 // that has opened, or the board behind one that has closed. It was not meant for that, so it is dropped here.
-<<<<<<< HEAD
 // Pressing the same button twice counts twice. Pressing the same spot of the board, or resting, does not: with two players the
 // second would be the other side's move.
-// A page just opened may have been opened by a double press on the home page, so nothing counts there yet.
-=======
-// Pressing the same button twice counts twice. Pressing the same spot of the board does not.
->>>>>>> feature/board-chess
 // A press on what came up by itself less than .3 seconds ago was meant for what was there before. One on the board while the
 // computer thinks is nothing at all, so the next one counts.
 const nameOf=at=>{ const it=at?.closest('button,a'); return it?JSON.stringify([it.id,{...it.dataset}]):at?.closest('dialog')?'window':'' }
