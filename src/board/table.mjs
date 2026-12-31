@@ -83,6 +83,7 @@ function create(){
 }
 function leave(){
   stop()
+  if(!end) save.keep(null)
   round=state=end=null
   setup.hidden=false; el('play').hidden=true; document.body.classList.remove('playing')
   render()
@@ -105,6 +106,8 @@ function move(text){
 }
 function finish(){
   stop()
+  picked=''
+  shut() // A question about a game that is over needs no answer.
   const outcome=end.winner===null?1:end.winner===round.side?0:2
   if(alone()) save.count(round.foe,outcome)
   save.keep(null)
@@ -196,7 +199,7 @@ function table(){
     cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here')].filter(Boolean).join(', '))
     cell.className=free.has(at)?'free':''
   }
-  el('hint').textContent=stuck?t('컴퓨터가 답하지 못했어요. 판은 그대로예요.','The computer did not answer. The board is safe.')
+  el('hint').textContent=stuck?t('컴퓨터가 답하지 못했어요. 판은 그대로예요.','No answer came. The board is safe.')
     :end?`${verdict()} ${reason()}`:mine()?view.hint({state,picked,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
   const focus=document.activeElement?.dataset?.act
   el('acts').innerHTML=end?button('again',t('다시 두기','Play again'),{cls:'main'})+button('leave',t('상대 바꾸기','Change opponent'))
@@ -204,7 +207,7 @@ function table(){
     +button('undo',t('무르기','Undo'),{art:'undo',more:back()?'':'disabled'})+(view.acts?.({state,mine:mine(),button})??'')+button('resign',t('기권','Resign'),{art:'flag'})
   if(focus) el('acts').querySelector(`[data-act="${focus}"]:not(:disabled)`)?.focus()
 }
-const reason=()=>end.reason==='resign'?t('기권으로 끝났어요.','The game ended by resignation.'):view.reason(end)
+const reason=()=>end.reason!=='resign'?view.reason(end):alone()?t('내가 기권했어요.','You resigned.'):t(`${subject(view.side(1-end.winner))} 기권했어요.`,`${view.side(1-end.winner)} resigned.`)
 function verdict(){
   if(end.winner===null) return t('비겼어요.','Draw.')
   if(!alone()) return t(`${subject(view.side(end.winner))} 이겼어요.`,`${view.side(end.winner)} wins.`)
@@ -212,15 +215,15 @@ function verdict(){
 }
 
 function pick(name,value,html,cls=''){ return `<button type="button" class="${cls}" data-set="${name}" data-value="${value}" aria-pressed="${setting(name)===value}">${html}</button>` }
-const score=row=>row.some(Boolean)?t(`${row[0]}승 ${row[1]}무 ${row[2]}패`,`${row[0]}W ${row[1]}D ${row[2]}L`):t('기록 없음','No games yet')
+const score=row=>row.some(Boolean)?t(`${row[0]}승 ${row[1]}무 ${row[2]}패`,`${row[0]}W ${row[1]}D ${row[2]}L`):t('기록 없음','No games')
 function choices(){
   setup.querySelector('.hero').innerHTML=view.hero?`<div class="wood"><svg viewBox="0 0 ${view.size.join(' ')}">${view.draw(replay(rules,{moves:view.hero.split(' ')}),{setting})}</svg></div>`:''
   const seen=document.activeElement?.dataset
-  el('choices').innerHTML=`<h2>${t('누구와 둘까요?','Who do you want to play?')}</h2>
-<div class="foes">${FOES.map(([animal,name,level],i)=>pick('foe',i,`${face(animal)}<strong>${name()}</strong><small>${level()}${i<TWO?`<br>${score(save.record[i])}`:''}</small>`)).join('')}</div>
-${setting('foe')===TWO?'':`<h2>${t('순서','Order')}</h2><div class="picks">${[0,1].map(i=>pick('side',i,`${view.chip(i)}<span>${view.side(i)}<small>${i?t('나중에','second'):t('먼저','first')}</small></span>`)).join('')}${pick('side',2,t('무작위','Random'))}</div>`}
+  el('choices').innerHTML=`<div class="who"><h2>${t('누구와 둘까요?','Who do you want to play?')}</h2>
+<div class="foes">${FOES.map(([animal,name,level],i)=>pick('foe',i,`${face(animal)}<strong>${name()}</strong><small>${level()}${i<TWO?`<br>${score(save.record[i])}`:''}</small>`)).join('')}</div></div>
+<div class="how">${setting('foe')===TWO?'':`<h2>${t('순서','Order')}</h2><div class="picks">${[0,1].map(i=>pick('side',i,`${view.chip(i)}<span>${view.side(i)}<small>${i?t('나중에','second'):t('먼저','first')}</small></span>`)).join('')}${pick('side',2,t('무작위','Random'))}</div>`}
 ${view.choices?.({setting,pick})??''}
-<div class="go">${button('start',t('대국 시작','Start game'),{cls:'main'})}</div>`
+<div class="go">${button('start',t('대국 시작','Start game'),{cls:'main'})}</div></div>`
   if(seen?.set) el('choices').querySelector(`[data-set="${seen.set}"][data-value="${seen.value}"]`)?.focus()
   if(box.parentElement!==setup) setup.append(box)
 }
@@ -234,10 +237,11 @@ ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새
   resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p>${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
   end:()=>`${face(!alone()?'pair':end.winner===round.side?'duck':FOES[round.foe][0])}<h2 id="sheet-title">${verdict()}</h2>
 <p>${reason()}</p>
-${alone()?`<p class="record">${FOES[round.foe][1]()} · ${score(save.record[round.foe])}</p>`:''}
+${alone()?`<p class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
 ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',t('상대 바꾸기','Change opponent'))}${button('close',t('판 보기','View board'))}`
 }
 const sheet=el('sheet')
+const shut=()=>{ page=''; if(sheet.open) sheet.close() }
 function open(name){
   const focus=sheet.open&&document.activeElement?.dataset.act
   page=name
@@ -249,8 +253,11 @@ function open(name){
   if(!sheet.open) sheet.showModal()
   if(!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
 }
-sheet.addEventListener('close',()=>{ page='' })
-sheet.addEventListener('click',({target})=>{ if(target===sheet) sheet.close() })
+sheet.addEventListener('close',()=>{ if(!sheet.open) page='' })
+sheet.addEventListener('click',({target,clientX:x,clientY:y})=>{
+  const {left,right,top,bottom}=sheet.getBoundingClientRect()
+  if(target===sheet&&(x<left||x>right||y<top||y>bottom)) sheet.close()
+})
 
 const ACTS={
   start:create,again:create,leave,undo,
@@ -268,7 +275,7 @@ document.addEventListener('click',({target})=>{
   const {act,set,value,spot}=it.dataset
   if(spot) return choose(spot)
   if(set){ save.choose({[set]:Number(value)}); return render() }
-  if(sheet.open&&act!=='sound'&&(act!=='fresh'||end)) sheet.close(),page=''
+  if(act!=='sound'&&(act!=='fresh'||end)) shut()
   ACTS[act]()
   // The button just pressed may be gone. Keep the keyboard on the board or on the start button.
   if(!sheet.open&&(document.activeElement===document.body||!document.activeElement.offsetParent)) home()
