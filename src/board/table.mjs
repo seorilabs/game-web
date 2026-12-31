@@ -26,7 +26,7 @@ document.querySelector('main').insertAdjacentHTML('beforeend',`<section id="play
 <p id="hint"></p>
 <div id="acts"></div>
 </section>`)
-document.body.insertAdjacentHTML('beforeend','<p id="notice" hidden></p><p id="news" class="unseen" aria-live="polite"></p><dialog id="sheet" aria-labelledby="sheet-title"><div id="page"></div><div id="privacy"></div></dialog>')
+document.body.insertAdjacentHTML('beforeend','<p id="notice" hidden></p><p id="news" class="unseen" aria-live="polite"></p><dialog id="sheet" aria-labelledby="sheet-title" aria-describedby="sheet-text sheet-record"><div id="page"></div><div id="privacy"></div></dialog>')
 document.body.style.setProperty('--ratio',view.size[0]/view.size[1])
 el('menu').innerHTML=icon('menu')
 
@@ -78,6 +78,7 @@ function create(){
   begin({foe:setting('foe'),side:setting('foe')===TWO?0:side===2?Math.floor(Math.random()*2):side,options:view.options?.(setting)??{},moves:[]})
   save.keep(round)
   render()
+  scrollTo(0,0)
   home()
 }
 function leave(){
@@ -86,8 +87,8 @@ function leave(){
   round=state=end=null
   setup.hidden=false; el('play').hidden=true; document.body.classList.remove('playing')
   render()
-  home()
   scrollTo(0,0)
+  home()
 }
 
 function move(text){
@@ -96,14 +97,16 @@ function move(text){
   round={...round,moves:[...round.moves,text]}
   end=rules.result(state); picked=''; fresh=true
   if(!end) save.keep(round)
-  el('news').textContent=`${who(before.turn)}: ${view.say(before,text,state)}`
+  const said=`${who(before.turn)}: ${view.say(before,text,state)}`
   knock()
   render()
   fresh=false
-  if(end) finish()
-  else next()
+  if(end) return finish(said+'.')
+  tell(said)
+  next()
 }
-function finish(){
+const tell=text=>{ el('news').textContent=text } // For screen readers.
+function finish(said=''){
   stop()
   picked=''
   shut() // A question about a game that is over needs no answer.
@@ -111,8 +114,9 @@ function finish(){
   if(alone()) save.count(round.foe,outcome)
   save.keep(null)
   render()
+  tell(`${said} ${verdict()} ${reason()}`.trim())
   if(outcome!==1) setTimeout(tune,250,!alone()||!outcome)
-  clock=setTimeout(open,end.reason==='resign'?0:900,'end')
+  clock=setTimeout(open,end.reason==='resign'?600:900,'end') // Late enough for a second press to miss Play again.
 }
 
 // The computer's turn. An answer to a position that has changed since is thrown away.
@@ -139,7 +143,8 @@ function stop(){
   if(thinking){ worker?.terminate(); worker=null }
   thinking=stuck=false
 }
-function fail(){ thinking=true; stop(); stuck=true; render() }
+function fail(){ thinking=true; stop(); stuck=true; render(); tell(trouble()+' '+t('다시 생각하기를 눌러 주세요.','Press Try again.')) }
+const trouble=()=>t('컴퓨터가 답하지 못했어요. 판은 그대로예요.','No answer came. The board is safe.')
 
 // Against the computer, take back to your own last turn. With a friend, take back one move.
 function back(){
@@ -154,7 +159,7 @@ function undo(){
   round={...round,moves:round.moves.slice(0,-more)}
   state=replay(rules,round); picked=''
   save.keep(round)
-  el('news').textContent=t('한 수 물렀어요.','Move taken back.')
+  tell(more>1?t('두 수 물렀어요.','Two moves taken back.'):t('한 수 물렀어요.','Move taken back.'))
   render()
 }
 
@@ -192,7 +197,6 @@ function render(){
   document.body.classList.toggle('blocked',save.blocked)
   if(round) table()
   else choices()
-  if(page) open(page)
 }
 function table(){
   const top=alone()?1-round.side:1,free=new Set(targets()),rest={picked,free,fresh,end,flip:flip(),setting}
@@ -203,19 +207,24 @@ function table(){
   el('board').setAttribute('aria-label',t('판. 방향키로 움직여요.','Board. Use the arrow keys.'))
   el('board').dataset.turn=mine()?state.turn:''
   el('art').innerHTML=view.draw(state,rest)
+  const text=round.moves.at(-1),last=text&&(stones?text:view.split(text)[1])
   for(const cell of cells){
     const at=cell.dataset.spot
-    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here')].filter(Boolean).join(', '))
+    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here'),at===last&&t('마지막 수','last move')].filter(Boolean).join(', '))
     cell.className=free.has(at)?'free':''
   }
-  el('hint').textContent=stuck?t('컴퓨터가 답하지 못했어요. 판은 그대로예요.','No answer came. The board is safe.')
+  el('hint').textContent=stuck?trouble()
     :end?`${verdict()} ${reason()}`:mine()?view.hint({state,picked,free,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
-  const focus=document.activeElement?.dataset?.act
-  el('acts').innerHTML=end?button('again',t('다시 두기','Play again'),{cls:'main'})+button('leave',t('상대 바꾸기','Change opponent'))
+  // The same buttons stay in place, so a press that began before the computer moved still counts.
+  const html=end?button('again',t('다시 두기','Play again'),{cls:'main'})+button('leave',t('상대 바꾸기','Change opponent'))
     :(stuck?button('retry',t('다시 생각하기','Try again'),{cls:'main'}):touch&&stones?button('place',t('두기','Place'),{cls:'main',more:picked?'':'disabled'}):'')
     +button('undo',t('무르기','Undo'),{art:'undo',more:back()?'':'disabled'})+(view.acts?.({state,mine:mine(),button})??'')+button('resign',t('기권','Resign'),{art:'flag'})
-  if(focus) el('acts').querySelector(`[data-act="${focus}"]:not(:disabled)`)?.focus()
+  if(html===buttons&&el('acts').firstChild) return
+  const focus=el('acts').contains(document.activeElement)&&document.activeElement.dataset.act
+  buttons=el('acts').innerHTML=html
+  if(focus) (el('acts').querySelector(`[data-act="${focus}"]:not(:disabled)`)??spotlight()).focus()
 }
+let buttons=''
 const reason=()=>end.reason!=='resign'?view.reason(end):alone()?t('내가 기권했어요.','You resigned.'):t(`${subject(view.side(1-end.winner))} 기권했어요.`,`${view.side(1-end.winner)} resigned.`)
 function verdict(){
   if(end.winner===null) return t('비겼어요.','Draw.')
@@ -242,18 +251,18 @@ const PAGES={
 ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새 대국','New game')):''}${button('sound',sound?t('소리 끄기','Turn sound off'):t('소리 켜기','Turn sound on'))}
 <h3>${t('규칙','Rules')}</h3><ul>${view.rules().map(line=>`<li>${line}</li>`).join('')}</ul>
 <p><a href="../../assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
-  quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p>${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
-  resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p>${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
+  quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p id="sheet-text">${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
+  resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p id="sheet-text">${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
   promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>`,
   end:()=>`${face(!alone()?'pair':end.winner===round.side?'duck':FOES[round.foe][0])}<h2 id="sheet-title">${verdict()}</h2>
-<p>${reason()}</p>
-${alone()?`<p class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
+<p id="sheet-text">${reason()}</p>
+${alone()?`<p id="sheet-record" class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
 ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',t('상대 바꾸기','Change opponent'))}${button('close',t('판 보기','View board'))}`
 }
 const sheet=el('sheet')
 const shut=()=>{ page=''; if(sheet.open) sheet.close() }
 function open(name){
-  const focus=sheet.open&&document.activeElement?.dataset.act
+  const focus=sheet.open&&document.activeElement?.dataset.act,top=page===name?sheet.scrollTop:0
   page=name
   sheet.dataset.page=name
   el('page').innerHTML=PAGES[name]()
@@ -262,8 +271,13 @@ function open(name){
   el('privacy').hidden=name!=='menu'||!round
   if(!sheet.open) sheet.showModal()
   if(!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
+  sheet.scrollTop=top
 }
-sheet.addEventListener('close',()=>{ if(!sheet.open) page='' })
+sheet.addEventListener('close',()=>{
+  if(sheet.open) return
+  page=''
+  if(document.activeElement===document.body) home() // The button that opened it may be gone.
+})
 sheet.addEventListener('click',({target,clientX:x,clientY:y})=>{
   const {left,right,top,bottom}=sheet.getBoundingClientRect()
   if(target===sheet&&(x<left||x>right||y<top||y>bottom)) sheet.close()
@@ -279,19 +293,28 @@ const ACTS={
   close:()=>{}
 }
 el('menu').onclick=()=>open('menu')
-document.addEventListener('click',({target})=>{
+let pressed=''
+document.addEventListener('click',({target,detail})=>{
   const it=target.closest('[data-act],[data-set],[data-spot],[data-move]')
   if(!it||it.disabled) return
-  const {act,set,value,spot,move:text}=it.dataset
+  const {act,set,value,spot,move:text}=it.dataset,name=act??set??spot??text
+  // The second half of a double click can land on something that was not there for the first.
+  // And a double click on a piece picks it up once.
+  if(detail>1&&(name!==pressed||spot&&!stones)) return
+  pressed=name
   if(spot) return choose(spot)
-  if(set){ save.choose({[set]:Number(value)}); return render() }
+  if(set){ save.choose({[set]:Number(value)}); return refresh() }
   if(act!=='sound'&&(act!=='fresh'||end)) shut()
   text?move(text):ACTS[act]()
-  // The button just pressed may be gone. Keep the keyboard on the board or on the start button.
+  // The button just pressed may be gone. Keep the keyboard on the board or on the chosen opponent.
   if(!sheet.open&&(document.activeElement===document.body||!document.activeElement.offsetParent)) home()
 })
 
-const home=()=>(round?cells.find(cell=>cell.tabIndex===0):el('choices').querySelector('[data-act=start]')).focus({preventScroll:true})
+const spotlight=()=>cells.find(cell=>cell.tabIndex===0)
+const home=()=>(round?spotlight():el('choices').querySelector('[data-set=foe][aria-pressed=true]')).focus()
+// The focus ring is for the keyboard. Some browsers also draw it after a touch.
+addEventListener('keydown',()=>document.body.classList.add('keys'),true)
+addEventListener('pointerdown',()=>document.body.classList.remove('keys'),true)
 
 // The arrow keys walk the board. Only one spot is in the tab order.
 el('cells').addEventListener('pointerdown',event=>{ touch=event.pointerType!=='mouse' })
@@ -309,5 +332,6 @@ el('board').addEventListener('keydown',event=>{
   cells[i+step]?.focus()
 })
 
+const refresh=()=>{ render(); if(page) open(page) }
 if(round) begin(round)
-language(render)
+language(refresh)

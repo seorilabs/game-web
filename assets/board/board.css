@@ -13,6 +13,7 @@ h1,h2,h3,p,ul { margin:0 }
 button,a { font:inherit;font-weight:700;color:inherit;touch-action:manipulation;text-decoration:none;cursor:pointer }
 button { border:0;padding:0;background:none }
 :focus-visible { outline:3px solid #fff3c9;outline-offset:2px }
+body:not(.keys) :focus-visible { outline:0 }
 svg { display:block;width:100% }
 .lights { position:absolute;width:0;height:0 }
 .unseen { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap }
@@ -33,12 +34,12 @@ main { flex:1;display:flex;flex-direction:column }
 /* The board is as wide as the screen allows once everything else has its room. */
 #play { flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.4rem }
 body { --room:15.7rem;--more:0rem;--wide:min(100vw - 12px,(100svh - var(--room) - var(--more))*var(--ratio),760px);--board:max(var(--wide),min(17rem,100vw - 4px)) }
-body.blocked { --more:1.6rem }
+body.blocked { --more:1.9rem }
 #board,.wood { background:var(--maple);border:solid #5a321a;border-width:7px 6px;box-shadow:0 0 0 1px #2a1508,inset 0 0 0 1.5px #c79a49,0 9px 18px #000a }
 #board { position:relative;width:var(--board);touch-action:manipulation;user-select:none;-webkit-user-select:none }
 #cells { position:absolute;inset:0 }
 #cells button { position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:22% }
-#cells button:focus-visible { outline:3px solid #14322e;outline-offset:-1px;box-shadow:0 0 0 5px #fff3c9;z-index:2 }
+body.keys #cells button:focus { outline:3px solid #14322e;outline-offset:-1px;box-shadow:0 0 0 5px #fff3c9;z-index:2 }
 @media (hover:hover) {
   [data-game=gomoku] #cells .free:hover::before { content:"";position:absolute;inset:5%;border-radius:50%;background:#17191d;opacity:.45 }
   [data-game=gomoku] [data-turn="1"] #cells .free:hover::before { background:#fff;opacity:.75 }
@@ -68,7 +69,8 @@ i { font-style:normal }
 .dots::after { content:"…";animation:wait 1.2s steps(3) infinite;display:inline-block;overflow:hidden;vertical-align:bottom;width:1em }
 @keyframes wait { from { width:.2em } }
 #hint { font-size:.9rem;line-height:1.35;color:#e8d5ae;text-align:center;text-wrap:balance;padding:0 .7rem;min-height:1.3rem }
-#acts { display:flex;flex-wrap:wrap;gap:7px;width:min(100% - 20px,34rem) }
+#acts { display:flex;flex-wrap:wrap;gap:7px;width:min(100% - 20px,34rem);container-type:inline-size }
+@container (max-width:17rem) { #acts svg { display:none } } /* Three words fit on one line without pictures. */
 [data-act],.picks button { flex:1;display:flex;align-items:center;justify-content:center;gap:.35rem;min-height:max(44px,2.8rem);padding:.2rem .4rem;border-radius:9px;background:linear-gradient(#4b311b,#2f1d0f);box-shadow:inset 0 1px #8a653a,0 0 0 1px #150a04;line-height:1.2;overflow-wrap:normal }
 #acts button { flex:1 0 auto }
 [data-act].main { background:linear-gradient(#f6e3b0,#d8b368);color:#35200c;box-shadow:inset 0 1px #fff6d9,0 3px #7d5a26;font-weight:800 }
@@ -112,7 +114,7 @@ i { font-style:normal }
 #stats.ask button { border-radius:9px;box-shadow:inset 0 0 0 1px var(--edge) }
 
 /* Sideways and on a desk: the board on the left, everything else beside it. */
-@media (min-aspect-ratio:11/10) {
+@media (min-aspect-ratio:11/10) and (min-width:540px) { /* Zoomed in far enough, even a desk is as narrow as a phone. */
   body.playing { --side:clamp(15.5rem,36vw,22rem);--wide:min(100vw - var(--side) - 40px,(100svh - 22px)*var(--ratio),820px);
     height:100svh;padding:9px env(safe-area-inset-right) 9px env(safe-area-inset-left);display:grid;grid-template:"board bar" auto "board foe" auto "board hint" 1fr "board mine" auto "board acts" auto / auto var(--side);justify-content:center;align-content:center;gap:.4rem 14px }
   body.playing main,body.playing #play { display:contents }
@@ -145,7 +147,8 @@ i { font-style:normal }
   .playing .strip { min-height:2.6rem }.playing .strip .face { width:2.1rem }
   .playing #hint { min-height:2.43rem }
 }
-@media (min-aspect-ratio:11/10) and (max-height:480px) {
+@media (max-height:420px) { #sheet[data-page=end] .face { display:none } }
+@media (min-aspect-ratio:11/10) and (min-width:540px) and (max-height:480px) {
   #setup { width:min(100%,50rem);grid-template-columns:1fr;gap:.3rem;padding-top:.4rem }
   #setup :is(#goal,#choices,#stats) { grid-area:auto }
   #choices { display:grid;grid-template-columns:4fr 3fr;gap:1.2rem }
@@ -153,5 +156,5 @@ i { font-style:normal }
   .foes .face { width:2.3rem }
   #setup h2 { margin-top:.2rem }
 }
-@media (min-aspect-ratio:11/10) and (max-width:640px) { .playing h1 { font-size:1.15rem } }
-@media (prefers-reduced-motion:reduce) { * { animation:none!important } }
+@media (min-aspect-ratio:11/10) and (min-width:540px) and (max-width:760px) { .playing h1 { font-size:1.15rem } }
+@media (prefers-reduced-motion:reduce) { *,::before,::after { animation:none!important } }
