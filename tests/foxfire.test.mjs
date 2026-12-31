@@ -22,8 +22,8 @@ test('foxfire AC-3: nothing moves before the first step, and walking stops at wa
   const s=hall()
   assert.equal(s.phase,'ready'); assert.equal(s.time,0)
   run(s,1,1); assert.equal(s.phase,'running'); assert.ok(Math.abs(s.x-1.12)<.03,String(s.x)); assert.equal(s.z,0)
-  run(s,8,1); assert.ok(s.x>4&&s.x<4.15,String(s.x))
-  run(s,9,-1); assert.ok(s.x<0&&s.x>-.15,String(s.x))
+  run(s,8,1); assert.ok(Math.abs(s.x-3.9)<.01,String(s.x))
+  run(s,9,-1); assert.ok(Math.abs(s.x-.1)<.01,String(s.x))
 })
 
 test('foxfire AC-4: a turn while walking waits for the opening, and an early or late one still finds the hall',()=>{
@@ -103,13 +103,42 @@ test('foxfire AC-3: whoever is hit by spikes lands back on firm ground and can s
   run(s,12); assert.equal(s.hearts,2)
 })
 
+// East along the top, then the hall bends south and ends.
+function bent(more={}){
+  const s=hall({...more}),f=s.maze
+  f.ways.fill(0); f.ways[0]=2; f.ways[1]=8|2; f.ways[2]=8|4; f.ways[7]=1|4; f.ways[12]=1
+  return s
+}
+
 test('foxfire AC-4: the fox follows a plain bend, and stops at a fork, a dead end and a bend with a trap behind it',()=>{
-  // East along the top, then the hall bends south and ends.
-  const bent=more=>{ const f={size:5,ways:Array(25).fill(0),start:0,facing:1,door:24,gate:1,key:23,chests:[],traps:[],gems:[],coins:[],torches:[],n:1,seed:1,...more}
-    f.ways[0]=2; f.ways[1]=8|2; f.ways[2]=8|4; f.ways[7]=1|4; f.ways[12]=1; const s=start({seed:1}); return Object.assign(s,{maze:f,x:0,z:0,dir:1,turns:0,last:0,seen:new Set(),known:new Set(),gems:[],coins:[],opened:[],traps:f.traps.map(t=>({...t,clock:0,state:'rest',place:0,going:1}))}) }
   const s=run(bent(),6,1)
-  assert.deepEqual([s.dir,s.x,Math.round(s.z)],[2,2,2])
+  assert.deepEqual([s.dir,Math.round(s.x*1e6)/1e6,Math.round(s.z)],[2,2,2])
   const t=run(bent({traps:[{kind:'spikes',cells:[7],dir:2,side:1,phase:0}]}),4,1)
   assert.deepEqual([t.dir,Math.round(t.x),t.z],[1,2,0])
   const u=hall(); run(u,2.4,1); assert.equal(u.dir,1)
+})
+
+test('foxfire AC-4: whenever the fox is told to turn the way the hall bends, it goes around the bend and not back',()=>{
+  // From the first step until well after the bend, the thumb may come early or late.
+  for(let at=.05;at<3;at+=.05){
+    const s=bent(); run(s,at,1); const z=s.z; if(z>.5) break
+    turn(s,1); run(s,2.6,1); assert.ok(s.dir===2&&s.z>1,`asked at ${at.toFixed(2)}: ${s.x} ${s.z} facing ${s.dir}`)
+  }
+  // Letting go and then turning is the same thumb a moment later.
+  const lifted=bent(); while(!lifted.bent) step(lifted,1); run(lifted,.3); turn(lifted,1); assert.equal(lifted.dir,2)
+  // After a moment it is a new wish. The other way, and around, always work.
+  run(lifted,.6); turn(lifted,1); assert.equal(lifted.dir,3)
+  const back=bent(); while(!back.bent) step(back,1); turn(back,2); assert.equal(back.dir,0)
+})
+
+test('foxfire AC-4: the turn buttons light up only where there is a choice',()=>{
+  const s=bent(); let lit=0; while(s.z<1){ step(s,1); const {left,right}=sides(s); lit+=left||right } assert.equal(lit,0,'a bend is not a choice')
+  const still=bent(); while(here(still)!==2) step(still,1); step(still,0); assert.deepEqual(sides(still),{left:false,right:true,front:false},'standing still, it shows the way on')
+  const fork=hall(); while(here(fork)!==2) step(fork,1); assert.equal(sides(fork).right,true)
+})
+
+test('foxfire AC-3: a boulder throws the fox out of its track, and does not come back for it',()=>{
+  // The track is the last three cells, the fox came from the first.
+  const s=hall({traps:[{kind:'boulder',cells:[2,3,4],dir:1}]}); s.traps[0].place=2; s.traps[0].going=-1; run(s,1.2,1); until(s,()=>s.hearts<HEARTS,1)
+  assert.equal(here(s),1); assert.ok(types(s).includes('back')); run(s,20); assert.equal(s.hearts,HEARTS-1)
 })

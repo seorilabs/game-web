@@ -1,7 +1,7 @@
 // The maze as the fox sees it. Reads the rules' state every frame and never changes it.
 import * as T from '../../assets/foxfire/three.mjs'
 import {cell,dirs,open,random} from './maze.mjs'
-import {crumble,dart as rounds} from './rules.mjs'
+import {crumble,dart as rounds,here} from './rules.mjs'
 import {block,fuse,glow,group,halo,part,stone,stoneTexture} from './kit.mjs'
 import * as M from './models.mjs'
 
@@ -10,7 +10,7 @@ const looks=[
   {wall:['#6d645e','#7b716a','#5c544f'],floor:['#4b4643','#55504c','#413c3a'],moss:'#4c6b3a',dark:'#060405',sky:'#8a7a9a'},
   {wall:['#4f6b48','#5e7d54','#425a3d'],floor:['#3d4a38','#475642','#343f30'],moss:'#4f9a34',dark:'#030604',sky:'#6fae7a'},
   {wall:['#4a68a8','#5a7abc','#3d588f'],floor:['#38466a','#42527a','#2f3b5a'],moss:'#2f8a78',dark:'#03050c',sky:'#5f8cf0'},
-  {wall:['#b89a5c','#cbae70','#a0844a'],floor:['#7d6a42','#8b774c','#6b5a37'],moss:'#8a8a34',dark:'#080603',sky:'#c8b47a'},
+  {wall:['#93524a','#a4625a','#7f4540'],floor:['#4b4340','#564d49','#403836'],moss:'#7f8a34',dark:'#090304',sky:'#d07a70'},
   {wall:['#5d4cac','#6d5cbe','#4c3e92'],floor:['#40366e','#4b407e','#352c5c'],moss:'#3f9088',dark:'#07040c',sky:'#a06cf0'}]
 const GEMS=['#0fa6dc','#d81f74','#1fb85a'],turned=d=>-d*Math.PI/2
 
@@ -59,7 +59,7 @@ export function view(canvas,{calm=()=>false}={}){
   dust.geometry.setAttribute('position',new T.Float32BufferAttribute(motes,3))
   dust.frustumCulled=false
   scene.add(dust)
-  const sparks=Array.from({length:26},()=>{ const s=glow('#ffd060',.16,1); s.visible=false; s.userData={life:0,v:new T.Vector3()}; scene.add(s); return s })
+  const sparks=Array.from({length:26},()=>{ const s=glow('#ffd060',.1,1); s.visible=false; s.userData={life:0,v:new T.Vector3()}; scene.add(s); return s })
   const hero=M.fox(),torchlight=M.lantern()
   torchlight.position.set(.36,.42,.36)
   torchlight.scale.setScalar(.8)
@@ -72,7 +72,7 @@ export function view(canvas,{calm=()=>false}={}){
   hero.getObjectByName('head').add(prize)
 
   let floor,maze,tiles,heaps,look,items=[],torches=[],traps=[],seen=new Set(),from=new T.Vector3(1e9,0,0)
-  let yaw=0,shake=0,drop=0,stride=0,room=6,ratio=weak?.35:Math.min(devicePixelRatio,2),slow=0,frames=0,clock=0,wide=false
+  let yaw=0,shake=0,drop=0,stride=0,room=6,ratio=weak?.35:Math.min(devicePixelRatio,2),slow=0,frames=0,clock=0,wide=false,jump=false,behind=0
   const spot=new T.Object3D(),tint=new T.Color(),pick=list=>list[Math.floor(r()*list.length)],shade=(c,k)=>tint.set(c).multiplyScalar(k).clone()
   const at=g=>(g-1)/2*P,span=g=>g%2?HALL:WALL
   const passage=(gx,gz)=>{
@@ -277,17 +277,20 @@ export function view(canvas,{calm=()=>false}={}){
       left--
       s.visible=true
       s.material.color.set(color)
-      s.position.set(camera.position.x-Math.sin(yaw)*far,y,camera.position.z-Math.cos(yaw)*far)
+      // Spread out from the start: in one spot they would add up to white.
+      const off=()=>(Math.random()-.5)*.6
+      s.position.set(camera.position.x-Math.sin(yaw)*far+off(),y+off(),camera.position.z-Math.cos(yaw)*far+off())
       s.userData.life=.5+Math.random()*.35
       s.userData.v.set((Math.random()-.5)*2.4,.6+Math.random()*1.9,(Math.random()-.5)*2.4)
     }
   }
   function react(e){
-    if(e.type==='coin') burst('#ffd060',5)
-    if(e.type==='gem') burst('#8fe8ff',14)
-    if(e.type==='key'||e.type==='chest') burst('#ffc040',20)
+    if(e.type==='coin') burst('#ffb030',5)
+    if(e.type==='gem') burst(GEMS[e.k%3],16)
+    if(e.type==='key'||e.type==='chest') burst('#ffa020',18)
     if(e.type==='hurt') shake=.32
     if(e.type==='fell') drop=1
+    if(e.type==='back'&&e.by==='boulder') jump=true // never through the stone
   }
 
   function lick(f,size,wave=0){ f.scale.set(size*(.94+Math.sin(clock*13+wave)*.07),size*(1+Math.sin(clock*17+wave)*.1+Math.sin(clock*7.3+wave)*.06),1); f.material.rotation=Math.sin(clock*6+wave)*.06 }
@@ -365,16 +368,22 @@ export function view(canvas,{calm=()=>false}={}){
   // show: the fox faces us between the heights top and bottom (0 to 1), crowned after a win, head down after a loss.
   function draw(s,dt,{show=null}={}){
     clock+=dt
-    const still=calm(),tx=s.x*P,tz=s.z*P,p=camera.position,goal=turned(maze.facing+s.turns)
-    if(Math.hypot(tx-p.x,tz-p.z)>P) p.set(tx,EYE,tz)
+    const still=calm(),p=camera.position,goal=turned(maze.facing+s.turns)
+    yaw+=(goal-yaw)*(still?1:1-Math.exp(-dt*11))
+    // Before a wall the eye hangs back, still inside the same cell, so the floor and the sides stay in view.
+    const i=here(s),q=cell(maze,i),[dx,dz]=dirs[s.dir],shut=!show&&!s.away&&!open(maze,i,s.dir)&&!(i===maze.door&&s.dir===maze.gate&&s.gate>0)
+    const lean=shut?P*.24*Math.min(1,Math.max(0,((s.x-q.x)*dx+(s.z-q.z)*dz+.5)/.4)):0
+    behind+=(lean-behind)*(1-Math.exp(-dt*9))
+    const tx=s.x*P+Math.sin(yaw)*behind,tz=s.z*P+Math.cos(yaw)*behind
+    if(jump||Math.hypot(tx-p.x,tz-p.z)>P*1.6) p.set(tx,EYE,tz)
+    jump=false
     const ease=1-Math.exp(-dt*24)
     p.x+=(tx-p.x)*ease
     p.z+=(tz-p.z)*ease
-    yaw+=(goal-yaw)*(still?1:1-Math.exp(-dt*11))
     stride+=s.phase==='running'&&!show?(s.moved??0)*P:0
     shake=Math.max(0,shake-dt)
     drop=Math.max(0,drop-dt*2.2)
-    const bob=still?0:Math.sin(stride*3.9),rattle=still?0:shake*.1
+    const bob=still?0:Math.sin(stride*3.9),under=s.traps.some(t=>t.kind==='crumble'&&t.state==='shake'&&t.cells[0]===here(s)),rattle=still?0:shake*.1+(under?.014:0)
     // Past the door each step goes down one stair.
     const deep=s.away&&maze.n<looks.length?Math.max(0,Math.hypot(p.x-cell(maze,maze.door).x*P,p.z-cell(maze,maze.door).z*P)-1.5)*.4:0
     p.y=EYE-deep+bob*.028-drop*drop*.7+(show&&!still?Math.sin(clock*.9)*.015:0)

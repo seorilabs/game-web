@@ -25,7 +25,7 @@ const art={
   back:`<path d="M6 4v9a5.5 5.5 0 0 0 11 0V6M13 10l4-4.5L21 10" ${line}/>`
 }
 
-let scene,s=null,screen='title',before=0,rest=0,said='',saidAt=0,stride=0,shown='',dialogOpen='',dead=false
+let scene,s=null,screen='title',before=0,rest=0,said='',say=null,saidAt=0,stride=0,shown='',dialogOpen='',dead=false,sure=false
 // What is pressed, by where: letting go of a finger must not stop a walk that a button or key still holds.
 const held=new Map()
 const walking=()=>{ const way=[...held.values()]; return way.includes(1)?1:way.length?-1:0 }
@@ -43,17 +43,18 @@ function begin(run){
   shown=''
   before=0
   paint()
-  if(touch.matches) teach('walk',t('화면을 누르고 있으면 걸어요. 옆으로 밀면 돌아요.','Hold the screen to walk. Swipe sideways to turn.'))
-  else teach('walk',t('↑ 키를 누르고 있으면 걸어요. ← →로 돌아요.','Hold ↑ to walk. Turn with ← and →.'))
-  if(!said) tell(goal())
+  if(touch.matches) teach('walk',()=>t('화면을 누르고 있으면 걸어요. 옆으로 밀면 돌아요.','Hold the screen to walk. Swipe sideways to turn.'))
+  else teach('walk',()=>t('↑ 키를 누르고 있으면 걸어요. ← →로 돌아요.','Hold ↑ to walk. Turn with ← and →.'))
+  if(!said) tell(goal)
   canvas.focus({preventScroll:true})
   loop()
 }
 // Words stay long enough to read. Nothing on this line is needed to go on.
-function tell(text,long=4.2){ said=text; saidAt=long; el('tell').textContent=text; el('tell').classList.toggle('on',Boolean(text)) }
-function teach(name,text){
+// They come as a function, so a change of language can say them again.
+function tell(words,long=4.2){ say=words; said=words(); saidAt=long; el('tell').textContent=said; el('tell').classList.add('on') }
+function teach(name,words){
   if(data.taught.includes(name)) return
-  tell(text,6)
+  tell(words,6)
   store.keep({taught:[...data.taught,name]})
 }
 const lessons={
@@ -67,7 +68,7 @@ function notice(){
   for(let i=here(s),k=0;k<2&&open(s.maze,i,s.dir);k++){
     i=beside(s.maze,i,s.dir)
     const trap=s.traps.find(x=>x.cells.includes(i))
-    if(trap) return teach(trap.kind,lessons[trap.kind]())
+    if(trap) return teach(trap.kind,lessons[trap.kind])
   }
 }
 const goal=()=>s.key?t('문으로 가세요','Go to the door'):t('열쇠를 찾으세요','Find the key')
@@ -78,22 +79,24 @@ function listen(e){
   play(e.type==='chest'&&e.heart?'heart':e.type)
   if(e.type==='chest'&&e.heart) play('chest')
   scene.react(e)
+  // A trap's lesson matters more, so this one waits for another bend.
+  if(e.own&&!(saidAt>0&&Object.values(lessons).includes(say))) teach('bend',()=>t('외길은 저절로 따라가요. 갈림길에서만 돌면 돼요.','The fox follows bends by itself. Turn only at forks.'))
   if(['coin','gem','chest'].includes(e.type)) pop(e.heart?icon(art.heart):'+'+e.points)
-  if(e.type==='key') tell(t('열쇠를 찾았어요! 이제 문으로 가세요.','You found the key! Now find the door.'))
-  if(e.type==='chest') tell(e.heart?t('상자에서 하트가 나왔어요!','A heart was inside!'):t(`보물 상자! ${e.points}점`,`Treasure! ${e.points} points`),3)
-  if(e.type==='locked') tell(t('잠긴 문이에요. 열쇠를 먼저 찾으세요.','The door is locked. Find the key first.'))
+  if(e.type==='key') tell(()=>t('열쇠를 찾았어요! 이제 문으로 가세요.','You found the key! Now find the door.'))
+  if(e.type==='chest') tell(()=>e.heart?t('상자에서 하트가 나왔어요!','A heart was inside!'):t(`보물 상자! ${e.points}점`,`Treasure! ${e.points} points`),3)
+  if(e.type==='locked') tell(()=>t('잠긴 문이에요. 열쇠를 먼저 찾으세요.','The door is locked. Find the key first.'))
   if(e.type==='hurt'){
     flash('hurt')
     if(navigator.vibrate&&!data.calm) navigator.vibrate(90)
-    if(s.hearts) tell(e.by==='crumble'?t('바닥이 무너졌어요! 멈추지 말고 건너세요.','The floor gave way! Do not stop on it.'):lessons[e.by](),4)
+    if(s.hearts) tell(e.by==='crumble'?()=>t('바닥이 무너졌어요! 멈추지 말고 건너세요.','The floor gave way! Do not stop on it.'):lessons[e.by],4)
   }
-  if(e.type==='leave'){ flash('leave'); tell(s.floor===FLOORS?t('여우불 왕관이에요!','The Foxfire Crown!'):t('아래층으로 내려가요.','Down to the next floor.'),3) }
+  if(e.type==='leave'){ flash('leave'); tell(()=>s.floor===FLOORS?t('여우불 왕관이에요!','The Foxfire Crown!'):t('아래층으로 내려가요.','Down to the next floor.'),3) }
   if(e.type==='floor'){
     data.run={seed:s.seed,floor:s.floor,hearts:s.hearts,score:s.score}
     store.keep({deepest:Math.max(data.deepest,s.floor),best:Math.max(data.best,s.score)})
     scene.load(s)
     flash('enter')
-    tell(t(`지하 ${s.floor}층이에요. `,`Floor ${s.floor}. `)+goal())
+    tell(()=>t(`지하 ${s.floor}층이에요. `,`Floor ${s.floor}. `)+goal())
   }
   if(e.type==='won'||e.type==='lost') finish(e)
 }
@@ -114,6 +117,7 @@ function finish(e){
 
 function paint(){
   board.dataset.screen=screen
+  sure=false
   el('title').hidden=screen!=='title'
   hud.hidden=screen==='title'||screen==='end'
   canvas.setAttribute('aria-label',t('미로를 걷는 1인칭 화면','First-person view of the maze'))
@@ -133,11 +137,15 @@ function paint(){
     :[[art.go,t('↑ 걷기','↑ Walk')],[art.right,t('← → 돌기','← → Turn')],[art.back,t('X 뒤돌기','X Turn back')],[art.map,t('M 지도','M Map')],[art.pause,t('P 멈춤','P Pause')]]).map(([d,x])=>`<li>${icon(d)}<span>${x}</span></li>`).join('')
   const why={blocked:t('저장할 수 없어서 이 창에서만 이어 할 수 있어요.','Saving is blocked, so this run lasts only in this tab.'),damaged:t('저장된 기록을 읽을 수 없어 새로 시작해요.','The saved run could not be read, so this is a fresh start.')}[store.problem]
   if(!dead){ el('notice').hidden=!why; el('notice').textContent=why??'' }
-  if(s&&!hud.hidden){ shown=''; status() }
+  if(s&&!hud.hidden){
+    shown=''
+    status()
+    if(said){ said=saidAt>0?say():goal(); el('tell').textContent=said }
+  }
   if(dialogOpen) fill(dialogOpen)
 }
 function status(){
-  const near=sides(s),now=[s.hearts,s.score,s.gems.filter(Boolean).length,s.floor,s.key,here(s),s.dir,s.known.size,near.left,near.right,near.front,s.opened.filter(Boolean).length].join()
+  const near=sides(s),now=[s.hearts,s.score,s.gems.filter(Boolean).length,s.floor,s.key,here(s),s.dir,s.known.size,near.left,near.right,near.front,s.wait?.by,s.opened.filter(Boolean).length].join()
   if(now===shown) return
   shown=now
   el('hearts').innerHTML=Array.from({length:HEARTS},(_,i)=>icon(art.heart,i<s.hearts?'':'class="gone"')).join('')
@@ -146,6 +154,8 @@ function status(){
   el('gems').innerHTML=icon(art.gem)+s.gems.filter(Boolean).length+'/'+s.gems.length
   el('floor').innerHTML=t(`지하 ${s.floor}층`,`Floor ${s.floor}`)+(s.key?icon(art.key):'')
   document.querySelector('[data-turn="-1"]').classList.toggle('open',near.left)
+  // A turn asked for early stays lit until the fox reaches the opening.
+  for(const by of [-1,1]) document.querySelector(`[data-turn="${by}"]`).classList.toggle('asked',s.wait?.by===by)
   document.querySelector('[data-turn="1"]').classList.toggle('open',near.right)
   el('go').classList.toggle('open',near.front)
   chart(el('chart'),s)
@@ -162,7 +172,7 @@ function fill(name){
     ${row('sound',sounding()?t('소리 켬','Sound on'):t('소리 끔','Sound off'))}${row('calm',data.calm?t('화면 흔들림 끔','Camera motion off'):t('화면 흔들림 켬','Camera motion on'))}
     ${row('language',t('English','한국어'))}${row('leave',t('나가기','Leave'))}<p>${t('이 층의 처음부터 이어 할 수 있어요.','You can continue from the start of this floor.')}</p>`
   if(name==='map') html=`<h2 id="head">${t(`지하 ${s.floor}층 지도`,`Map of floor ${s.floor}`)}</h2><canvas id="large" width="600" height="600" role="img" aria-label="${t('지나온 길의 지도','Map of the halls you have seen')}"></canvas>
-    <p class="legend"><span><i style="--c:#ff4a2e"></i>${t('함정','Trap')}</span><span><i style="--c:#ffcf4a"></i>${t('상자','Chest')}</span><span><i style="--c:#5fe4ff"></i>${t('보석','Gem')}</span><span><i style="--c:#f2e3c4"></i>${t('문','Door')}</span></p><button type="button" class="main" data-do="close">${t('계속하기','Resume')}</button>`
+    <p class="legend"><span>${icon(art.key.replaceAll('#ffcf45','#c8f56a'))}${t('열쇠','Key')}</span><span><i style="--c:#ff4a2e"></i>${t('함정','Trap')}</span><span><i style="--c:#ffcf4a"></i>${t('상자','Chest')}</span><span><i style="--c:#5fe4ff"></i>${t('보석','Gem')}</span><span><i style="--c:#f2e3c4"></i>${t('문','Door')}</span></p><button type="button" class="main" data-do="close">${t('계속하기','Resume')}</button>`
   if(name==='end'){
     const why={spikes:t('가시에 찔렸어요','The spikes got you'),darts:t('화살에 맞았어요','A dart got you'),crumble:t('무너진 바닥으로 떨어졌어요','You fell through the floor'),boulder:t('바위에 부딪혔어요','The boulder got you')}[ended.by]
     html=`<h2 id="head">${ended.won?t('여우불 왕관을 찾았어요!','You found the Foxfire Crown!'):t(`지하 ${ended.floor}층에서 끝났어요`,`The run ends on floor ${ended.floor}`)}</h2>
@@ -194,7 +204,6 @@ function close(){
   canvas.focus({preventScroll:true})
   loop()
 }
-let sure=false
 function act(id){
   // Starting over throws a saved run away, so it takes a second press.
   if(id==='new'&&data.run&&!sure){ sure=true; el('start').querySelector('[data-do=new]').textContent=t('저장된 판이 사라져요. 처음부터 할까요?','Your saved run will be lost. Start over?'); return }
@@ -220,15 +229,17 @@ const playing=()=>screen==='play'&&!dialogOpen&&s&&!dead
 const spin=by=>{ if(playing()) turn(s,by) }
 // Hold to walk, swipe to turn: one finger does both, and keeps walking through the turn.
 // However long the swipe, it turns once. The next turn needs a short rest or a swipe back the other way.
-let finger=null
+// Two thumbs work as well: each finger is followed by itself.
+const fingers=new Map()
 canvas.addEventListener('pointerdown',e=>{
-  if(!playing()||finger||e.button) return
-  finger={id:e.pointerId,x:e.clientX,y:e.clientY,spent:0,lastX:e.clientX,lastY:e.clientY,last:e.timeStamp,wait:setTimeout(()=>held.set('finger',1),130)}
+  if(!playing()||e.button) return
+  const name='finger'+e.pointerId
+  fingers.set(e.pointerId,{name,x:e.clientX,y:e.clientY,spent:0,lastX:e.clientX,lastY:e.clientY,last:e.timeStamp,wait:setTimeout(()=>held.set(name,1),130)})
   try{ canvas.setPointerCapture(e.pointerId) }catch{ /* A finger already lifted cannot be followed. */ }
 })
 canvas.addEventListener('pointermove',e=>{
-  if(finger?.id!==e.pointerId) return
-  const f=finger,{clientX:x,clientY:y}=e
+  const f=fingers.get(e.pointerId),{clientX:x,clientY:y}=e
+  if(!f) return
   if(f.spent&&e.timeStamp-f.last>120) Object.assign(f,{spent:0,x:f.lastX,y:f.lastY})
   if(Math.hypot(x-f.lastX,y-f.lastY)>3) Object.assign(f,{lastX:x,lastY:y,last:e.timeStamp})
   if((x-f.x)*f.spent>0) f.x=x
@@ -238,7 +249,7 @@ canvas.addEventListener('pointermove',e=>{
   if(Math.abs(dx)>34&&Math.abs(dx)>Math.abs(dy)*1.2){ spin(dx>0?1:-1); Object.assign(f,{x,y,spent:dx>0?1:-1}) }
   else if(!f.spent&&dy>58&&dy>Math.abs(dx)*1.2){ spin(2); Object.assign(f,{x,y,spent:2}) }
 })
-const lift=e=>{ if(finger?.id===e.pointerId){ clearTimeout(finger.wait); finger=null; held.delete('finger') } }
+const lift=e=>{ const f=fingers.get(e.pointerId); if(f){ clearTimeout(f.wait); fingers.delete(e.pointerId); held.delete(f.name) } }
 for(const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,lift)
 canvas.addEventListener('contextmenu',e=>e.preventDefault())
 const go=el('go')

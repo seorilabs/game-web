@@ -28,7 +28,20 @@ export function chart(canvas,s,big=false){
   }
   s.maze.gems.forEach((i,k)=>{ if(s.known.has(i)&&!s.gems[k]) dot(i,'#5fe4ff',.17) })
   s.maze.chests.forEach((c,k)=>{ if(s.known.has(c.cell)&&!s.opened[k]) dot(c.cell,'#ffcf4a',.19) })
-  if(!s.key&&s.known.has(s.maze.key)) dot(s.maze.key,'#fff1a8',.22)
+  if(!s.key&&s.known.has(s.maze.key)) {
+    // The key is drawn as a key, so it is not taken for the door.
+    const [x,y]=mid(s.maze.key)
+    pen.strokeStyle='#c8f56a'
+    pen.lineWidth=u*.11
+    pen.beginPath()
+    pen.arc(x-u*.13,y,u*.13,0,7)
+    pen.moveTo(x,y)
+    pen.lineTo(x+u*.3,y)
+    pen.lineTo(x+u*.3,y+u*.15)
+    pen.moveTo(x+u*.16,y)
+    pen.lineTo(x+u*.16,y+u*.13)
+    pen.stroke()
+  }
   if(s.known.has(s.maze.door)){
     const [x,y]=mid(s.maze.door),[dx,dz]=dirs[s.maze.gate],l=u*.62,b=u*.17
     pen.fillStyle=s.key?'#7ff5e6':'#f2e3c4'

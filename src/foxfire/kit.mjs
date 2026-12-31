@@ -73,19 +73,19 @@ export function stone(map,{shade=false,...more}={}){
   return m
 }
 
-function picture(draw){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=128
-  draw(canvas.getContext('2d'))
-  return new T.CanvasTexture(canvas)
+// A soft picture, worked out dot by dot: canvas blur is missing in Safari, and its gradients come out speckled.
+function picture(paint){
+  const data=new Uint8Array(128*128*4)
+  for(let i=0;i<128*128;i++) data.set(paint((i%128+.5)/128,(Math.floor(i/128)+.5)/128).map(v=>Math.round(v)),i*4)
+  const map=new T.DataTexture(data,128,128)
+  map.magFilter=map.minFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
 }
+// The value at x along [place, value] pairs, straight from each to the next.
+const slope=(x,list)=>{ const k=list.findIndex(([at])=>x<=at); if(k<=0) return k?list.at(-1)[1]:list[0][1]; const [a,u]=list[k-1],[b,v]=list[k],f=(x-a)/(b-a); return Array.isArray(u)?u.map((n,j)=>n+(v[j]-n)*f):u+(v-u)*f }
 let round,tongue
-export const halo=()=>round??=picture(pen=>{
-  const fade=pen.createRadialGradient(64,64,0,64,64,64)
-  for(const [at,a] of [[0,1],[.2,.5],[.5,.13],[1,0]]) fade.addColorStop(at,`rgba(255,255,255,${a})`)
-  pen.fillStyle=fade
-  pen.fillRect(0,0,128,128)
-})
+export const halo=()=>round??=picture((x,y)=>[255,255,255,255*slope(Math.hypot(x-.5,y-.5)*2,[[0,1],[.2,.5],[.5,.13],[1,0]])])
 const shine=(map,color,opacity,more)=>new T.Sprite(new T.SpriteMaterial({map,color,opacity,depthWrite:false,fog:false,...more}))
 export function glow(color,size,opacity=.8){
   const s=shine(halo(),color,opacity,{blending:T.AdditiveBlending})
@@ -94,17 +94,9 @@ export function glow(color,size,opacity=.8){
 }
 // A flame is a painted tongue, hot at the root, that always faces the eye.
 export function flame(size){
-  tongue??=picture(pen=>{
-    for(const [wide,high,color,blur] of [[30,104,'#ff5a10',10],[22,82,'#ff9a1c',7],[14,54,'#ffd84a',5],[8,28,'#fff6cf',3]]){
-      pen.fillStyle=color
-      pen.filter=`blur(${blur}px)`
-      pen.beginPath()
-      pen.moveTo(64,118-high)
-      pen.bezierCurveTo(64+wide*.35,118-high*.62,64+wide*1.25,118-high*.36,64+wide*.72,112)
-      pen.quadraticCurveTo(64,124,64-wide*.72,112)
-      pen.bezierCurveTo(64-wide*1.25,118-high*.36,64-wide*.35,118-high*.62,64,118-high)
-      pen.fill()
-    }
+  tongue??=picture((x,y)=>{
+    const up=Math.min(1,Math.max(0,(y-.05)/.86)),wide=.3*Math.sin(Math.PI*up**.55)**.9,inner=Math.max(0,1-(Math.abs(x-.5)/(wide+1e-6))**2)
+    return [...slope(inner*(1-up*.72),[[0,[255,70,8]],[.35,[255,132,20]],[.66,[255,206,62]],[.95,[255,246,207]]]),255*slope(inner,[[0,0],[.25,.14],[.6,.7],[.9,1]])]
   })
   const s=shine(tongue,'#ffffff',1,{toneMapped:false})
   s.center.set(.5,.08)
