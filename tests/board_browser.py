@@ -438,6 +438,28 @@ def senses(browser, game):
     p.locator('[data-act=start]').dblclick()
     assert s.moves() == []
     s.close()
+    # Your own move is seen moving while the computer thinks. A window opened by a double press stays open,
+    # and closing one gives the keyboard its place back.
+    c = browser.new_context(viewport={'width': 1280, 'height': 800}, locale='ko-KR')
+    s = Player(browser, game, 'ko', context=c).go()
+    p = s.p
+    s.begin(2)
+    s.play(first)
+    expect(p.locator('#foe .dots')).to_be_visible()
+    assert p.locator('#art :is(.drop,.slide)').count() == 1
+    expect(p.locator('#mine.on')).to_be_visible()
+    for button in ('[data-act=resign]', '#menu'):
+        p.locator(button).dblclick(delay=20)
+        p.wait_for_timeout(300)
+        expect(p.locator('#sheet')).to_be_visible()
+        p.wait_for_timeout(300)
+        p.mouse.click(5, 795)
+        expect(p.locator('#sheet')).not_to_be_visible()
+        p.locator(button).click()
+        p.keyboard.press('Escape')
+        expect(p.locator('#sheet')).not_to_be_visible()
+        p.wait_for_function('b=>document.activeElement.matches(b+",#cells button")', arg=button, timeout=1500)
+    s.close()
 
 
 def gomoku(browser, game):

@@ -99,10 +99,10 @@ function move(text){
   if(!end) save.keep(round)
   const said=`${who(before.turn)}: ${view.say(before,text,state)}`
   knock()
-  render()
+  thinking=waiting()
+  if(end) finish(said+'.')
+  else{ render(); tell(said) }
   fresh=false
-  if(end) return finish(said+'.')
-  tell(said)
   next()
 }
 const tell=text=>{ el('news').textContent=text } // For screen readers.
@@ -120,11 +120,12 @@ function finish(said=''){
 }
 
 // The computer's turn. An answer to a position that has changed since is thrown away.
+const waiting=()=>!end&&alone()&&state.turn!==round.side
 function next(){
-  if(end||!alone()||state.turn===round.side) return
+  if(!waiting()) return
   const turn=++asked,from=performance.now()
-  thinking=true; stuck=false
-  render()
+  stuck=false
+  if(!thinking){ thinking=true; render() } // After a move it is drawn already. Drawing it again would stop the piece on its way.
   try{
     worker??=new Worker(new URL('brain.mjs',import.meta.url),{type:'module'})
     worker.onmessage=({data})=>{
@@ -260,7 +261,8 @@ ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새
 ${alone()?`<p id="sheet-record" class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
 ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',t('상대 바꾸기','Change opponent'))}${button('close',t('판 보기','View board'))}`
 }
-const sheet=el('sheet')
+const sheet=el('sheet'),lost=()=>document.activeElement===document.body||!document.activeElement.offsetParent
+let opened=0
 const shut=()=>{ page=''; if(sheet.open) sheet.close() }
 function open(name){
   const focus=sheet.open&&document.activeElement?.dataset.act,top=page===name?sheet.scrollTop:0
@@ -270,18 +272,19 @@ function open(name){
   // The visit statistics choice sits under the opponents, and in the menu while a game is on.
   if(name==='menu'&&round) el('privacy').append(box)
   el('privacy').hidden=name!=='menu'||!round
-  if(!sheet.open) sheet.showModal()
+  if(!sheet.open){ sheet.showModal(); opened=performance.now() }
   if(!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
   sheet.scrollTop=top
 }
 sheet.addEventListener('close',()=>{
   if(sheet.open) return
   page=''
-  if(document.activeElement===document.body) home() // The button that opened it may be gone.
+  if(lost()) home() // The button that opened it may be gone.
 })
 sheet.addEventListener('click',({target,clientX:x,clientY:y})=>{
   const {left,right,top,bottom}=sheet.getBoundingClientRect()
-  if(target===sheet&&(x<left||x>right||y<top||y>bottom)) sheet.close()
+  // The second half of a double press on the button that opened it lands outside too.
+  if(target===sheet&&performance.now()-opened>500&&(x<left||x>right||y<top||y>bottom)) sheet.close()
 })
 
 const ACTS={
@@ -308,7 +311,7 @@ document.addEventListener('click',({target,detail})=>{
   if(act!=='sound'&&(act!=='fresh'||end)) shut()
   text?move(text):ACTS[act]()
   // The button just pressed may be gone. Keep the keyboard on the board or on the chosen opponent.
-  if(!sheet.open&&(document.activeElement===document.body||!document.activeElement.offsetParent)) home()
+  if(!sheet.open&&lost()) home()
 })
 
 const spotlight=()=>cells.find(cell=>cell.tabIndex===0)
