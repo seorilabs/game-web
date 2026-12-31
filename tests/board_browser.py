@@ -31,7 +31,16 @@ class Player:
     def go(self):
         self.p.goto(self.url)
         self.p.locator('#play:not([hidden]) #board, #choices [data-act=start]').first.wait_for()
+        self.p.wait_for_function('performance.now()>600')  # The board does not take a press any sooner.
         return self
+
+    def near(self, selector, below):
+        # A press that just misses, and then the one that was meant.
+        box = self.p.locator(selector).last.bounding_box()
+        x, y, h, miss = box['x']+box['width']/2, box['y'], box['height'], 18 if self.touch else 8  # A finger reaches further.
+        for at in ((y+h+miss, y+h-8) if below else (y-miss, y+8)):
+            self.p.touchscreen.tap(x, at) if self.touch else self.p.mouse.click(x, at)
+            self.p.wait_for_timeout(100)
 
     def twice(self, selector, times=2):
         # Quick presses in one place, whatever is there by the second.
@@ -354,8 +363,9 @@ def trouble(browser, game):
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 2
     mode[0] = 'silent'
-    p.reload()
+    s.go()
     p.clock.install()
+    p.clock.run_for(700)  # This clock starts again from zero.
     s.play(s.best())
     p.clock.fast_forward(9000)
     expect(p.locator('#foe .dots')).to_be_visible()
@@ -469,6 +479,39 @@ def senses(browser, game):
         expect(p.locator('#sheet')).not_to_be_visible()
         p.wait_for_function('b=>document.activeElement.matches(b+",#cells button")', arg=button, timeout=1500)
     s.close()
+    # Only what has just appeared is protected. A press right after one that missed counts, and so does a press after waiting.
+    for touch in (False, True):
+        s = Player(browser, game, 'ko', touch=touch).go()
+        p = s.p
+        s.press('[data-set=foe][data-value="3"]')
+        s.act('start') if touch else s.near('[data-act=start]', below=False)  # A finger that near an opponent picks that one.
+        expect(p.locator('#play')).to_be_visible()
+        p.wait_for_timeout(650)
+        s.store({**s.saved(), 'game': {'foe': 3, 'side': 0, 'options': s.saved()['game']['options'], 'moves': GAMES[game]['moves'].split()[:2]}})
+        s.go()
+        s.near('#acts [data-act=undo]', below=True)
+        assert len(s.moves()) == 1
+        # The result has its own first button, whatever window it takes the place of.
+        s.act('resign')
+        p.evaluate('document.querySelector("[data-act=give]").click();document.querySelector("#menu").onclick()')
+        assert p.locator('#sheet[data-page=menu]').count()
+        expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+        assert p.evaluate('document.activeElement.dataset.act') == 'again'
+        s.close()
+    # The second half of a double press on the way in is not a move, and a key held down is one press.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()[:2]}})
+    p.add_init_script('''new MutationObserver((_,o)=>{const it=document.querySelector('#cells .free')??document.querySelector('#cells button:last-child');if(it){o.disconnect();it.click();window.early=performance.now()<600}}).observe(document,{childList:true,subtree:true})''')
+    s.go()
+    assert not p.evaluate('window.early') or len(s.moves()) == 2 and not p.locator('#cells [aria-label*="골랐어요"]').count()
+    p.locator('#acts [data-act=resign]').focus()
+    p.keyboard.down('Enter')
+    p.wait_for_timeout(700)
+    p.keyboard.down('Enter')
+    expect(p.locator('#sheet[data-page=resign]')).to_be_visible()
+    p.keyboard.up('Enter')
+    s.close()
     # Pressed twice, a button does what it does when pressed once. The second press never reaches what is behind it.
     for touch, size in ((False, (1280, 800)), (True, (390, 844)), (True, (320, 568))):
         s = Player(browser, game, 'ko', touch=touch, size=size).go()
@@ -521,9 +564,24 @@ def gomoku(browser, game):
         s.p.wait_for_timeout(120)
     assert s.p.locator('#cells [aria-label*="골랐어요"]').get_attribute('data-spot') == 'i8'
     s.close()
+    # Pressing one spot again and again while the computer thinks is not lost once it is your turn.
+    s = Player(browser, game, 'ko').go()
+    s.begin(2)
+    s.play('h8')
+    s.p.wait_for_timeout(650)
+    for _ in range(30):
+        s.p.locator('[data-spot=a1]').click()
+        s.p.wait_for_timeout(250)
+        if len(s.moves()) > 2:
+            break
+    assert s.moves()[2] == 'a1'
+    s.close()
     # The computer wins while the visitor is being asked about resigning: one loss, for the reason it really ended.
-    s = Player(browser, game, 'ko', touch=True).go()
+    s = Player(browser, game, 'ko', touch=True)
     p = s.p
+    # The computer takes its time, so the question is open before it wins.
+    p.add_init_script('const post=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m){setTimeout(()=>post.call(this,m),1500)}')
+    s.go()
     s.store({'settings': {}, 'record': [], 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': 'a1 h8 c2 i8 e1 j8 g2 k8'.split()}})
     s.go()
     s.play('o15')
