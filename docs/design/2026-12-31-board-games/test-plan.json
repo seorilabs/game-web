@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "fce9b262acf2a5a010d60bc59818b7159ad972d9",
+  "changedFeatures": ["home", "board-table", "gomoku", "chess", "janggi"],
+  "environments": ["dev"],
+  "redesign": true,
+  "foundationRerun": false,
+  "floorOverrides": [],
+  "release": { "markets": ["web"], "until": "public" }
+}

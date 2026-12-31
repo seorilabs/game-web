@@ -144,7 +144,7 @@ def run(browser,name):
         capture(p,name+'-'+game)
 
     p.goto(BASE+'/')
-    assert tab('.mini-card').count()==len(GAMES)
+    assert tab('#games .mini-card').count()==len(GAMES)
     assert p.title()==tab('meta[property="og:title"]').get_attribute('content')
     assert '미니게임' in p.title()
     tab('#language').click()
