@@ -6,22 +6,29 @@ export const blocks=(n,t)=>t(`${n}개`,`${n} block${n===1?'':'s'}`)
 export const floor=(n,t)=>t(`${n}층`,`${n} floors`)
 export const player=(n,t)=>t(`${n+1}번`,`Player ${n+1}`)
 export const SIDES=[['왼쪽','Left'],['가운데','Middle'],['오른쪽','Right']]
+export const DEPTHS=[['뒤쪽','Back'],['가운데','Middle'],['앞쪽','Front']]
 
 export function hint({phase,picked,why,players,turn,moved,first},t){
   const who=players>1?player(turn,t)+t(' 차례. ',': '):''
   if(phase==='pull') return t('곧게 천천히 끌어요. 옆으로 흔들리면 탑도 흔들려요.','Pull straight and slowly. A shaky hand shakes the tower.')
-  if(phase==='carry') return t('맨 위 빈자리를 눌러 올리세요.','Tap a free place on top.')
+  if(phase==='carry') return t('맨 위 빈자리를 눌러 올리세요.','Choose a free place on top.')
   if(phase==='settle') return t('탑이 멈추기를 기다려요…','Waiting for the tower to settle…')
-  if(phase==='fall'||phase==='over') return t('와르르!','Down it goes!')
+  if(phase==='fall') return t('앗!','Oh no!')
+  if(phase==='over') return t('끝났어요. 탑을 돌려 볼 수 있어요.','The round is over. You can still turn the tower.')
   if(why) return t('맨 위쪽 블록은 뺄 수 없어요. 더 아래에서 고르세요.','Blocks at the very top stay put. Pick one lower down.')
-  if(picked) return t(`${picked.level+1}층 블록, ${grip(picked,t)}. 나온 끝을 잡고 끌거나 ‘빼기’를 누르세요.`,
+  if(picked) return t(`${picked.level+1}층 블록, ${grip(picked,t)}. 보이는 끝을 잡고 끌거나 ‘빼기’를 누르세요.`,
     `Floor ${picked.level+1}, ${grip(picked,t).toLowerCase()}. Drag its end, or press Pull out.`)
-  if(first) return who+t('블록을 눌러 헐거운지 확인하고, 끝을 잡고 끌어 빼세요.','Tap a block to feel how loose it is, then drag its end to pull it out.')
+  if(first) return who+t('블록을 눌러 헐거운지 확인하고, 끝을 잡고 끌어 빼세요.','Choose a block to feel how loose it is, then drag its end to pull it out.')
   return who+t(`${moved}개 옮겼어요. 다음 블록을 고르세요.`,`${blocks(moved,t)} moved. Pick the next one.`)
 }
-export function result({players,turn,moved,record,best},t){
-  if(players>1) return {title:t(`${2-turn}번이 이겼어요!`,`Player ${2-turn} wins!`),big:t(`${turn+1}번이 무너뜨렸어요`,`Player ${turn+1} brought it down`),
+// One or two dropped blocks end the round as well, but nobody would call that a collapse.
+export function result({players,turn,moved,fell,record,best,temporary},t){
+  const few=fell<4
+  if(players>1) return {title:t(`${2-turn}번이 이겼어요!`,`Player ${2-turn} wins!`),
+    big:few?t(`${turn+1}번이 블록을 떨어뜨렸어요`,`Player ${turn+1} dropped a block`):t(`${turn+1}번이 무너뜨렸어요`,`Player ${turn+1} brought it down`),
     small:t(`둘이 함께 ${moved}개를 옮겼어요.`,`You moved ${blocks(moved,t)} together.`)}
-  return {title:record?t('새 기록!','New best!'):t('와르르!','Down it goes!'),big:t(`${moved}개 옮겼어요`,`${blocks(moved,t)} moved`),
-    small:t(`최고 기록 ${best}개`,`Best ${best}`)}
+  return {title:record?t('새 기록!','New best!'):few?t('앗, 블록이 떨어졌어요!','Oops, a block fell!'):t('와르르!','Down it goes!'),
+    big:t(`${moved}개 옮겼어요`,`${blocks(moved,t)} moved`),
+    small:best===null?t('첫 기록에 도전해 보세요.','Your first best is still open.')
+      :t(`최고 기록 ${best}개`,`Best ${best}`)+(temporary?t(' (지금 탭에서만 보여요)',' (kept in this tab only)'):'')}
 }

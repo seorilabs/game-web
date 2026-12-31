@@ -10,8 +10,10 @@ const board=el('board'),canvas=board.firstChild,free=el('free'),foot=el('foot'),
 const draw=view(canvas),score=records('wobble-timber'),sound=sounds()
 const calm=matchMedia('(prefers-reduced-motion: reduce)')
 // How a round looks from outside the rules: who plays, which block is chosen and where the camera is.
-let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,record=false,shown='',frame=0,last=0,owed=0,cam
-const want={yaw:.86,pitch:.27,zoom:1,high:4,tall:7.2},now={...want}
+let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,record=false,shown='',named='',frame=0,last=0,owed=0,cam
+// The tower seen over a corner, so both kinds of ends and all three places on top show side by side.
+const CORNER=.86,VIEW={yaw:CORNER,pitch:.27,zoom:1,high:4,x:0,z:0,wide:4.7}
+const want={...VIEW,tall:7.2},now={...want}
 const busy=()=>!players||dialog.open
 const alive=()=>T.phase!=='fall'&&T.phase!=='over'
 const button=(name,text,cls='',more='')=>`<button type="button" data-do="${name}" class="${cls}" ${more}>${text}</button>`
@@ -22,7 +24,12 @@ const NEAR=icon('M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L21 21M
 // The end of a block that looks toward the camera: 1 or -1.
 const facing=b=>b.R[2]*Math.sin(now.yaw)+b.R[8]*Math.cos(now.yaw)<0?-1:1
 const tip=(b,end=facing(b))=>b.p.map((v,k)=>v+b.R[k*3+2]*1.5*end)
-const places=()=>R.slots(T).map(s=>({...s,at:cam.project(s.p)})).sort((a,b)=>a.at[0]-b.at[0])
+// The places on top from left to right, or from back to front when the tower is seen face on.
+const deep=row=>Math.abs(row[0].at[0]-row[2].at[0])<Math.abs(row[0].at[1]-row[2].at[1])
+function places(){
+  const row=R.slots(T).map(s=>({...s,at:cam.project(s.p)})),k=deep(row)?1:0
+  return row.sort((a,b)=>a.at[k]-b.at[k])
+}
 
 function size(){
   const {width,height}=board.getBoundingClientRect(),dense=Math.min(2,devicePixelRatio||1)
@@ -31,8 +38,10 @@ function size(){
   wake()
 }
 function aimCamera(){
-  want.tall=Math.max(7.2,R.floors(T)*R.RISE+(T.phase==='carry'||T.phase==='settle'?.9:0))
-  const ease=calm.matches?1:.16
+  const down=!alive()
+  if(down) frameAll()
+  else want.tall=Math.max(7.2,R.floors(T)*R.RISE+(T.phase==='carry'||T.phase==='settle'?.9:0))
+  const ease=calm.matches?1:down?.05:.16
   let moving=false
   for(const k in want){
     const d=want[k]-now[k]
@@ -42,6 +51,15 @@ function aimCamera(){
   const {width,height}=board.getBoundingClientRect(),r=free.getBoundingClientRect()
   cam=camera({width,height,free:{x:r.left,y:r.top,width:r.width,height:Math.max(120,r.height)},...now})
   return moving
+}
+// Steps back until the fallen blocks fit; one that rolled far away may stay outside.
+function frameAll(){
+  const n=T.blocks.length,far=[]
+  let x=0,z=0,high=0
+  for(const b of T.blocks){ x+=b.p[0]/n;z+=b.p[2]/n;high=Math.max(high,b.p[1]) }
+  for(const b of T.blocks) far.push(Math.hypot(b.p[0]-x,b.p[2]-z))
+  far.sort((a,b)=>a-b)
+  Object.assign(want,{x,z,zoom:1,tall:Math.max(3,high+.3),wide:Math.max(4.7,Math.min(14,far[Math.floor(n*.94)]*2+2.4))})
 }
 function paint(){
   const aimed=T.phase==='carry',ghosts=[]
@@ -70,7 +88,13 @@ function advance(time){
     }
   } else owed=0
   sound.slide(T.phase==='pull'?Math.hypot(T.held.v[0],T.held.v[2]):0)
-  moving=aimCamera()||moving||T.awake
+  const turning=aimCamera()
+  if(T.phase==='carry'){
+    // The names of the places follow the view.
+    const row=places(),key=row.map(s=>s.slot).join()+deep(row)
+    if(key!==named){ named=key;render() }
+  }
+  moving=turning||moving||T.awake
   if(draw) paint()
   report()
   if(moving||auto) wake()
@@ -78,9 +102,16 @@ function advance(time){
 function wake(){ if(!frame){ if(performance.now()-last>100) last=performance.now()-16;frame=requestAnimationFrame(advance) } }
 
 function changed(before){
-  if(T.phase==='carry'){ auto=0;chosen=null;grip=null;sound.lift() }
+  if(T.phase==='carry'){
+    auto=0
+    chosen=grip=null
+    sound.lift()
+    // Seen face on, the three places hide behind each other, so the view goes to the nearest corner.
+    const row=R.slots(T).map(s=>cam.project(s.p)[0])
+    if(Math.abs(row[0]-row[2])<scale()*1.1) want.yaw=CORNER+Math.round((want.yaw-CORNER)/(Math.PI/2))*Math.PI/2
+  }
   if(T.phase==='pick'&&before==='settle'){ sound.place();if(players>1) turn=1-turn }
-  if(T.phase==='fall'){ auto=0;chosen=null;grip=null;sound.crash() }
+  if(T.phase==='fall'){ auto=0;chosen=grip=null;sound.crash() }
   if(T.phase==='over') finish()
   render()
 }
@@ -117,7 +148,8 @@ function begin(n){
   chosen=null
   why=record=false
   auto=0
-  Object.assign(want,{yaw:.86,pitch:.27,zoom:1,high:4})
+  Object.assign(want,VIEW)
+  now.yaw=want.yaw
   setup.hidden=true
   if(dialog.open) dialog.close()
   render()
@@ -129,6 +161,8 @@ function home(){
   T=R.create()
   players=0
   chosen=null
+  Object.assign(want,VIEW)
+  now.yaw=want.yaw
   setup.hidden=false
   setup.append(consent)
   render()
@@ -137,7 +171,7 @@ function home(){
 }
 function finish(){
   record=players===1&&T.moved>0&&(score.best===null||T.moved>score.best)
-  if(players===1) score.update(T.moved)
+  if(players===1&&T.moved) score.update(T.moved)
   if(record) sound.cheer()
   open('result')
 }
@@ -155,14 +189,15 @@ function fill(){
   if(!shown) return
   const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.do:null
   if(shown==='result'){
-    const w=say.result({players,turn,moved:T.moved,record,best:score.best},t)
+    const w=say.result({players,turn,moved:T.moved,fell:T.fell,record,best:score.best,temporary:score.temporary},t)
     dialog.innerHTML=`<h2 id="title">${w.title}</h2><p class="big">${w.big}</p><p>${w.small}</p>`+
-      button('again',t('다시 하기','Play again'),'main')+button('look',t('무너진 탑 보기','See the fallen tower'))+button('home',t('처음 화면','Start screen'))
+      button('again',t('다시 하기','Play again'),'main')+button('look',t('탑 보기','See the tower'))+button('home',t('처음 화면','Start screen'))
   } else {
     dialog.innerHTML=`<h2 id="title">${t('메뉴','Menu')}</h2><ul>
-      <li>${t('블록을 누르면 헐거운지 알 수 있어요. 헐거운 블록이 덜 위험해요.','Tap a block to feel it. Loose blocks are safer.')}</li>
+      <li>${t('빼낸 블록 말고 다른 블록이 하나라도 떨어지면 끝나요.','The round ends when any block falls, except the one in your hand.')}</li>
+      <li>${t('블록을 누르면 헐거운지 알 수 있어요. 빡빡한 블록은 탑을 함께 끌고 나와요.','Choose a block to feel it. Tight ones drag the tower along.')}</li>
       <li>${t('빈 곳을 끌면 탑이 돌고, 두 손가락이나 휠로 가까이 봐요.','Drag the background to turn the tower. Pinch or scroll to look closer.')}</li>
-      <li>${t('키보드: 방향키로 고르고 Enter로 빼고 올려요. Q와 E로 돌려요.','Keyboard: arrows choose, Enter pulls and places, Q and E turn.')}</li></ul>`+
+      <li>${t('키보드: 방향키로 고르고 Enter로 빼고 올려요. Esc는 멈추기, Q와 E는 돌리기, +와 -는 확대예요.','Keyboard: arrows choose, Enter pulls and places, Esc stops, Q and E turn, + and - zoom.')}</li></ul>`+
       button('sound',sound.on?t('소리 끄기','Turn sound off'):t('소리 켜기','Turn sound on'))+
       (players?button('again',t('새 판','New round'))+button('home',t('처음 화면','Start screen')):'')+button('close',t('닫기','Close'),'main')
     dialog.append(consent)
@@ -188,8 +223,8 @@ function render(){
       (players>1?'':chip(t('최고 기록','Best'),score.best??'—'))
     const line=say.hint({phase,picked:chosen,why,players,turn,moved:T.moved,first:!T.moved},t)
     if(el('hint').textContent!==line) el('hint').textContent=line
-    const near=want.zoom>1,acts=phase==='carry'
-      ?places().map((s,i)=>button('slot',t(...say.SIDES[i]),s.free&&s.slot===T.aim?'main':'',`data-slot="${s.slot}" ${s.free?'':'disabled'} aria-label="${t(say.SIDES[i][0]+' 자리에 올리기','Place on the '+say.SIDES[i][1].toLowerCase())}"`)).join('')
+    const near=want.zoom>1,row=phase==='carry'?places():[],names=row.length&&deep(row)?say.DEPTHS:say.SIDES,acts=phase==='carry'
+      ?row.map((s,i)=>button('slot',t(...names[i]),s.free&&s.slot===T.aim?'main':'',`data-slot="${s.slot}" ${s.free?'':'disabled'} aria-label="${t(names[i][0]+' 자리에 올리기','Place: '+names[i][1].toLowerCase())}"`)).join('')
       :phase==='over'?button('again',t('다시 하기','Play again'),'main')+button('result',t('결과 보기','See result'))
       :button('left',LEFT,'tool',`aria-label="${t('왼쪽으로 돌리기','Turn left')}"`)
         +button('pull',auto?t('멈추기','Stop'):t('빼기','Pull out'),'main',auto||phase==='pick'&&chosen?'':'disabled')
@@ -202,7 +237,7 @@ function render(){
       if(focus) (el('acts').querySelector(`[data-do="${focus}"]:enabled`)??board).focus({preventScroll:true})
     }
   }
-  el('notice').hidden=!!draw&&!score.temporary
+  el('notice').hidden=!!draw&&(!score.temporary||players>0)
   el('notice').textContent=!draw?t('이 브라우저에서는 탑을 그릴 수 없어요. WebGL 2를 지원하는 브라우저로 열어 주세요.','This browser cannot draw the tower. Please open it in one that supports WebGL 2.')
     :t('지금 탭에서만 최고 기록을 볼 수 있어요.','Best scores are available in this tab only.')
   gauge()
@@ -231,13 +266,13 @@ function report(){
 // Pointers. A press on a block feels it, a drag along it pulls, and a drag anywhere else turns the tower.
 let grip=null,pinch=null
 const fingers=new Map()
-function hit(x,y){
+function hit(x,y,reach=16){
   const ray=cam.ray(x,y)
   let best=null,near=Infinity
   for(const b of T.blocks){ const d=strike(cam.eye,ray,b);if(d<near){ near=d;best=b } }
   if(best) return best
   // A finger that just misses an end still means that block.
-  near=16
+  near=reach
   for(const b of T.blocks){ const p=cam.project(tip(b)),d=Math.hypot(p[0]-x,p[1]-y);if(d<near){ near=d;best=b } }
   return best
 }
@@ -250,6 +285,7 @@ board.addEventListener('pointerdown',e=>{
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   board.setPointerCapture(e.pointerId)
   if(fingers.size===2){
+    if(grip?.b&&T.phase==='pick') choose(grip.was)
     release()
     const [a,b]=[...fingers.values()]
     pinch={gap:Math.hypot(a[0]-b[0],a[1]-b[1]),zoom:want.zoom,y:(a[1]+b[1])/2,high:want.high}
@@ -261,8 +297,8 @@ board.addEventListener('pointerdown',e=>{
     const s=nearest(e.clientX,e.clientY)
     if(s){ grip.mode='put';T.aim=s.slot;render();wake() }
   } else if(T.phase==='pick'){
-    const b=hit(e.clientX,e.clientY)
-    if(b){ grip.b=b;choose(b) } else if(chosen||why) grip.clear=true
+    const b=hit(e.clientX,e.clientY,e.pointerType==='mouse'?16:28)
+    if(b){ grip.b=b;grip.was=chosen;choose(b) } else if(chosen||why) grip.clear=true
   }
 })
 const nearest=(x,y)=>places().filter(s=>s.free).map(s=>({slot:s.slot,d:Math.hypot(s.at[0]-x,s.at[1]-y)})).filter(s=>s.d<90).sort((a,b)=>a.d-b.d)[0]
@@ -293,7 +329,7 @@ board.addEventListener('pointermove',e=>{
       const part=(dx*line.x+dy*line.y)/line.long
       if(Math.abs(part)>Math.hypot(dx,dy)*.6){
         if(part<0){ end=-end;line=along(grip.b,end) }
-        if(R.grab(T,grip.b,end)){ grip.mode='pull';grip.line=line;grip.x=x;grip.y=y;render() }
+        if(R.grab(T,grip.b,end)){ grip.mode='pull';grip.line=line;render() }
       }
     }
   }
@@ -372,7 +408,6 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyQ'||e.code==='KeyE'){ want.yaw+=e.code==='KeyQ'?.3:-.3;wake();return }
   if(e.key==='+'||e.key==='='||e.key==='-'){ zoomTo(want.zoom*(e.key==='-'?1/1.4:1.4),chosen?.p[1]);return }
   if(e.key==='Escape'&&T.phase==='pull'){ pull();return }
-  if(e.target!==board&&e.target!==document.body) return
   const arrow={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key]
   if(arrow){
     e.preventDefault()
@@ -382,7 +417,7 @@ window.addEventListener('keydown',e=>{
       if(row[i]){ T.aim=row[i].slot;render();wake() }
     }
   }
-  if(e.key==='Enter'||e.key===' '){
+  if((e.key==='Enter'||e.key===' ')&&!e.target.closest('button,a')){
     e.preventDefault()
     if(e.repeat) return
     if(T.phase==='carry') put(T.aim)
@@ -393,7 +428,7 @@ window.addEventListener('keydown',e=>{
 
 const DO={
   solo:()=>begin(1),duo:()=>begin(2),again:()=>begin(players),home,pull,
-  left:()=>{ want.yaw+=Math.PI/4;wake() },right:()=>{ want.yaw-=Math.PI/4;wake() },
+  left:()=>{ want.yaw+=Math.PI/2;wake() },right:()=>{ want.yaw-=Math.PI/2;wake() },
   near:()=>zoomTo(want.zoom>1?1:1.8,chosen?.p[1]),
   look:()=>dialog.close(),close:()=>dialog.close(),result:()=>open('result'),
   sound:()=>{ sound.toggle();fill() }

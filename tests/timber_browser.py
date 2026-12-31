@@ -222,6 +222,36 @@ def keyboard(new):
     assert state(p)['picked']
 
 
+def hands(new):
+    p = new(**PHONE)
+    p.goto(ORIGIN+PAGE)
+    p.locator('[data-do=solo]').tap()
+    p.keyboard.press('ArrowUp')
+    x, y = map(int, state(p)['at'].split(','))
+    p.keyboard.press('Escape')
+    # Pulled out by almost half and pushed back along the same line, the block is home again and nothing fell.
+    p.mouse.move(x, y); p.mouse.down()
+    for i in [*range(1, 19), *range(18, -1, -1)]:
+        p.mouse.move(x+i*4, y+i*1.6); p.wait_for_timeout(16)
+    p.wait_for_timeout(400)
+    p.mouse.up()
+    back = until(p, 'pick')
+    ax, ay = map(int, back['at'].split(','))
+    assert abs(ax-x) < 8 and abs(ay-y) < 8 and back['moved'] == '0', (x, y, back)
+
+    # A held block may be seen from anywhere, and its three places keep names that fit the view.
+    assert pull(p)['phase'] == 'carry'
+    expect(p.locator('#acts')).to_have_text('LeftMiddleRight')
+    p.mouse.move(107, 300); p.mouse.down(); p.mouse.move(20, 300, steps=6); p.mouse.up()
+    expect(p.locator('#acts')).to_have_text('BackMiddleFront')
+    capture(p, 'face-on')
+    p.locator('#acts button').first.click()
+    assert until(p, 'pick')['moved'] == '1'
+    # Lifting the next one brings the view back to a corner, where the places lie side by side.
+    p.keyboard.press('ArrowUp')
+    assert pull(p)['phase'] in ('carry', 'over')
+
+
 def fall(new):
     p = new(**PHONE)
     p.goto(ORIGIN+'/ko'+PAGE)
@@ -235,6 +265,7 @@ def fall(new):
     p.wait_for_timeout(600)
     p.locator('[data-do=look]').tap()
     expect(p.locator('dialog')).to_be_hidden()
+    p.wait_for_timeout(1200)
     capture(p, 'fallen')
     p.locator('[data-do=result]').tap()
     expect(p.locator('dialog')).to_be_visible()
@@ -304,11 +335,12 @@ def edges(new):
     p = new(**PHONE)
     p.add_init_script('Object.defineProperty(window,"localStorage",{get(){throw new DOMException("no","SecurityError")}})')
     p.goto(ORIGIN+'/ko'+PAGE)
-    p.locator('[data-do=solo]').tap()
     expect(p.locator('#notice')).to_contain_text('지금 탭에서만')
     layout(p, 'notice')
+    p.locator('[data-do=solo]').tap()
+    expect(p.locator('#notice')).to_be_hidden()
     topple(p)
-    expect(p.locator('dialog')).to_contain_text('최고 기록 1개')
+    expect(p.locator('dialog')).to_contain_text('최고 기록 1개 (지금 탭에서만 보여요)')
 
     # Without WebGL 2 the page says what is missing instead of staying blank.
     p = new(**PHONE)
@@ -355,7 +387,7 @@ def edges(new):
     assert p.evaluate("performance.getEntriesByType('resource').every(r=>r.name.startsWith(location.origin))")
 
 
-PARTS = {'first': first, 'touch': touch, 'keyboard': keyboard, 'fall': fall, 'duo': duo, 'screens': screens, 'edges': edges}
+PARTS = {'first': first, 'touch': touch, 'keyboard': keyboard, 'hands': hands, 'fall': fall, 'duo': duo, 'screens': screens, 'edges': edges}
 
 
 def run(pw, engine, part):

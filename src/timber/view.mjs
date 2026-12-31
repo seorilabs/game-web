@@ -83,10 +83,10 @@ function mesh(size,r){
 }
 
 // Where the camera stands so the tower fills the free part of the screen. All sizes are in CSS pixels.
-export function camera({width,height,free,yaw,pitch,zoom,high,tall}){
-  const focal=height/2/Math.tan(FOV/2),scale=Math.min(free.height/(tall+1.4+2.2*Math.sin(pitch)),free.width/4.7)*zoom,far=focal/scale
-  const to=[0,zoom>1?high:tall/2+.15,0]
-  const eye=[far*Math.cos(pitch)*Math.sin(yaw),to[1]+far*Math.sin(pitch),far*Math.cos(pitch)*Math.cos(yaw)]
+export function camera({width,height,free,yaw,pitch,zoom,high,tall,wide,x,z}){
+  const focal=height/2/Math.tan(FOV/2),scale=Math.min(free.height/(tall+1.4+wide*.47*Math.sin(pitch)),free.width/wide)*zoom,far=focal/scale
+  const to=[x,zoom>1?high:tall/2+.15,z]
+  const eye=[x+far*Math.cos(pitch)*Math.sin(yaw),to[1]+far*Math.sin(pitch),z+far*Math.cos(pitch)*Math.cos(yaw)]
   const k=1/Math.tan(FOV/2),sx=(free.x+free.width/2-width/2)*2/width,sy=(free.y+free.height/2-height/2)*2/height
   const eyes=times([k*height/width,0,0,0,0,k,0,0,-sx,sy,-121/119,-1,0,0,-240/119,0],look(eye,to))
   const project=p=>{
@@ -94,10 +94,10 @@ export function camera({width,height,free,yaw,pitch,zoom,high,tall}){
     return [(at(0)/w+1)*width/2,(1-at(1)/w)*height/2,w]
   }
   // The direction from the eye through a place on the screen.
-  const x=unit(cross([0,1,0],unit(eye.map((v,i)=>v-to[i])))),z=unit(eye.map((v,i)=>v-to[i])),y=cross(z,x)
+  const back=unit(eye.map((v,i)=>v-to[i])),side=unit(cross([0,1,0],back)),above=cross(back,side)
   const ray=(px,py)=>{
     const a=((px*2/width-1)-sx)*width/height/k,b=((1-py*2/height)+sy)/k
-    return unit([0,1,2].map(i=>x[i]*a+y[i]*b-z[i]))
+    return unit([0,1,2].map(i=>side[i]*a+above[i]*b-back[i]))
   }
   return {eye,eyes,project,ray}
 }

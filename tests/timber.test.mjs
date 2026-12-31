@@ -123,6 +123,45 @@ test('timber AC-2 the same shuffle and the same pulls always end the same way',a
   assert.equal(play(),play())
 })
 
+test('timber AC-3 a block pushed back slides into its own gap and leaves the tower as it was',async()=>{
+  const R=await rules()
+  for(const [level,slot,end,far] of [[8,1,1,1.3],[5,1,-1,1.7],[2,0,1,1.5],[6,2,-1,2.2]]){
+    const T=R.create(dice(level*31+slot)),b=at(T,level,slot),name=`floor ${level+1} place ${slot} out ${far}`
+    const from=[...b.p],roof=at(T,11,1),was=[...roof.p]
+    assert.ok(R.grab(T,b,end))
+    for(let i=1;i<=far*30;i++){ R.drag(T,i/30,0);R.tick(T) }
+    for(let i=far*30;i>=0;i--){ R.drag(T,i/30,0);R.tick(T) }
+    run(R,T,20);R.release(T);run(R,T,400,()=>!T.awake)
+    assert.equal(T.phase,'pick',name)
+    assert.ok(Math.hypot(b.p[0]-from[0],b.p[2]-from[2])<.2,name+' is back')
+    assert.ok(Math.hypot(roof.p[0]-was[0],roof.p[2]-was[2])<.3,name+' top moved '+Math.hypot(roof.p[0]-was[0],roof.p[2]-was[2]).toFixed(2))
+  }
+})
+
+test('timber AC-2 while a block comes out, the gauge tells what its gap will do to the tower',async()=>{
+  const R=await rules(),peak=(T,b)=>{
+    let most=0
+    assert.ok(R.grab(T,b,1))
+    for(let i=1;i<200&&T.phase==='pull';i++){ R.drag(T,i*.03,0);R.tick(T);if(T.phase==='pull') most=Math.max(most,R.danger(T)) }
+    return most
+  }
+  const T=R.create(dice())
+  assert.ok(peak(T,at(T,5,1))<.35,'a middle block out of a whole floor is safe')
+  const V=R.create(dice())
+  const side=peak(V,at(V,5,0));assert.ok(side>.35&&side<.7,'a side block is worth care: '+side)
+  const U=R.create(dice());move(R,U,at(U,5,0),1)
+  assert.equal(U.phase,'pick');R.grab(U,at(U,5,1),1);R.tick(U)
+  assert.ok(R.danger(U)>.9,'the last middle block warns as soon as it is held')
+})
+
+test('timber AC-3 a quick flick past half its length still takes the block out',async()=>{
+  const R=await rules(),T=R.create(dice()),b=at(T,6,1)
+  R.grab(T,b,1)
+  for(let i=1;i<=6;i++){ R.drag(T,i*.4,0);R.tick(T) }
+  R.release(T)
+  assert.equal(run(R,T,200,()=>T.phase!=='pull'),'carry')
+})
+
 test('timber AC-1 the page is on the home page, runs without outside files and avoids the trademark',()=>{
   assert.match(files('index.html'),/class="feature" href="play\/wobble-timber\/"/)
   const page=files('play/wobble-timber/index.html')

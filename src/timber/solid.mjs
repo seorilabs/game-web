@@ -1,6 +1,6 @@
 // Rigid boxes on a table at y=0: soft contacts solved in small substeps, so a tall stack stands still.
 // Everything lives in flat arrays because a full tower solves about 500 contact points many times per step.
-const SUB=6,MARGIN=.04,SLOP=.002,PUSH=6,B=22,P=26,REST=.6
+const SUB=6,MARGIN=.04,SLOP=.002,PUSH=6,ROUND=.05,B=22,P=26,REST=.6
 // A body: v 0-2, w 3-5, moved 6-8, turned 9-11, 1/mass 12, inverse inertia 13-21.
 // A point: arm a 0-2, arm b 3-5, normal 6-8, side 9-11, side 12-14, gap 15, masses 16-18, impulses 19-21, friction 22, place 23-25.
 let S=new Float64Array(64*B),now=new Float64Array(1200*P),old=new Float64Array(1200*P)
@@ -41,7 +41,7 @@ function clip(count,axis,sign,limit){
 // Fills hit with points (x, y, z, gap) and n with the direction from a to b; returns how many points there are.
 function touch(a,b){
   const A=a.R,Q=b.R,ha=a.half,hb=b.half,dx=b.p[0]-a.p[0],dy=b.p[1]-a.p[1],dz=b.p[2]-a.p[2]
-  let best=-1e9,kind=0,sign=1
+  let best=-1e9,kind=0,sign=1,over=0,up=1
   for(let i=0;i<3;i++){
     t[i]=A[i]*dx+A[3+i]*dy+A[6+i]*dz
     for(let j=0;j<3;j++){
@@ -51,13 +51,21 @@ function touch(a,b){
     const gap=Math.abs(t[i])-(ha[i]+D[i*3]*hb[0]+D[i*3+1]*hb[1]+D[i*3+2]*hb[2])
     if(gap>MARGIN) return 0
     if(gap>best+1e-4){ best=gap;kind=i;sign=t[i]<0?-1:1 }
+    if(i===1){ over=gap;up=t[i]<0?-1:1 }
   }
   for(let j=0;j<3;j++){
     const d=t[0]*C[j]+t[1]*C[3+j]+t[2]*C[6+j],gap=Math.abs(d)-(hb[j]+D[j]*ha[0]+D[3+j]*ha[1]+D[6+j]*ha[2])
     if(gap>MARGIN) return 0
     if(gap>best+1e-3){ best=gap;kind=3+j;sign=d<0?-1:1 }
   }
-  for(let i=0;i<3;i++) for(let j=0;j<3;j++){
+  // The edges are round: a block that overlaps the one above or below by less than that rides over it instead of
+  // hitting its side, so it can slide back into its own gap.
+  const flat=D[4]>.95&&over>-ROUND
+  if(flat&&kind!==1&&kind!==4){
+    if(best>0) return 0
+    best=over;kind=1;sign=up
+  }
+  if(!flat) for(let i=0;i<3;i++) for(let j=0;j<3;j++){
     const i1=(i+1)%3,i2=(i+2)%3,c1=C[i1*3+j],c2=C[i2*3+j],l=Math.sqrt(c1*c1+c2*c2)
     if(l<.08) continue // Nearly parallel edges are already covered by the faces.
     const d=(t[i2]*c1-t[i1]*c2)/l,j1=(j+1)%3,j2=(j+2)%3

@@ -96,6 +96,12 @@ dialog ul { text-align:left;font-size:.92rem;line-height:1.45;padding-left:1.1re
   .menu button { grid-column:2 }
   .menu #privacy button { grid-column:auto }
 }
+/* A big screen is seen from farther away. */
+@media (min-width:1600px) and (min-height:900px) {
+  :root { font-size:20px }
+  #acts button,#setup button,dialog button { min-height:58px }
+  #acts .tool { flex-basis:64px }
+}
 @media (prefers-reduced-motion:reduce) { dialog[open] { animation:none } }
 @media (forced-colors:active) {
   #gauge i { forced-color-adjust:none }

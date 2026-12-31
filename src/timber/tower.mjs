@@ -17,7 +17,7 @@ export function create(random=Math.random){
     Object.assign(b,{id:blocks.length,level,slot,grip,rest:y,seed:random(),shade:random()})
     blocks.push(b)
   }
-  const T={blocks,phase:'pick',moved:0,held:null,hold:null,aim:1,lower:false,awake:true,still:0,time:0,knocks:[]}
+  const T={blocks,phase:'pick',moved:0,held:null,hold:null,aim:1,lower:false,fell:0,awake:true,still:0,time:0,knocks:[]}
   // The blocks sink a hair into each other under their weight; do that before anyone sees the tower.
   for(let i=0;i<200&&T.awake;i++) tick(T)
   return T
@@ -47,11 +47,11 @@ export function drag(T,along,across){
   T.hold.across=Math.max(-.45,Math.min(.45,across))
 }
 const pulled=T=>{ const {from,out}=T.hold,p=T.held.p;return (p[0]-from[0])*out[0]+(p[2]-from[2])*out[1] }
-export const progress=T=>T.phase==='pull'?Math.max(0,Math.min(1,pulled(T)/3)):0
-// Past the middle the block would tip out by itself, so the hand finishes the pull.
+// Past the middle the block would tip out by itself, so the hand finishes the pull. A quick flick counts where the
+// finger got to, not the block that lags behind it.
 export function release(T){
   if(T.phase!=='pull'||T.hold.go) return
-  if(pulled(T)>1.4){ T.hold.go=true;T.hold.across=0;return }
+  if(Math.max(pulled(T),Math.min(T.hold.along,pulled(T)+1.2))>1.4){ T.hold.go=true;T.hold.across=0;return }
   T.held=T.hold=null
   T.phase='pick'
   T.still=T.time=0
@@ -111,26 +111,26 @@ function carry(T){
 }
 
 // How close the weight above each floor comes to the edge of what holds it: 0 is safe, 1 falls.
-// A floor with one block gone, or with only its middle block, still has half a block to spare and reads .4.
+// A block being pulled counts as gone already, so the hand feels what its gap will do before it is too late.
+// A floor with one side block gone, or with only its middle block, still has half a block to spare and reads .4.
 export function danger(T){
   if(T.phase==='fall'||T.phase==='over') return 1
-  const all=T.blocks.filter(b=>b!==T.held||T.phase==='pull')
+  const all=T.blocks.filter(b=>b!==T.held)
   let x=0,z=0,m=0,worst=0
   for(let l=top(T);l>=0;l--){
     const level=all.filter(b=>b.level===l)
-    if(m&&level.length){
-      const b=level[0],long=[b.R[2],b.R[8]],wide=[b.R[0],b.R[6]],cx=x/m,cz=z/m
+    if(m){
       let near=1e9,far=-1e9,reach=1e9
       for(const c of level){
-        const w=(cx-c.p[0])*wide[0]+(cz-c.p[2])*wide[1],a=(cx-c.p[0])*long[0]+(cz-c.p[2])*long[1]
-        near=Math.min(near,w-HALF[0]);far=Math.max(far,w+HALF[0]);reach=Math.min(reach,HALF[2]-Math.abs(a))
+        const {R}=level[0],dx=x/m-c.p[0],dz=z/m-c.p[2],w=dx*R[0]+dz*R[6]
+        near=Math.min(near,w-HALF[0]);far=Math.max(far,w+HALF[0]);reach=Math.min(reach,HALF[2]-Math.abs(dx*R[2]+dz*R[8]))
       }
-      const spare=Math.min(-near,far,reach)
+      const spare=level.length?Math.min(-near,far,reach):0
       worst=Math.max(worst,spare>.5?(1.5-spare)*.4:1-spare*1.2)
     }
     for(const b of level){ x+=b.p[0];z+=b.p[2];m++ }
   }
-  const lively=Math.max(...all.map(b=>b===T.held?0:Math.hypot(...b.v)))
+  const lively=Math.max(...all.map(b=>Math.hypot(...b.v)))
   return Math.max(0,Math.min(1,worst+Math.min(.3,lively*.2)))
 }
 
@@ -152,7 +152,7 @@ export function tick(T){
     T.aim=[1,0,2].find(k=>slots(T)[k].free)
     T.still=T.time=0
   }
-  if(T.phase==='fall'){ if(T.time>140){ T.phase='over';T.awake=false } return true }
+  if(T.phase==='fall'){ if(T.time>140){ T.phase='over';T.awake=false;T.fell=T.blocks.filter(b=>b.p[1]<b.rest-FALL).length } return true }
   // Any block that drops, other than the one in the hand, ends the round.
   if(bodies.some(b=>b!==held&&b.p[1]<b.rest-FALL)){
     T.phase='fall'
