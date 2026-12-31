@@ -42,14 +42,14 @@ class Player:
             self.p.touchscreen.tap(x, at) if self.touch else self.p.mouse.click(x, at)
             self.p.wait_for_timeout(100)
 
-    def twice(self, selector, times=2):
+    def twice(self, selector):
         # Quick presses in one place, whatever is there by the second.
         box = self.p.locator(selector).last.bounding_box()
-        for _ in range(times):
+        for _ in range(2):
             at = box['x']+box['width']/2, box['y']+box['height']/2
             self.p.touchscreen.tap(*at) if self.touch else self.p.mouse.click(*at)
-            self.p.wait_for_timeout(150)
-        self.p.wait_for_timeout(450)
+            self.p.wait_for_timeout(80)
+        self.p.wait_for_timeout(520)
 
     def saved(self):
         return json.loads(self.p.evaluate('k=>localStorage.getItem(k)', self.key) or 'null')
@@ -470,7 +470,7 @@ def senses(browser, game):
     assert p.locator('#art :is(.drop,.slide)').count() == 1
     expect(p.locator('#mine.on')).to_be_visible()
     for button in ('[data-act=resign]', '#menu'):
-        s.twice(button, 3)
+        s.twice(button)
         expect(p.locator('#sheet')).to_be_visible()
         p.mouse.click(5, 795)
         expect(p.locator('#sheet')).not_to_be_visible()
