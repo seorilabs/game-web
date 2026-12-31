@@ -5,8 +5,8 @@ import {TANKS} from './tanks.mjs'
 import {computeAimPreview} from './physics.mjs'
 
 const SPRITE_SHEET = '/assets/cannon-crest/tanks.webp'
-const CELL_W = 320
-const CELL_H = 196
+const CELL_W = 340
+const CELL_H = 204
 const TANK_INDEX = Object.fromEntries(TANKS.map((tk, i) => [tk.id, i]))
 
 export function createRenderer(canvas) {
@@ -288,6 +288,10 @@ export function createRenderer(canvas) {
     const halfH = (cam.viewH * 0.5) / cam.scale
     const clampedX = halfW >= WORLD_W * 0.5 ? WORLD_W * 0.5 : Math.max(halfW, Math.min(WORLD_W - halfW, tx))
     const clampedY = halfH >= WORLD_H * 0.5 ? WORLD_H * 0.5 : Math.max(halfH - 60, Math.min(WORLD_H - halfH + 30, ty))
+    // Keep manual pan offset synced to actual clamped world bounds so players can pan freely end-to-end
+    if (!cam.scoutMode && halfW < WORLD_W * 0.5) {
+      cam.manualOffsetX = Math.max(halfW - match.cameraFocus.x, Math.min(WORLD_W - halfW - match.cameraFocus.x, cam.manualOffsetX))
+    }
 
     const lerp = match.phase === 'flight' ? 11 : 6.5
     cam.x += (clampedX - cam.x) * Math.min(1, dt * lerp)
@@ -402,14 +406,14 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.roundRect(-5, -37, 10, 4, 2); ctx.fill(); ctx.stroke()
   }
 
-  function drawTank(match, tank, isActive, chargingPower, showGuide, lang, tSec) {
+  function drawTank(match, tank, isActive, chargingPower, showGuide, lang, tSec, isBackdrop = false) {
     if (!tank.alive) return
     ctx.save()
     ctx.translate(tank.x, tank.y)
     ctx.rotate(tank.slope)
 
     // Active turn sunlit brass ground beacon
-    if (isActive && match.phase === 'aim') {
+    if (!isBackdrop && isActive && match.phase === 'aim') {
       const pulse = 0.72 + Math.sin(tSec * 5) * 0.22
       ctx.save()
       ctx.strokeStyle = `rgba(255, 224, 118, ${pulse})`
@@ -463,14 +467,16 @@ export function createRenderer(canvas) {
     ctx.restore()
 
     // Local protractor + aiming dots when this tank is actively aiming (human turn)
-    if (isActive && match.phase === 'aim' && (match.mode === 'versus' || tank.teamIndex === 0)) {
+    if (!isBackdrop && isActive && match.phase === 'aim' && !tank.falling && (match.mode === 'versus' || tank.teamIndex === 0)) {
       drawAimOverlay(match, tank, chargingPower, showGuide)
     }
 
-    // Floating crisp HP pill & name tag
+    if (isBackdrop) return
+
+    // Floating crisp HP pill & name tag (elevated cleanly above 90° high-angle barrels)
     const bw = 82, bh = 9
     const bx = tank.x - bw / 2
-    const by = tank.y - 68
+    const by = tank.y - 78
     const name = lang === 'ko' ? tank.spec.nameKo : tank.spec.nameEn
     const isP1 = tank.teamIndex === 0
 
@@ -682,7 +688,7 @@ export function createRenderer(canvas) {
   }
 
   function render(match, opts = {}) {
-    const { dt = 1 / 60, chargingPower = 0, showGuide = true, lang = 'ko', words, tSec = 0 } = opts
+    const { dt = 1 / 60, chargingPower = 0, showGuide = true, lang = 'ko', words, tSec = 0, isBackdrop = false } = opts
     syncTerrain(match)
     updateEffects(dt, match.wind)
     updateCamera(match, dt)
@@ -754,25 +760,28 @@ export function createRenderer(canvas) {
       ctx.restore()
     }
 
-    // Cloud sea along the abyss bottom only on floating/bungee stages; grounded stages extend subsoil cleanly
+    // Cloud sea along the abyss bottom on bungee stages; stretch stratified subsoil seamlessly on grounded stages
     if (st.bungeeRisk) {
       for (let i = 0; i <= 14; i++) {
         drawCloud(i * 110 - 20, WORLD_H - 6 + Math.sin(i * 1.4 + tSec * 0.8) * 10, 1.35, 0.58)
       }
     } else {
-      ctx.fillStyle = st.rock[2]
-      ctx.fillRect(-400, WORLD_H - 4, WORLD_W + 800, 400)
+      ctx.drawImage(terrainCanvas, 0, WORLD_H - 44, WORLD_W, 44, -600, WORLD_H - 2, WORLD_W + 1200, 460)
     }
 
-    // Destructible pixel terrain layer (seamlessly extend grounded cliffs on ultrawide viewports)
-    if (!st.bungeeRisk) {
-      ctx.drawImage(terrainCanvas, 0, 0, 4, WORLD_H, -600, 0, 600, WORLD_H)
-      ctx.drawImage(terrainCanvas, WORLD_W - 4, 0, 4, WORLD_H, WORLD_W, 0, 600, WORLD_H)
+    // Destructible pixel terrain layer (seamlessly extend edge cliffs on stages that reach map borders)
+    if (st.extendEdges) {
+      ctx.drawImage(terrainCanvas, 0, 0, 6, WORLD_H, -600, 0, 600, WORLD_H)
+      ctx.drawImage(terrainCanvas, WORLD_W - 6, 0, 6, WORLD_H, WORLD_W, 0, 600, WORLD_H)
+      if (st.bungeeRisk) {
+        ctx.drawImage(terrainCanvas, 0, WORLD_H - 40, 260, 40, -600, WORLD_H - 2, 860, 420)
+        ctx.drawImage(terrainCanvas, WORLD_W - 260, WORLD_H - 40, 260, 40, WORLD_W - 260, WORLD_H - 2, 860, 420)
+      }
     }
     ctx.drawImage(terrainCanvas, 0, 0)
 
-    // Bungee danger hint label on bungee-risk maps
-    if (st.bungeeRisk && st.bungeeHintX && words) {
+    // Bungee danger hint label on bungee-risk maps (suppressed on title backdrop)
+    if (!isBackdrop && st.bungeeRisk && st.bungeeHintX && words) {
       ctx.save()
       ctx.font = '800 13px "Apple SD Gothic Neo", system-ui, sans-serif'
       ctx.textAlign = 'center'
@@ -792,7 +801,7 @@ export function createRenderer(canvas) {
 
     // Tanks
     for (let i = 0; i < match.tanks.length; i++) {
-      drawTank(match, match.tanks[i], i === match.activeIndex, chargingPower, showGuide, lang, tSec)
+      drawTank(match, match.tanks[i], i === match.activeIndex, chargingPower, showGuide, lang, tSec, isBackdrop)
     }
 
     // Projectiles & explosions
@@ -814,25 +823,26 @@ export function createRenderer(canvas) {
 
     ctx.restore()
 
-    // Screen-space off-screen opponent indicator pill (huge UX helper on mobile portrait!)
-    if (match.phase === 'aim' && words) {
-      const foe = match.tanks[1 - match.activeIndex]
+    // Screen-space off-screen other-tank indicator pill (suppressed on title backdrop!)
+    if (!isBackdrop && match.phase === 'aim' && words) {
+      const other = match.tanks[1 - match.activeIndex]
       const me = match.tanks[match.activeIndex]
-      if (foe && foe.alive && me && me.alive) {
-        const sp = worldToScreen(foe.x, foe.y - 24)
+      if (other && other.alive && me && me.alive) {
+        const sp = worldToScreen(other.x, other.y - 24)
         if (sp.x < 16 || sp.x > vw - 16) {
           const rightSide = sp.x > vw - 16
-          const distM = Math.round(Math.abs(foe.x - me.x) / 10)
+          const distM = Math.round(Math.abs(other.x - me.x) / 10)
+          const isPlayerZero = other.teamIndex === 0
           const tag = match.mode === 'versus'
-            ? (foe.teamIndex === 0 ? words.p1Short[lang] : words.p2Short[lang])
-            : words.foeShort[lang]
+            ? (isPlayerZero ? words.p1Short[lang] : words.p2Short[lang])
+            : (isPlayerZero ? words.meShort[lang] : words.foeShort[lang])
           const label = rightSide ? `${tag} ${distM}m ▶` : `◀ ${tag} ${distM}m`
           const py = Math.max(92, Math.min(vh - 36, sp.y))
           ctx.save()
           ctx.font = '800 12px "Apple SD Gothic Neo", system-ui, sans-serif'
           const tw = ctx.measureText(label).width + 18
           const bx = rightSide ? vw - tw - 10 : 10
-          ctx.fillStyle = 'rgba(201, 74, 56, 0.92)'
+          ctx.fillStyle = isPlayerZero ? 'rgba(31, 122, 140, 0.94)' : 'rgba(201, 74, 56, 0.92)'
           ctx.strokeStyle = '#fff5e4'
           ctx.lineWidth = 2
           ctx.beginPath(); ctx.roundRect(bx, py - 15, tw, 30, 15); ctx.fill(); ctx.stroke()
@@ -861,8 +871,8 @@ export function createRenderer(canvas) {
       cam.scoutMode = false
     },
     panBy(dxScreen, dyScreen) {
-      cam.manualOffsetX = Math.max(-560, Math.min(560, cam.manualOffsetX - dxScreen / cam.scale))
-      cam.manualOffsetY = Math.max(-200, Math.min(200, cam.manualOffsetY - dyScreen / cam.scale))
+      cam.manualOffsetX = Math.max(-WORLD_W, Math.min(WORLD_W, cam.manualOffsetX - dxScreen / cam.scale))
+      cam.manualOffsetY = Math.max(-240, Math.min(240, cam.manualOffsetY - dyScreen / cam.scale))
     },
     toggleScout() {
       cam.scoutMode = !cam.scoutMode

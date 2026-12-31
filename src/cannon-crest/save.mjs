@@ -12,6 +12,15 @@ export const DEFAULT_STATE = Object.freeze({
   reducedMotion: false,
 })
 
+function resolveStorage(storage) {
+  if (storage !== undefined) return storage
+  try {
+    return globalThis.localStorage
+  } catch {
+    return null
+  }
+}
+
 function sanitize(raw) {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_STATE, clearedStages: [], bestStageScores: {} }
   const cleared = Array.isArray(raw.clearedStages)
@@ -39,9 +48,10 @@ function sanitize(raw) {
   }
 }
 
-export function loadState(storage = globalThis.localStorage) {
+export function loadState(storage) {
   try {
-    const text = storage?.getItem?.(STORAGE_KEY)
+    const store = resolveStorage(storage)
+    const text = store?.getItem?.(STORAGE_KEY)
     if (!text) return sanitize(null)
     return sanitize(JSON.parse(text))
   } catch {
@@ -49,9 +59,11 @@ export function loadState(storage = globalThis.localStorage) {
   }
 }
 
-export function saveState(storage = globalThis.localStorage, state) {
+export function saveState(storage, state) {
   try {
-    storage?.setItem?.(STORAGE_KEY, JSON.stringify(sanitize(state)))
+    const store = resolveStorage(storage)
+    if (!store?.setItem) return false
+    store.setItem(STORAGE_KEY, JSON.stringify(sanitize(state)))
     return true
   } catch {
     return false

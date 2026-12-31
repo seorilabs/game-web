@@ -4,7 +4,7 @@ import {TANKS, ITEMS, getTank} from '../src/cannon-crest/tanks.mjs'
 import {STAGES, getStage} from '../src/cannon-crest/stages.mjs'
 import {WORLD_W, WORLD_H, createTerrain} from '../src/cannon-crest/terrain.mjs'
 import {createRng, simulateShot} from '../src/cannon-crest/physics.mjs'
-import {createMatch, moveActiveTank, adjustAngle, selectWeapon, toggleItem, fireShot, advanceProjectileStep, getTurnPreview} from '../src/cannon-crest/rules.mjs'
+import {createMatch, moveActiveTank, adjustAngle, selectWeapon, toggleItem, fireShot, advanceProjectileStep, getTurnPreview, computeBattleScore} from '../src/cannon-crest/rules.mjs'
 import {chooseAiAction} from '../src/cannon-crest/ai.mjs'
 import {loadState, saveState, DEFAULT_STATE} from '../src/cannon-crest/save.mjs'
 import {WORDS} from '../src/cannon-crest/words.mjs'
@@ -263,4 +263,54 @@ test('balance simulation: all 6 tanks complete full AI-vs-AI battles cleanly wit
     assert.ok(m.winnerIndex === 0 || m.winnerIndex === 1)
   }
 })
+
+test('review R1 fixes: walking off ledges settles by gravity or bungees, champion HP is 1300, P2 score works, blocked localStorage getter is safe', () => {
+  // C3a: walking off upper platform on tempest-crown settles smoothly onto lower platform during aim phase
+  const mPlat = createMatch({ mode: 'skirmish', stageId: 'tempest-crown', playerTankId: 'arcbolt', seed: 11 })
+  const t0 = mPlat.tanks[0]
+  t0.x = 924
+  t0.y = mPlat.terrain.findSurfaceY(924, 260)
+  t0.fuel = 100
+  for (let i = 0; i < 12 && !t0.falling; i++) moveActiveTank(mPlat, 1, 2)
+  assert.equal(t0.falling, true, 'walking past upper ledge must trigger falling')
+  assert.equal(fireShot(mPlat, 0.5), false, 'cannot fire mid-fall')
+  for (let s = 0; s < 180 && t0.falling; s++) advanceProjectileStep(mPlat)
+  assert.equal(t0.falling, false, 'tank must settle onto lower platform')
+  assert.equal(mPlat.terrain.isSolid(t0.x, t0.y + 1), true, 'tank must stand on solid ground after settling')
+
+  // C3b: walking off spire into abyss on needle-canyon results in bungee KO during aim phase
+  const mAbyss = createMatch({ mode: 'skirmish', stageId: 'needle-canyon', playerTankId: 'arcbolt', seed: 12 })
+  const tA = mAbyss.tanks[0]
+  tA.x = 352
+  tA.y = mAbyss.terrain.findSurfaceY(352)
+  tA.fuel = 100
+  for (let i = 0; i < 20 && !tA.falling; i++) moveActiveTank(mAbyss, 1, 2)
+  assert.equal(tA.falling, true)
+  for (let s = 0; s < 300 && mAbyss.phase !== 'ended'; s++) advanceProjectileStep(mAbyss)
+  assert.equal(mAbyss.phase, 'ended')
+  assert.equal(tA.bungeed, true)
+  assert.equal(mAbyss.winnerIndex, 1)
+  // M4: P2 score should reflect P2 win & bungee kill
+  assert.ok(computeBattleScore(mAbyss, 1) >= 1000)
+
+  // m6: Stage 5 Champion spawns with exact 1300 HP
+  const mChamp = createMatch({ mode: 'campaign', stageId: 'tempest-crown', playerTankId: 'ironclad', seed: 13 })
+  assert.equal(mChamp.tanks[1].maxHp, 1300)
+  assert.equal(mChamp.tanks[1].hp, 1300)
+
+  // C2: throwing globalThis.localStorage getter does not crash loadState/saveState
+  const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() { throw new Error('SecurityError: blocked') },
+  })
+  try {
+    assert.deepEqual(loadState(), DEFAULT_STATE)
+    assert.equal(saveState(undefined, DEFAULT_STATE), false)
+  } finally {
+    if (desc) Object.defineProperty(globalThis, 'localStorage', desc)
+    else delete globalThis.localStorage
+  }
+})
+
 

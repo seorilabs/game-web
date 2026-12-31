@@ -10,10 +10,10 @@ import {
 
 export const TURN_IMPACT_HOLD_STEPS = 42 // ~0.7s visual beat after impact settles
 
-function makeTankActor(spec, x, terrain, teamIndex, facing, hpScale = 1, champion = false) {
+function makeTankActor(spec, x, terrain, teamIndex, facing, hpScale = 1, champion = false, exactHp = null) {
   const y = terrain.findSurfaceY(x)
   const slope = terrain.getSlopeAngle(x, y)
-  const maxHp = Math.round(spec.hp * hpScale)
+  const maxHp = exactHp ?? Math.round(spec.hp * hpScale)
   return {
     id: `${teamIndex}-${spec.id}`,
     teamIndex,
@@ -69,7 +69,7 @@ export function createMatch({
   const isChamp = mode === 'campaign' && Boolean(stage.champion)
 
   const p0 = makeTankActor(pSpec, stage.spawns[0], terrain, 0, 1, 1.0, false)
-  const p1 = makeTankActor(eSpec, stage.spawns[1], terrain, 1, -1, hpScale, isChamp)
+  const p1 = makeTankActor(eSpec, stage.spawns[1], terrain, 1, -1, hpScale, isChamp, mode === 'campaign' ? (stage.enemyHp ?? null) : null)
 
   const match = {
     mode, // 'campaign' | 'skirmish' | 'versus'
@@ -154,7 +154,7 @@ export function canReverseTurn(match) {
 export function moveActiveTank(match, dir, distance = 4) {
   if (match.phase !== 'aim') return false
   const tank = getActiveTank(match)
-  if (!tank.alive || tank.fuel <= 0 || dir === 0) return false
+  if (!tank.alive || tank.falling || tank.fuel <= 0 || dir === 0) return false
   const stepDir = dir > 0 ? 1 : -1
   tank.facing = stepDir
   match.firstActionTaken = true
@@ -162,31 +162,25 @@ export function moveActiveTank(match, dir, distance = 4) {
   let moved = 0
   const steps = Math.max(1, Math.round(Math.abs(distance)))
   for (let i = 0; i < steps; i++) {
-    if (tank.fuel <= 0) break
+    if (tank.fuel <= 0 || tank.falling) break
     const nx = tank.x + stepDir * 1.4
     if (nx < 24 || nx > WORLD_W - 24) break
     const gy = match.terrain.findGroundNear(nx, tank.y, 14)
     if (gy === null) break // wall too steep
     tank.x = nx
-    if (gy <= tank.y + 10) {
-      tank.y = gy
-    } else {
-      // Stepped off a cliff edge! Let gravity drop it immediately if open drop
-      tank.y = Math.min(gy, tank.y + 10)
-    }
-    tank.slope = match.terrain.getSlopeAngle(tank.x, tank.y)
     tank.fuel = Math.max(0, tank.fuel - 1.4)
     match.turnDelaySpent += 1.1
     moved++
 
-    // If tank stepped into open abyss, trigger fall physics
-    if (gy >= WORLD_H) {
+    if (gy <= tank.y + 8) {
+      tank.y = gy
+      tank.slope = match.terrain.getSlopeAngle(tank.x, tank.y)
+    } else {
+      // Stepped off a cliff, ledge, or crater lip — hand off immediately to real falling gravity!
       tank.falling = true
-      settleFallingTank(match, tank)
-      if (!tank.alive) {
-        finishIfEnded(match)
-        break
-      }
+      tank.vx = stepDir * 24
+      tank.vy = Math.max(tank.vy, 20)
+      break
     }
   }
   match.cameraFocus = { x: tank.x, y: tank.y - 30 }
@@ -243,7 +237,7 @@ export function toggleItem(match, itemId) {
     tank.hp = Math.min(tank.maxHp, tank.hp + heal)
     tank.items.repair = false
     match.turnDelaySpent += ITEM_MAP.repair.delayAdd
-    match.callouts.push({ kind: 'repair', x: tank.x, y: tank.y - 54, value: `+${heal}`, life: 1.4 })
+    match.callouts.push({ kind: 'repair', x: tank.x, y: tank.y - 104, value: `+${heal}`, life: 1.4 })
     match.events.push({ type: 'repair', tankIndex: tank.teamIndex, amount: heal })
     return true
   }
@@ -309,7 +303,7 @@ function makeProjectile(match, tank, power, weapon, opts = {}) {
 export function fireShot(match, power) {
   if (match.phase !== 'aim') return false
   const tank = getActiveTank(match)
-  if (!tank.alive) return false
+  if (!tank.alive || tank.falling) return false
   const clampedPower = Math.max(0.08, Math.min(1.0, power))
   const isTeleport = match.armed.teleport
   const isDouble = match.armed.double && !isTeleport
@@ -385,7 +379,7 @@ function applyExplosion(match, proj, ix, iy) {
     owner.slope = match.terrain.getSlopeAngle(owner.x, owner.y)
     owner.falling = false
     match.explosions.push({ x: owner.x, y: owner.y - 16, r: 44, kind: 'teleport', age: 0, maxAge: 0.55 })
-    match.callouts.push({ kind: 'warp', x: owner.x, y: owner.y - 54, life: 1.3 })
+    match.callouts.push({ kind: 'warp', x: owner.x, y: owner.y - 104, life: 1.3 })
     match.events.push({ type: 'teleport', tankIndex: owner.teamIndex, x: owner.x, y: owner.y })
     return
   }
@@ -421,7 +415,7 @@ function applyExplosion(match, proj, ix, iy) {
       const directBonus = dist <= 16 && wpn.kind === 'pierce' ? 1.2 : 1.0
       const dmg = Math.max(12, Math.round(wpn.damage * boost * falloff * highMult * directBonus))
       tank.hp = Math.max(0, tank.hp - dmg)
-      match.callouts.push({ kind: 'damage', x: tank.x, y: tank.y - 46, value: `-${dmg}`, direct: dist <= 16, life: 1.25 })
+      match.callouts.push({ kind: 'damage', x: tank.x, y: tank.y - 100, value: `-${dmg}`, direct: dist <= 16, life: 1.25 })
 
       if (tank.teamIndex !== proj.ownerIndex) {
         match.stats.damageDealt[proj.ownerIndex] += dmg
@@ -431,11 +425,11 @@ function applyExplosion(match, proj, ix, iy) {
         }
         if (dist <= 16) {
           match.stats.directHits[proj.ownerIndex]++
-          match.callouts.push({ kind: 'direct', x: tank.x, y: tank.y - 72, life: 1.3 })
+          match.callouts.push({ kind: 'direct', x: tank.x, y: tank.y - 126, life: 1.3 })
         }
         if (highAngle) {
           match.stats.highAngleHits[proj.ownerIndex]++
-          match.callouts.push({ kind: 'high', x: tank.x, y: tank.y - 94, life: 1.5 })
+          match.callouts.push({ kind: 'high', x: tank.x, y: tank.y - 150, life: 1.5 })
         }
       }
 
@@ -551,7 +545,7 @@ function advanceTurn(match) {
   match.cameraFocus = { x: active.x, y: active.y - 30 }
 
   if (match.lastTurnWasDouble) {
-    match.callouts.push({ kind: 'double', x: active.x, y: active.y - 68, life: 1.5 })
+    match.callouts.push({ kind: 'double', x: active.x, y: active.y - 110, life: 1.5 })
     match.events.push({ type: 'double-turn', tankIndex: nextIndex })
   }
   match.events.push({ type: 'turn', tankIndex: nextIndex, turnNumber: match.turnNumber, wind: match.wind })
@@ -571,7 +565,21 @@ export function advanceProjectileStep(match) {
     if (match.callouts[i].life <= 0) match.callouts.splice(i, 1)
   }
 
-  if (match.phase === 'ended' || match.phase === 'aim') return
+  if (match.phase === 'ended') return
+
+  if (match.phase === 'aim') {
+    let anyFalling = false
+    for (const tk of match.tanks) {
+      if (tk.falling && settleFallingTank(match, tk)) anyFalling = true
+    }
+    if (anyFalling) {
+      const f = match.tanks.find(t => t.falling)
+      if (f) match.cameraFocus = { x: f.x, y: f.y - 20 }
+    } else {
+      finishIfEnded(match)
+    }
+    return
+  }
 
   if (match.phase === 'flight') {
     // Spawn queued double-shot shells
@@ -747,14 +755,14 @@ export function advanceProjectileStep(match) {
   }
 }
 
-export function computeBattleScore(match) {
-  const won = match.winnerIndex === 0
-  const p = match.tanks[0]
-  const hpBonus = won ? Math.round((p.hp / p.maxHp) * 500) : 0
-  const dmgScore = Math.round(match.stats.damageDealt[0] * 0.6)
-  const highBonus = match.stats.highAngleHits[0] * 180
-  const bungeeBonus = match.stats.bungeeKills[0] * 450
-  const directBonus = match.stats.directHits[0] * 120
+export function computeBattleScore(match, playerIdx = 0) {
+  const won = match.winnerIndex === playerIdx
+  const p = match.tanks[playerIdx]
+  const hpBonus = won && p ? Math.round((p.hp / p.maxHp) * 500) : 0
+  const dmgScore = Math.round(match.stats.damageDealt[playerIdx] * 0.6)
+  const highBonus = match.stats.highAngleHits[playerIdx] * 180
+  const bungeeBonus = match.stats.bungeeKills[playerIdx] * 450
+  const directBonus = match.stats.directHits[playerIdx] * 120
   const winBonus = won ? 600 + match.stageIndex * 150 : 0
   return winBonus + hpBonus + dmgScore + highBonus + bungeeBonus + directBonus
 }

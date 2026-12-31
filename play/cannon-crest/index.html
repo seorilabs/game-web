@@ -12,7 +12,7 @@
 <body>
 <main id="board">
   <div class="arena">
-    <canvas id="view" tabindex="0" aria-label="Cannon Crest Battlefield"></canvas>
+    <canvas id="view" tabindex="0"></canvas>
     <div id="top-hud" hidden>
       <div class="hud-chip turn-chip" id="turn-strip" aria-live="polite"></div>
       <div class="hud-chip wind-chip" id="wind-box">
@@ -25,14 +25,14 @@
           <span id="stage-name"></span>
           <small id="stage-meta"></small>
         </div>
-        <button class="hud-chip icon-chip" id="scout-btn" type="button" aria-pressed="false" title="Scout">🔭</button>
-        <button class="hud-chip icon-chip" id="pause-btn" type="button" title="Menu">☰</button>
+        <button class="hud-chip icon-chip" id="scout-btn" type="button" aria-pressed="false">🔭</button>
+        <button class="hud-chip icon-chip" id="pause-btn" type="button">☰</button>
       </div>
     </div>
     <p id="banner-status" role="status" aria-live="polite"></p>
   </div>
 
-  <section id="deck" hidden aria-label="Artillery Controls"></section>
+  <section id="deck" hidden></section>
 
   <section id="title-screen">
     <header class="title-bar">

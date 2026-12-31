@@ -35,6 +35,19 @@ def assert_clean_page(page, lang, label):
       return bad;
     }""")
     assert not clipped, f'{label}: clipped controls outside viewport: {clipped}'
+    card_overflow = page.evaluate("""() => {
+      const bad = [];
+      for (const c of document.querySelectorAll('.tank-card')) {
+        const st = getComputedStyle(c);
+        if (st.display === 'none' || c.offsetWidth === 0) continue;
+        if (c.scrollWidth > c.clientWidth + 1) bad.push({ text: c.innerText.trim(), sw: c.scrollWidth, cw: c.clientWidth });
+      }
+      return bad;
+    }""")
+    assert not card_overflow, f'{label}: tank cards overflow internally: {card_overflow}'
+    # Privacy widget must never sit orphaned directly under body
+    orphaned_stats = page.evaluate("() => Boolean(document.querySelector('body > #stats'))")
+    assert not orphaned_stats, f'{label}: #stats orphaned under body instead of inside #privacy'
     broken = page.evaluate(
         "[...document.querySelectorAll('img')].filter(i => i.complete && i.naturalWidth === 0).map(i => i.src)"
     )
@@ -134,7 +147,8 @@ def test_core_gameplay_keyboard_and_touch(browser):
     assert page.evaluate('window.__cannonCrest.match.tanks[0].lastPower !== null')
     snap(page, 'after-shot-crater')
 
-    # Language switch mid-battle preserves exact turn, terrain revision, and tank HP!
+    # Language switch mid-battle preserves exact turn, terrain revision, and tank HP,
+    # unlocks deck cleanly on Resume (C1), and translates live banner (M8)!
     page.locator('#pause-btn').click()
     page.locator('#modal').wait_for(state='visible')
     rev_mid = page.evaluate('window.__cannonCrest.match.terrain.revision')
@@ -145,6 +159,18 @@ def test_core_gameplay_keyboard_and_touch(browser):
     assert page.evaluate('window.__cannonCrest.match.tanks[0].hp') == hp_mid
     assert_clean_page(page, 'en', 'mid-battle-lang-switch')
     page.locator('#btn-resume').click()
+    # Wait for turn 3 (back to human) or verify if already human turn deck is unlocked
+    page.wait_for_function("() => window.__cannonCrest.match.phase === 'aim' && window.__cannonCrest.match.activeIndex === 0", timeout=10000)
+    assert page.evaluate("!document.getElementById('deck').classList.contains('locked')"), 'deck soft-locked after language switch + resume'
+    assert page.evaluate("!document.getElementById('fire-btn').disabled"), 'fire button disabled after language switch + resume'
+
+    # Window blur cancels Space charge cleanly (m2)
+    page.keyboard.down('Space')
+    page.wait_for_timeout(150)
+    assert page.evaluate('window.__cannonCrest.ui.charging') is True
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    assert page.evaluate('window.__cannonCrest.ui.charging') is False
+    page.keyboard.up('Space')
 
     assert not errors, f'gameplay errors: {errors}'
     ctx.close()
@@ -191,6 +217,22 @@ def test_corrupted_storage_resilience(browser):
     page.locator('#btn-campaign').wait_for(state='visible')
     assert not errors, f'corrupted storage caused errors: {errors}'
     ctx.close()
+    # Test throwing localStorage getter (C2) and corrupted JSON resilience
+    ctx2 = browser.new_context(viewport={'width': 390, 'height': 844}, locale='ko-KR')
+    p2 = ctx2.new_page()
+    p2.add_init_script("""
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        get() { throw new DOMException('Blocked', 'SecurityError'); }
+      });
+    """)
+    errs2 = []
+    p2.on('pageerror', lambda e: errs2.append(str(e)))
+    p2.goto(ORIGIN + '/ko/play/cannon-crest/', wait_until='networkidle')
+    p2.locator('#title-panel .tank-card').first.wait_for(state='visible')
+    assert p2.locator('#title-panel .tank-card').count() == 6
+    assert not errs2, f'blocked localStorage getter caused errors: {errs2}'
+    ctx2.close()
     print('ok: corrupted_storage_resilience')
 
 

@@ -43,8 +43,9 @@ export function launchVector(tank, angleDeg, power, weapon) {
 }
 
 // Lightweight headless trajectory simulator used both for unit tests and AI ballistic solving.
-export function simulateShot({ terrain, x, y, angleDeg, power, facing = 1, slope = 0, wind = 0, weapon, targetTank = null }) {
-  const dummyTank = { x, y: y + 22, facing, slope, spec: { barrel: { len: 24, pivotY: -22 } } }
+export function simulateShot({ terrain, x, y, angleDeg, power, facing = 1, slope = 0, wind = 0, weapon, targetTank = null, tankSpec = null }) {
+  const barrel = tankSpec?.barrel ?? { pivotX: 11, pivotY: -30, len: 28 }
+  const dummyTank = { x, y: tankSpec ? y : y + 22, facing, slope, spec: { barrel } }
   const v = launchVector(dummyTank, angleDeg, power, weapon)
   let px = v.x, py = v.y, vx = v.vx, vy = v.vy
   const windF = weapon.windFactor ?? 1.0

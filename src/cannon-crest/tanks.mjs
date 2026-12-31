@@ -15,7 +15,7 @@ export const TANKS = [
     baseDelay: 560,
     stats: { power: 94, armor: 86, speed: 54 },
     palette: { main: '#1f7a8c', light: '#56c1d3', dark: '#114452', accent: '#f6c453', barrel: '#364958', muzzle: '#f6c453' },
-    barrel: { pivotX: 11, pivotY: -30, len: 29, width: 9.0, style: 'cannon' },
+    barrel: { pivotX: 10, pivotY: -29, len: 29, width: 9.0, style: 'cannon' },
     weapons: [
       {
         id: 'steel-shell',
@@ -68,7 +68,7 @@ export const TANKS = [
     baseDelay: 520,
     stats: { power: 84, armor: 72, speed: 78 },
     palette: { main: '#c94a38', light: '#f2836b', dark: '#7a2217', accent: '#ffd166', barrel: '#4a3532', muzzle: '#ff924c' },
-    barrel: { pivotX: 11, pivotY: -30, len: 26, width: 10.0, style: 'pod' },
+    barrel: { pivotX: 10, pivotY: -29, len: 26, width: 10.0, style: 'pod' },
     weapons: [
       {
         id: 'pocket-rocket',
@@ -121,7 +121,7 @@ export const TANKS = [
     baseDelay: 470,
     stats: { power: 78, armor: 58, speed: 96 },
     palette: { main: '#2563eb', light: '#60a5fa', dark: '#1e3a8a', accent: '#38f8ff', barrel: '#273a61', muzzle: '#38f8ff' },
-    barrel: { pivotX: 11, pivotY: -30, len: 32, width: 7.5, style: 'rail' },
+    barrel: { pivotX: 10, pivotY: -29, len: 32, width: 7.5, style: 'rail' },
     weapons: [
       {
         id: 'pulse-bolt',
@@ -174,7 +174,7 @@ export const TANKS = [
     baseDelay: 510,
     stats: { power: 80, armor: 70, speed: 74 },
     palette: { main: '#2e8b57', light: '#66cd94', dark: '#184d30', accent: '#facc15', barrel: '#6b4728', muzzle: '#facc15' },
-    barrel: { pivotX: 11, pivotY: -30, len: 27, width: 8.5, style: 'bow' },
+    barrel: { pivotX: 10, pivotY: -29, len: 27, width: 8.5, style: 'bow' },
     weapons: [
       {
         id: 'high-bolt',
@@ -228,7 +228,7 @@ export const TANKS = [
     baseDelay: 550,
     stats: { power: 82, armor: 98, speed: 48 },
     palette: { main: '#8c6239', light: '#c99864', dark: '#4a3119', accent: '#fb923c', barrel: '#424952', muzzle: '#fb923c' },
-    barrel: { pivotX: 12, pivotY: -31, len: 26, width: 10.5, style: 'heavy' },
+    barrel: { pivotX: 6, pivotY: -29, len: 28, width: 10.5, style: 'heavy' },
     weapons: [
       {
         id: 'iron-slug',
@@ -281,7 +281,7 @@ export const TANKS = [
     baseDelay: 500,
     stats: { power: 86, armor: 66, speed: 88 },
     palette: { main: '#7c3aed', light: '#b794f4', dark: '#4c1d95', accent: '#fde047', barrel: '#4c386e', muzzle: '#fde047' },
-    barrel: { pivotX: 11, pivotY: -30, len: 28, width: 8.5, style: 'wing' },
+    barrel: { pivotX: 10, pivotY: -29, len: 28, width: 8.5, style: 'wing' },
     weapons: [
       {
         id: 'gale-shell',
@@ -345,7 +345,7 @@ export const ITEMS = [
   {
     id: 'teleport',
     badge: '이동',
-    badgeEn: 'WARP',
+    badgeEn: '✦',
     nameKo: '이동탄',
     nameEn: 'Warp',
     descKo: '착탄 지점으로 탱크 순간이동',

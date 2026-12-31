@@ -3,13 +3,13 @@ import {el, lang, language} from '../../assets/language.mjs'
 import {box as statsBox} from '../../assets/stats.mjs'
 import {TANKS, ITEMS, getTank} from './tanks.mjs'
 import {STAGES, getStage} from './stages.mjs'
-import {FIXED_DT} from './physics.mjs'
+import {FIXED_DT, launchVector} from './physics.mjs'
 import {
   createMatch, getActiveTank, getTurnPreview, canReverseTurn,
   moveActiveTank, setTankFacing, adjustAngle, setAngle, selectWeapon,
   toggleItem, fireShot, passTurn, advanceProjectileStep, computeBattleScore,
 } from './rules.mjs'
-import {chooseAiAction} from './ai.mjs'
+import {chooseAiMove, chooseAiShot} from './ai.mjs'
 import {createRenderer} from './render.mjs'
 import {createSound} from './sound.mjs'
 import {loadState, saveState} from './save.mjs'
@@ -51,9 +51,9 @@ const ui = {
   chargePower: 0,
   chargeDir: 1,
   aiPending: null,
-  statusMsg: '',
+  statusFn: null,
   statusTimer: 0,
-  isMobileLayout: window.innerWidth <= 860,
+  deckMode: 'desktop', // 'desktop' | 'mobile' | 'landscape'
 }
 
 // Create live Sky Bridge demo backdrop match right away so Title Screen feels alive!
@@ -70,19 +70,42 @@ match.terrain.carveCircle(910, 412, 28)
 
 function persist() {
   saved.selectedTank = ui.selectedTank
-  saveState(globalThis.localStorage, saved)
+  saveState(undefined, saved)
 }
 
-function setStatus(msg, sec = 2.0) {
-  ui.statusMsg = msg
+function setStatus(fnOrText, sec = 2.0) {
+  ui.statusFn = typeof fnOrText === 'function' ? fnOrText : () => fnOrText
   ui.statusTimer = sec
-  el('banner-status').textContent = msg
+  el('banner-status').textContent = ui.statusFn()
+}
+
+function computeDeckMode() {
+  if (window.innerHeight <= 520 && window.innerWidth >= 560) return 'landscape'
+  if (window.innerWidth <= 980) return 'mobile'
+  return 'desktop'
 }
 
 function isHumanTurn() {
   if (ui.screen !== 'battle' || ui.paused || match.phase !== 'aim') return false
+  if (getActiveTank(match)?.falling) return false
   if (match.mode === 'versus') return true
   return match.activeIndex === 0
+}
+
+function resumeBattle() {
+  ui.paused = false
+  if (el('modal').open) el('modal').close()
+  updateHud()
+  canvas.focus({ preventScroll: true })
+}
+
+function updateAriaLabels() {
+  el('view').setAttribute('aria-label', W('arenaLabel'))
+  el('deck').setAttribute('aria-label', W('deckLabel'))
+  el('scout-btn').title = W('scout')
+  el('scout-btn').setAttribute('aria-label', W('scout'))
+  el('pause-btn').title = W('menu')
+  el('pause-btn').setAttribute('aria-label', W('menu'))
 }
 
 function nextSeed() {
@@ -115,7 +138,7 @@ function startBattle({ mode, stageId, playerTankId, enemyTankId, aiLevel, resetC
   el('modal').close()
   buildDeckLayout()
   updateHud()
-  setStatus(mode === 'versus' ? W('p1Turn') : `${stageName(match.stage)} · ${W('myTurn')}`, 2.2)
+  setStatus(() => (mode === 'versus' ? W('p1Turn') : `${stageName(match.stage)} · ${W('myTurn')}`), 2.2)
   handleResize()
   canvas.focus({ preventScroll: true })
 }
@@ -265,8 +288,9 @@ function renderTitlePanel() {
 
 function buildDeckLayout() {
   const deck = el('deck')
-  const mobile = window.innerWidth <= 860
-  ui.isMobileLayout = mobile
+  const mode = computeDeckMode()
+  ui.deckMode = mode
+  deck.dataset.layout = mode
 
   const itemsHtml = ITEMS.map(it =>
     `<button type="button" class="btn-card item-btn deck-interactive" data-item="${it.id}" aria-pressed="false" title="${lang === 'ko' ? it.descKo : it.descEn}">
@@ -290,7 +314,33 @@ function buildDeckLayout() {
       <div class="power-scale"><span>0</span><span>1.0</span><span>2.0</span><span>3.0</span><span>4.0</span></div>
     </div>`
 
-  if (mobile) {
+  if (mode === 'landscape') {
+    deck.innerHTML = `
+      <div class="land-top">
+        <div class="weapons">
+          <button type="button" class="btn-card wpn-btn deck-interactive" data-wpn="0"></button>
+          <button type="button" class="btn-card wpn-btn deck-interactive" data-wpn="1"></button>
+        </div>
+        ${powerHtml}
+        <div class="col-items">${itemsHtml}</div>
+      </div>
+      <div class="land-bot">
+        <div class="ctrl-row">
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-left" aria-label="${W('moveLeft')}">◀</button>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-right" aria-label="${W('moveRight')}">▶</button>
+        </div>
+        <div class="fuel-wrap land-fuel">
+          <div class="fuel-meta"><span>${W('fuel')}</span><span id="fuel-pct">100%</span></div>
+          <div class="fuel-bar"><div id="fuel-fill"></div></div>
+        </div>
+        <div class="col-angle">
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-down" aria-label="${W('angleDown')}">−</button>
+          <div class="angle-read"><span id="angle-num">48°</span><small id="slope-num"></small></div>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-up" aria-label="${W('angleUp')}">＋</button>
+        </div>
+        <button type="button" id="fire-btn" class="deck-interactive"><span id="fire-lbl">${W('fire')}</span><small id="fire-sub">${W('holdFire')}</small></button>
+      </div>`
+  } else if (mode === 'mobile') {
     deck.innerHTML = `
       <div class="deck-row-top">
         <div class="weapons">
@@ -303,13 +353,13 @@ function buildDeckLayout() {
       <div class="fuel-meta"><span>${W('fuel')}</span><div class="fuel-bar" style="flex:1;margin:0 8px"><div id="fuel-fill"></div></div><span id="fuel-pct">100%</span></div>
       <div class="deck-row-bot">
         <div class="ctrl-row">
-          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-left" aria-label="Left">◀</button>
-          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-right" aria-label="Right">▶</button>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-left" aria-label="${W('moveLeft')}">◀</button>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-right" aria-label="${W('moveRight')}">▶</button>
         </div>
         <div class="col-angle">
-          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-down" aria-label="Angle down">−</button>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-down" aria-label="${W('angleDown')}">−</button>
           <div class="angle-read"><span id="angle-num">48°</span><small id="slope-num"></small></div>
-          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-up" aria-label="Angle up">＋</button>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-up" aria-label="${W('angleUp')}">＋</button>
         </div>
         <button type="button" id="fire-btn" class="deck-interactive"><span id="fire-lbl">${W('fire')}</span><small id="fire-sub">${W('holdFire')}</small></button>
       </div>`
@@ -317,8 +367,8 @@ function buildDeckLayout() {
     deck.innerHTML = `
       <div class="col-move">
         <div class="ctrl-row">
-          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-left" aria-label="Left">◀</button>
-          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-right" aria-label="Right">▶</button>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-left" aria-label="${W('moveLeft')}">◀</button>
+          <button type="button" class="btn-card btn-sq deck-interactive" id="btn-right" aria-label="${W('moveRight')}">▶</button>
           <div class="fuel-wrap">
             <div class="fuel-meta"><span>${W('fuel')}</span><span id="fuel-pct">100%</span></div>
             <div class="fuel-bar"><div id="fuel-fill"></div></div>
@@ -330,9 +380,9 @@ function buildDeckLayout() {
         </div>
       </div>
       <div class="col-angle">
-        <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-down" aria-label="Angle down">−</button>
+        <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-down" aria-label="${W('angleDown')}">−</button>
         <div class="angle-read"><span id="angle-num">48°</span><small id="slope-num"></small></div>
-        <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-up" aria-label="Angle up">＋</button>
+        <button type="button" class="btn-card btn-sq deck-interactive" id="btn-ang-up" aria-label="${W('angleUp')}">＋</button>
       </div>
       ${powerHtml}
       <div class="col-items">${itemsHtml}</div>
@@ -434,7 +484,7 @@ function cancelCharge() {
   ui.chargeCancelling = false
   ui.chargePower = 0
   updateChargeUi()
-  setStatus(W('cancelled'), 1.2)
+  setStatus(() => W('cancelled'), 1.2)
 }
 
 function releaseCharge() {
@@ -445,10 +495,9 @@ function releaseCharge() {
   ui.chargePower = 0
   const tk = getActiveTank(match)
   const wpn = tk.spec.weapons[tk.weaponIndex]
-  const rad = tk.facing > 0 ? (-(tk.angle * Math.PI) / 180 + tk.slope) : (Math.PI + (tk.angle * Math.PI) / 180 + tk.slope)
-  const muzzle = (tk.spec.barrel?.len ?? 28) + 8
+  const lv = launchVector(tk, tk.angle, p, wpn)
   if (fireShot(match, p)) {
-    renderer.spawnMuzzleFlash(tk.x + Math.cos(rad) * muzzle, tk.y - 22 + Math.sin(rad) * muzzle, rad, wpn.trail)
+    renderer.spawnMuzzleFlash(lv.x, lv.y, lv.worldRad, wpn.trail)
     updateHud()
   }
   updateChargeUi()
@@ -474,7 +523,7 @@ function updateChargeUi() {
       sub.textContent = W('cancelSlide')
     } else {
       lbl.textContent = W('fire')
-      sub.textContent = ui.isMobileLayout ? W('holdFire') : 'SPACE'
+      sub.textContent = ui.deckMode === 'desktop' ? 'SPACE' : W('holdFire')
     }
   }
 }
@@ -492,10 +541,11 @@ function updateHud() {
   const d0 = Math.round(match.tanks[0].delay)
   const d1 = Math.round(match.tanks[1].delay)
   const rev = canReverseTurn(match)
+  const revLabel = window.innerWidth <= 420 ? W('doubleShort') : W('doubleReady')
   el('turn-strip').innerHTML = `
     <span class="pip p0 ${match.activeIndex === 0 ? 'now' : ''}">${labelFor(0)} ${d0 > 0 ? `+${d0}` : '0'}</span>
     <span class="pip p1 ${match.activeIndex === 1 ? 'now' : ''}">${labelFor(1)} ${d1 > 0 ? `+${d1}` : '0'}</span>
-    ${rev ? `<span class="turn-tag">${W('doubleReady')}</span>` : ''}`
+    ${rev ? `<span class="turn-tag">${revLabel}</span>` : ''}`
 
   // Top Wind box
   const w = match.wind
@@ -602,10 +652,10 @@ function openPauseModal() {
     openPauseModal()
   }
   body.querySelector('#btn-resume').onclick = () => {
-    sound.click(); ui.paused = false; modal.close(); canvas.focus({ preventScroll: true })
+    sound.click(); resumeBattle()
   }
   body.querySelector('#btn-pass').onclick = () => {
-    sound.click(); ui.paused = false; modal.close()
+    sound.click(); resumeBattle()
     if (isHumanTurn()) { passTurn(match); updateHud() }
   }
   body.querySelector('#btn-restart').onclick = () => {
@@ -639,7 +689,8 @@ function goTitle() {
 
 function showResultModal() {
   const won = match.winnerIndex === 0
-  const score = computeBattleScore(match)
+  const statIdx = match.mode === 'versus' ? (match.winnerIndex ?? 0) : 0
+  const score = computeBattleScore(match, statIdx)
   const isCampaign = match.mode === 'campaign'
   const isLastStage = isCampaign && match.stageIndex >= STAGES.length - 1
 
@@ -657,8 +708,8 @@ function showResultModal() {
   let heading = won ? (isLastStage ? W('campaignVictory') : W('stageClear')) : W('defeat')
   if (match.mode === 'versus') heading = won ? W('p1Wins') : W('p2Wins')
 
-  const fired = match.stats.shotsFired[0] || 1
-  const acc = Math.min(100, Math.round((match.stats.shotsHit[0] / fired) * 100))
+  const fired = match.stats.shotsFired[statIdx] || 1
+  const acc = Math.min(100, Math.round((match.stats.shotsHit[statIdx] / fired) * 100))
   const modal = el('modal')
   const body = el('modal-body')
 
@@ -668,8 +719,8 @@ function showResultModal() {
     <div class="modal-grid">
       <div class="stat-box"><span>${W('statScore')}</span><strong>${isCampaign ? ui.campaignScore : score}</strong></div>
       <div class="stat-box"><span>${W('statHits')}</span><strong>${acc}%</strong></div>
-      <div class="stat-box"><span>${W('statHigh')}</span><strong>${match.stats.highAngleHits[0]}</strong></div>
-      <div class="stat-box"><span>${W('statBungee')}</span><strong>${match.stats.bungeeKills[0] > 0 ? W('yes') : W('no')}</strong></div>
+      <div class="stat-box"><span>${W('statHigh')}</span><strong>${match.stats.highAngleHits[statIdx]}</strong></div>
+      <div class="stat-box"><span>${W('statBungee')}</span><strong>${match.stats.bungeeKills[statIdx] > 0 ? W('yes') : W('no')}</strong></div>
     </div>
     <div class="modal-actions">
       ${isCampaign && won && !isLastStage ? `<button type="button" class="cta-primary" id="btn-next-stage">${W('nextStage')} (${match.stageIndex + 2}/${STAGES.length}) →</button>` : ''}
@@ -728,12 +779,13 @@ function consumeEvents() {
       sound.highAngle()
     } else if (ev.type === 'turn') {
       updateHud()
+      const idx = ev.tankIndex
       if (match.mode === 'versus') {
-        setStatus(ev.tankIndex === 0 ? W('p1Turn') : W('p2Turn'), 1.8)
+        setStatus(() => (idx === 0 ? W('p1Turn') : W('p2Turn')), 1.8)
       } else {
-        setStatus(ev.tankIndex === 0 ? W('myTurn') : W('enemyTurn'), 1.8)
+        setStatus(() => (idx === 0 ? W('myTurn') : W('enemyTurn')), 1.8)
       }
-      if (match.mode !== 'versus' && ev.tankIndex === 1) {
+      if (match.mode !== 'versus' && idx === 1) {
         scheduleAiTurn()
       }
     } else if (ev.type === 'ended') {
@@ -748,49 +800,57 @@ function consumeEvents() {
 }
 
 function scheduleAiTurn() {
-  const plan = chooseAiAction(match, match.aiLevel, match.rng)
+  const movePlan = chooseAiMove(match, match.rng)
   ui.aiPending = {
-    plan,
-    stage: 'think', // 'think' -> 'move' -> 'aim' -> 'fire'
-    timer: 0.45,
-    movedLeft: plan.moveDist,
+    movePlan,
+    shotPlan: null,
+    stage: 'think', // 'think' -> 'move' -> 'solve' -> 'aim' -> 'fire'
+    timer: 0.42,
+    movedLeft: movePlan.moveDist,
   }
 }
 
 function stepAi(dt) {
   if (!ui.aiPending || ui.screen !== 'battle' || ui.paused || match.phase !== 'aim' || match.activeIndex !== 1) return
+  const tk = getActiveTank(match)
+  if (tk.falling) return
   const ai = ui.aiPending
   ai.timer -= dt
   if (ai.timer > 0) return
 
-  const tk = getActiveTank(match)
   if (ai.stage === 'think') {
-    setTankFacing(match, ai.plan.facing)
-    selectWeapon(match, ai.plan.weaponIndex)
-    for (const itemId of ai.plan.items) {
-      if (toggleItem(match, itemId) && itemId === 'repair') sound.repair()
-    }
-    ai.stage = ai.movedLeft > 0 ? 'move' : 'aim'
+    setTankFacing(match, ai.movePlan.facing)
+    ai.stage = ai.movedLeft > 0 ? 'move' : 'solve'
     ai.timer = 0.08
     updateHud()
   } else if (ai.stage === 'move') {
     const step = Math.min(4, ai.movedLeft)
-    if (step > 0 && moveActiveTank(match, ai.plan.moveDir, step)) {
+    if (step > 0 && moveActiveTank(match, ai.movePlan.moveDir, step)) {
       ai.movedLeft -= step
       ai.timer = 0.05
       updateHud()
     } else {
-      setTankFacing(match, ai.plan.facing)
-      ai.stage = 'aim'
-      ai.timer = 0.14
+      ai.stage = 'solve'
+      ai.timer = 0.1
     }
+  } else if (ai.stage === 'solve') {
+    // Solve ballistics AFTER movement using exact post-move tank position and slope!
+    ai.shotPlan = chooseAiShot(match, match.aiLevel, match.rng)
+    setTankFacing(match, ai.shotPlan.facing)
+    selectWeapon(match, ai.shotPlan.weaponIndex)
+    for (const itemId of ai.shotPlan.items) {
+      if (toggleItem(match, itemId) && itemId === 'repair') sound.repair()
+    }
+    ai.stage = 'aim'
+    ai.timer = 0.1
+    updateHud()
   } else if (ai.stage === 'aim') {
-    setTankFacing(match, ai.plan.facing)
-    const diff = ai.plan.angle - tk.angle
+    setTankFacing(match, ai.shotPlan.facing)
+    const diff = ai.shotPlan.angle - tk.angle
     if (Math.abs(diff) <= 3) {
-      setAngle(match, ai.plan.angle)
+      setAngle(match, ai.shotPlan.angle)
       ai.stage = 'fire'
-      ai.timer = 0.25
+      ai.timer = 0.24
     } else {
       adjustAngle(match, diff > 0 ? 3 : -3)
       ai.timer = 0.03
@@ -798,10 +858,10 @@ function stepAi(dt) {
     updateHud()
   } else if (ai.stage === 'fire') {
     const wpn = tk.spec.weapons[tk.weaponIndex]
-    const rad = tk.facing > 0 ? (-(tk.angle * Math.PI) / 180 + tk.slope) : (Math.PI + (tk.angle * Math.PI) / 180 + tk.slope)
-    const muzzle = (tk.spec.barrel?.len ?? 28) + 8
-    fireShot(match, ai.plan.power)
-    renderer.spawnMuzzleFlash(tk.x + Math.cos(rad) * muzzle, tk.y - 22 + Math.sin(rad) * muzzle, rad, wpn.trail)
+    const lv = launchVector(tk, tk.angle, ai.shotPlan.power, wpn)
+    if (fireShot(match, ai.shotPlan.power)) {
+      renderer.spawnMuzzleFlash(lv.x, lv.y, lv.worldRad, wpn.trail)
+    }
     ui.aiPending = null
     updateHud()
   }
@@ -865,9 +925,14 @@ el('pause-btn').onclick = () => {
 el('modal').addEventListener('cancel', e => {
   e.preventDefault()
   if (ui.screen === 'battle' && match.phase !== 'ended') {
-    ui.paused = false
-    el('modal').close()
+    resumeBattle()
   }
+})
+
+window.addEventListener('blur', () => {
+  keysDown.clear()
+  heldButtons.clear()
+  if (ui.charging) cancelCharge()
 })
 
 // Keyboard controls (Classic Fortress!)
@@ -877,12 +942,12 @@ window.addEventListener('keydown', e => {
   const k = e.key
   if (k === 'Escape') {
     if (ui.charging) { e.preventDefault(); cancelCharge(); return }
-    if (ui.paused) { e.preventDefault(); ui.paused = false; el('modal').close(); return }
+    if (ui.paused) { e.preventDefault(); resumeBattle(); return }
     if (match.phase !== 'ended') { e.preventDefault(); openPauseModal(); return }
   }
   if ((k === 'p' || k === 'P') && match.phase !== 'ended') {
     e.preventDefault()
-    if (ui.paused) { ui.paused = false; el('modal').close() }
+    if (ui.paused) resumeBattle()
     else openPauseModal()
     return
   }
@@ -926,9 +991,11 @@ function handleResize() {
   const arena = canvas.parentElement
   if (!arena) return
   renderer.resize(arena.clientWidth, arena.clientHeight)
-  const wantMobile = window.innerWidth <= 860
-  if (ui.screen === 'battle' && wantMobile !== ui.isMobileLayout) {
+  const wantMode = computeDeckMode()
+  if (ui.screen === 'battle' && wantMode !== ui.deckMode) {
     buildDeckLayout()
+  } else if (ui.screen === 'battle') {
+    updateHud()
   }
 }
 window.addEventListener('resize', handleResize)
@@ -944,7 +1011,10 @@ function loop(ts) {
 
   if (ui.statusTimer > 0) {
     ui.statusTimer -= dt
-    if (ui.statusTimer <= 0) el('banner-status').textContent = ''
+    if (ui.statusTimer <= 0) {
+      ui.statusFn = null
+      el('banner-status').textContent = ''
+    }
   }
 
   if (ui.screen === 'battle' && !ui.paused) {
@@ -995,20 +1065,28 @@ function loop(ts) {
     lang,
     words: WORDS,
     tSec: ts / 1000,
+    isBackdrop: ui.screen !== 'battle',
   })
   requestAnimationFrame(loop)
 }
 
-// Language switching integration (preserves active battle state!)
+// Language switching integration (preserves active battle state & translates live banners!)
 language(() => {
+  updateAriaLabels()
+  if (ui.statusTimer > 0 && ui.statusFn) {
+    el('banner-status').textContent = ui.statusFn()
+  }
   if (ui.screen === 'title' || ui.screen === 'setup') {
     renderTitlePanel()
   } else {
     buildDeckLayout()
     updateHud()
     if (el('modal').open && ui.paused) openPauseModal()
+    if (el('modal').open && match.phase === 'ended') showResultModal()
   }
 })
+// Keep privacy consent widget inside the dialog so it never sits orphaned behind #board
+el('privacy').append(statsBox)
 
 // Expose clean diagnostic hook for automated browser verification
 globalThis.__cannonCrest = {

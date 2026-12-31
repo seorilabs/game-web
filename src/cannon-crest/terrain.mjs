@@ -76,13 +76,13 @@ export function createTerrain(stageId) {
       }
     }
   } else if (stageId === 'citadel-wall') {
-    // Two terraced keeps + towering central stone bastion wall with a small side chasm
-    for (let x = 35; x < WORLD_W - 35; x++) {
+    // Two terraced keeps reaching full edges + towering symmetric central bastion wall + breakable side moats
+    for (let x = 0; x < WORLD_W; x++) {
       let yTop = 452
       let yBot = WORLD_H - 1
       if (x < 390) {
         yTop = 396 + Math.sin(x * 0.025) * 6
-        if (x < 95) yTop -= (95 - x) * 0.4
+        if (x < 95) yTop -= (95 - x) * 0.35
       } else if (x < 495) {
         // Left moat bridge (breakable!)
         yTop = 468
@@ -90,10 +90,10 @@ export function createTerrain(stageId) {
       } else if (x < 625) {
         yTop = 452
       } else if (x <= 775) {
-        // Towering central fortress wall (carvable!)
-        const edge = Math.min(x - 625, 775 - x)
-        const battlement = Math.floor((x - 625) / 25) % 2 === 0 ? 0 : 14
-        yTop = 212 + battlement + (edge < 8 ? (8 - edge) * 3 : 0)
+        // Towering symmetric central fortress wall (7 equal battlements, carvable!)
+        const seg = Math.min(6, Math.floor(((x - 625) * 7) / 151))
+        const battlement = seg % 2 === 0 ? 0 : 14
+        yTop = 212 + battlement
       } else if (x < 905) {
         yTop = 452
       } else if (x < 1010) {
@@ -102,7 +102,7 @@ export function createTerrain(stageId) {
         yBot = 532 + Math.sin(x * 0.08) * 6
       } else {
         yTop = 396 + Math.sin(x * 0.025) * 6
-        if (x > 1305) yTop -= (x - 1305) * 0.4
+        if (x > 1305) yTop -= (x - 1305) * 0.35
       }
       fillColumn(x, yTop, yBot)
     }
