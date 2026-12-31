@@ -165,7 +165,10 @@ def pair(browser, game):
         s.play(move)
     expect(s.p.locator('#sheet-title')).to_have_text(re.compile('^(Black|White|Cho|Han) wins\\.$'))
     assert s.saved()['record'] == [[0, 0, 0]]*3 and s.saved()['game'] is None
-    s.act('leave')
+    s.act('close')
+    s.press('#menu')
+    s.act('fresh')
+    expect(s.p.locator('#sheet')).not_to_be_visible()
     expect(s.p.locator('[data-act=start]')).to_be_visible()
     s.close()
 
@@ -176,6 +179,22 @@ def keys(browser, game):
     s.press('[data-set=foe][data-value="3"]')
     p.locator('[data-act=start]').focus()
     p.keyboard.press('Enter')
+    # Each step leaves the focus somewhere useful: on the board, back on the board, and on the start button.
+    on_board = 'document.activeElement.matches("#cells button")'
+    assert p.evaluate(on_board)
+    p.locator('[data-act=resign]').focus()
+    p.keyboard.press('Enter')
+    p.keyboard.press('Escape')
+    assert p.evaluate('document.activeElement.dataset.act') == 'resign'
+    p.locator('#menu').focus()
+    p.keyboard.press('Enter')
+    p.locator('[data-act=fresh]').focus()
+    p.keyboard.press('Enter')
+    p.locator('#sheet [data-act=leave]').focus()
+    p.keyboard.press('Enter')
+    assert p.evaluate('document.activeElement.dataset.act') == 'start'
+    p.keyboard.press('Enter')
+    assert p.evaluate(on_board)
     columns = p.evaluate('i=>[...document.querySelectorAll("[data-spot]")].findIndex(e=>e.offsetTop>document.querySelector("[data-spot]").offsetTop)', 0)
 
     def walk(to):
@@ -362,6 +381,7 @@ def chess(browser, game):
     expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +5')
     s.play('b7a8n')
     expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트')
+    assert p.evaluate('document.activeElement.matches("#cells button")')
     s.play('d8a8')
     for move in 'e2e4 e7e6 d1h5 a8b8'.split():
         s.play(move)
