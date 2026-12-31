@@ -131,6 +131,13 @@ test('foxfire AC-4: whenever the fox is told to turn the way the hall bends, it 
     turn(s,by); until(s,()=>here(s)===s.end,1)
   }
   // Letting go and then turning is the same thumb a moment later.
+  // The hall bends right and opens right again a cell on. Pressed at once, it is the bend already taken; a moment later, it is that opening.
+  for(const [at,dir] of [[.1,2],[.2,2],[.3,3],[.4,3],[.5,3],[.7,3]]){
+    const s=bent({},[1,1,2,2]),m=s.maze.ways; m[7]|=8; m[6]|=2
+    while(!s.bent) step(s,1); run(s,at,1); turn(s,1); run(s,1.2,1); assert.equal(s.dir,dir,`asked ${at} after the bend`)
+  }
+  // The other side takes back a turn still to come.
+  const undo=hall(); run(undo,.2,1); turn(undo,1); assert.ok(undo.wait); turn(undo,-1); assert.equal(undo.wait,null); assert.equal(types(undo).at(-1),'wall')
   const lifted=bent(); while(!lifted.bent) step(lifted,1); run(lifted,.3); turn(lifted,1); assert.equal(lifted.dir,2)
   // After a moment it is a new wish. The other way, and around, always work.
   run(lifted,.6); turn(lifted,1); assert.equal(lifted.dir,3)
@@ -152,4 +159,6 @@ test('foxfire AC-3: a boulder throws the fox out of its track, and does not come
   assert.equal(here(s),1); assert.ok(types(s).includes('back')); run(s,20); assert.equal(s.hearts,HEARTS-1)
   // Thrown into a side room, it faces the track it came from and not a wall.
   const t=hall({traps:[{kind:'boulder',cells:[0,1,2,3,4],dir:1}]}); Object.assign(t,{x:2,z:1,dir:0,last:7,heading:0}); run(t,.95,1); turn(t,-1); until(t,()=>t.hearts<HEARTS,1); assert.deepEqual([here(t),t.dir],[7,0])
+  // Holding on does not walk it back into the stone. Letting go and pressing again does.
+  const {x,z}=t; run(t,6,1); assert.deepEqual([t.x,t.z,t.hearts],[x,z,HEARTS-1]); step(t,0); run(t,.2,1); assert.notEqual(t.z,z)
 })

@@ -139,7 +139,7 @@ function paint(){
   el('start').innerHTML=dead?'':(run?`<button type="button" class="main" data-do="resume" ${wait}>${t(`지하 ${run.floor}층부터 이어 하기`,`Continue from floor ${run.floor}`)}</button><button type="button" data-do="new" ${wait}>${t('처음부터','Start over')}</button>`
     :`<button type="button" class="main" data-do="new" ${wait}>${t('탐험 시작','Enter the maze')}</button>`)+(data.best?`<p class="best">${t('최고 기록','Best')} ${data.best.toLocaleString('en-US')}</p>`:'')
   el('how').innerHTML=(touch.matches?[[art.go,t('누르고 있으면 걷기','Hold to walk')],[art.right,t('옆으로 밀면 돌기','Swipe to turn')],[art.back,t('아래로 밀면 뒤돌기','Swipe down to turn back')]]
-    :[[art.go,t('↑ 걷기','↑ Walk')],[art.right,t('← → 돌기','← → Turn')],[art.back,t('X 뒤돌기','X Turn back')],[art.map,t('M 지도','M Map')],[art.pause,t('P 멈춤','P Pause')]]).map(([d,x])=>`<li>${icon(d)}<span>${x}</span></li>`).join('')
+    :[[art.go,t('↑ ↓ 앞뒤로 걷기','↑ ↓ Walk')],[art.right,t('← → 돌기','← → Turn')],[art.back,t('X 뒤돌기','X Turn back')],[art.map,t('M 지도','M Map')],[art.pause,t('P 멈춤','P Pause')]]).map(([d,x])=>`<li>${icon(d)}<span>${x}</span></li>`).join('')
   const why={blocked:t('저장할 수 없어서 이 창에서만 이어 할 수 있어요.','Saving is blocked, so this run lasts only in this tab.'),damaged:t('저장된 기록을 읽을 수 없어 새로 시작해요.','The saved run could not be read, so this is a fresh start.')}[store.problem]
   if(!dead){ el('notice').hidden=!why; el('notice').textContent=why??'' }
   if(s&&!hud.hidden){

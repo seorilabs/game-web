@@ -70,7 +70,7 @@ export function explore(s,{careful=true,greedy=true,limit=400,each=()=>{}}={}){
   const face=d=>{ while(s.dir!==d&&['ready','running'].includes(s.phase)){ const by=(d-s.dir+4)%4; turn(s,by===3?-1:by); if(s.dir!==d) go(0) } }
   while(['ready','running'].includes(s.phase)&&s.floor===floor){
     if(s.time>until) throw Error(`stuck on floor ${floor} of seed ${s.seed} at ${here(s)}`)
-    if(s.away){ go(0); continue }
+    if(s.away||s.halt){ go(0); continue }
     const i=here(s),goal=goals(s,greedy),chest=s.maze.chests.find((c,k)=>c.cell===i&&!s.opened[k])
     if(chest&&greedy){ face(chest.dir); go(1); continue }
     if(i===goal&&i===s.maze.door){ face(s.maze.gate); go(1); continue }
