@@ -244,9 +244,9 @@ def steer(lab):
     p.keyboard.up('ArrowUp')
     p.keyboard.press('Escape')
     expect(p.locator('dialog')).to_be_hidden()
-    p.wait_for_timeout(150)
+    p.wait_for_function('t=>board.look().s.time>t+.1', arg=a['time'])
     b = spot(p)
-    assert (a['x'], a['z']) == (b['x'], b['z']) and b['time'] > a['time']
+    assert (a['x'], a['z']) == (b['x'], b['z']), (a, b)
     p.keyboard.press('m')
     expect(p.locator('#large')).to_be_visible()
     p.keyboard.press('m')
