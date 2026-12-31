@@ -72,6 +72,7 @@ i { font-style:normal }
 .dots::after { content:"…";animation:wait 1.2s steps(3) infinite;display:inline-block;overflow:hidden;vertical-align:bottom;width:1em }
 @keyframes wait { from { width:.2em } }
 #hint { font-size:.9rem;line-height:1.35;color:#e8d5ae;text-align:center;padding:0 .7rem;min-height:1.3rem }
+@media (max-width:600px) and (min-height:700px) { #hint { min-height:2.43rem } } /* Room for two lines, so the board stays put. */
 #acts { display:flex;flex-wrap:wrap;gap:7px;width:min(100% - 20px,34rem);container-type:inline-size }
 @container (max-width:17rem) { #acts svg { display:none } } /* Three words fit on one line without pictures. */
 [data-act],.picks button { flex:1;display:flex;align-items:center;justify-content:center;gap:.35rem;min-height:max(44px,2.8rem);padding:.2rem .4rem;border-radius:9px;background:linear-gradient(#4b311b,#2f1d0f);box-shadow:inset 0 1px #8a653a,0 0 0 1px #150a04;line-height:1.2;overflow-wrap:normal }

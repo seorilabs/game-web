@@ -109,7 +109,7 @@ export default {
   },
   reason:({reason,score:points})=>reason==='mate'?t('외통이에요. 궁이 피할 곳이 없어요.','Checkmate: the king has no escape.')
     :`${({rests:t('두 쪽이 잇달아 쉬었어요.','Both sides rested.'),facing:t('빅장을 피하지 않았어요.','The kings stayed face to face.'),repetition:t('같은 국면이 세 번 나왔어요.','The same position came up three times.'),
-      material:t('궁과 사만 남았어요.','Only kings and guards are left.'),quiet:t('50수씩 잡은 말이 없었어요.','Fifty moves each passed without a capture.')})[reason]} ${t(`초 ${score(points[0])}점, 한 ${score(points[1])}점이에요.`,`Cho ${score(points[0])}, Han ${score(points[1])}.`)}`,
+      material:t('궁과 사만 남았어요.','Only kings and guards are left.'),quiet:t('50수씩 잡은 말이 없었어요.','Fifty moves each passed without a capture.')})[reason]} ${t(`초\u00a0${score(points[0])}점, 한\u00a0${score(points[1])}점이에요.`,`Cho\u00a0${score(points[0])}, Han\u00a0${score(points[1])}.`)}`,
   rules:()=>[t('상대 궁이 피할 수 없게 공격하면(외통) 이겨요. 초가 먼저 두고, 한은 1.5점을 더 받아요.','Attack the enemy king so it cannot escape. Cho goes first and Han gets 1.5 extra points.'),
     t('차는 곧게 끝까지, 포는 말 하나를 넘어서 가요. 포는 포를 넘거나 잡을 수 없어요.','Chariots go any distance in a line. Cannons do too, but only by jumping one piece, never another cannon.'),
     t('마는 한 칸 곧게, 한 칸 비스듬히 가요. 상은 한 칸 곧게, 두 칸 비스듬히 가요. 길이 막히면 못 가요.','Horses go one step straight, then one diagonally. Elephants go one straight, then two diagonally. Pieces in the way block them.'),
