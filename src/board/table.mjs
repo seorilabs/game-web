@@ -318,9 +318,13 @@ const ACTS={
 el('menu').onclick=()=>open('menu')
 // The second half of a double press, less than .6 seconds after the first, may find something new in the same place: a window
 // that has opened, or the board behind one that has closed. It was not meant for that, so it is dropped here.
+<<<<<<< HEAD
 // Pressing the same button twice counts twice. Pressing the same spot of the board, or resting, does not: with two players the
 // second would be the other side's move.
 // A page just opened may have been opened by a double press on the home page, so nothing counts there yet.
+=======
+// Pressing the same button twice counts twice. Pressing the same spot of the board does not.
+>>>>>>> feature/board-chess
 // A press on what came up by itself less than .3 seconds ago was meant for what was there before. One on the board while the
 // computer thinks is nothing at all, so the next one counts.
 const nameOf=at=>{ const it=at?.closest('button,a'); return it?JSON.stringify([it.id,{...it.dataset}]):at?.closest('dialog')?'window':'' }
@@ -329,7 +333,7 @@ let tap={at:-600}
 addEventListener('click',event=>{
   const {target,clientX:x,clientY:y,detail,timeStamp:at}=event,name=nameOf(target),key=!detail,spot=target.closest('[data-spot],[data-act=rest]')
   const again=at-tap.at<600&&key===tap.key&&(key||Math.hypot(x-tap.x,y-tap.y)<40)
-  if(at<600||at-sprung.at<300&&target.closest(sprung.where)||again&&(name===tap.name?spot:key||under(tap.x,tap.y)!==tap.under)){ event.stopImmediatePropagation(); event.preventDefault() }
+  if(at-sprung.at<300&&target.closest(sprung.where)||again&&(name===tap.name?spot:key||under(tap.x,tap.y)!==tap.under)){ event.stopImmediatePropagation(); event.preventDefault() }
   else tap=spot&&!mine()?{at:-600}:{at,x,y,key,name,under:under(x,y)}
 },true)
 document.addEventListener('click',({target})=>{

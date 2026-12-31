@@ -8,6 +8,10 @@
 <meta name="theme-color" content="#1d110a">
 <link rel="icon" href="../../assets/mark.svg">
 <link rel="stylesheet" href="../../assets/board/board.css">
+<script>
+// A double press on the home page opens this one, and its second press must not land on anything here. Set before the page is drawn.
+addEventListener('click',event=>{ if(event.timeStamp<600){ event.stopImmediatePropagation(); event.preventDefault() } },true)
+</script>
 </head>
 <body data-game="gomoku">
 <header>
