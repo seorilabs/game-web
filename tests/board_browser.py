@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright, expect
 
@@ -550,6 +551,17 @@ def senses(browser, game):
     p.keyboard.down('Enter')
     expect(p.locator('#sheet[data-page=resign]')).to_be_visible()
     p.keyboard.up('Enter')
+    s.close()
+    # On a slow line the page is drawn before its scripts arrive, and the way out does not take the second press then either.
+    s = Player(browser, game, 'ko')
+    p = s.p
+    slow = lambda route: (time.sleep(.4), route.continue_())
+    s.context.route('**/src/board/table.mjs', slow)
+    p.add_init_script('''new MutationObserver((_,o)=>{const it=document.querySelector('[data-game] .brand');if(it){o.disconnect();window.early=performance.now()<550;if(early) it.click()}}).observe(document,{childList:true,subtree:true})''')
+    s.go()
+    assert p.url == s.url
+    s.press('.brand')
+    p.wait_for_url(re.compile('/ko/#boards$'))
     s.close()
     # Pressed twice, a button does what it does when pressed once. The second press never reaches what is behind it.
     for touch, size in ((False, (1280, 800)), (True, (390, 844)), (True, (320, 568))):
