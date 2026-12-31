@@ -572,7 +572,7 @@ def crowded(browser, game):
     look = """()=>{const tall=e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)
       return {over:[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth],bad:['#foe','#mine'].flatMap(id=>{
         const strip=document.querySelector(id),box=strip.getBoundingClientRect(),kids=[...strip.children].map(e=>e.getBoundingClientRect()),pile=[...strip.querySelectorAll('.pile svg')].map(e=>e.getBoundingClientRect()),taken=strip.querySelector('.taken').getBoundingClientRect()
-        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>taken.right+.5))&&id+' pile'].filter(Boolean)})}}"""
+        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>taken.right+.5))&&id+' pile',pile.length&&(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)-Math.max(...pile.map(k=>k.right))>9*parseFloat(getComputedStyle(document.documentElement).fontSize)/16&&id+' gap'].filter(Boolean)})}}"""
     for lang in ('ko', 'en'):
         for w, h, px in ((320, 568, 16), (360, 740, 16), (390, 844, 16), (390, 844, 24), (412, 915, 16), (568, 320, 16), (640, 400, 24), (844, 390, 16), (768, 1024, 16), (1280, 800, 16)):
             s = Player(browser, game, lang, size=(w, h))
