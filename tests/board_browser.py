@@ -445,7 +445,7 @@ def senses(browser, game):
         assert p.evaluate('(r=>r.top>=0&&r.bottom<=innerHeight)(document.activeElement.getBoundingClientRect())')
         s.close()
     # The board stays where it is while the computer thinks, however large the text.
-    for lang, w, h, px in (('en', 320, 568, 24), ('en', 360, 740, 24), ('ko', 375, 667, 24), ('en', 390, 844, 24), ('ko', 390, 844, 20), ('en', 390, 844, 16)):
+    for lang, w, h, px in (('en', 320, 568, 24), ('en', 360, 740, 24), ('ko', 375, 667, 24), ('en', 360, 640, 24), ('ko', 430, 600, 24), ('en', 390, 844, 24), ('ko', 390, 844, 20), ('en', 390, 844, 16)):
         s = Player(browser, game, lang, size=(w, h))
         s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
         s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))
@@ -908,7 +908,7 @@ def janggi(browser, game):
                 assert not bad, (lang, w, h, foe, bad)
             s.close()
     # The longest hints and result fit the smallest screens with large text too.
-    for w, h in ((568, 320), (320, 568)):
+    for w, h in ((568, 320), (320, 568), (360, 740), (412, 640)):
         s = Player(browser, game, 'en', size=(w, h))
         p = s.p
         p.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='24px')")
@@ -920,6 +920,7 @@ def janggi(browser, game):
             if len(moves) == 7:
                 s.press('[data-spot=a9]')
             tops.append(p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            assert w == 320 or h == 320 or p.evaluate('document.documentElement.scrollHeight<=innerHeight'), (w, h, len(moves))
         s.play('d3d2')
         p.locator('#sheet[data-page=end]').wait_for()
         assert p.evaluate('document.querySelector("#sheet").scrollHeight<=document.querySelector("#sheet").clientHeight+1'), w
