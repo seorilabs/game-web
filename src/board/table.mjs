@@ -231,7 +231,11 @@ function table(){
   const acts=el('acts'),next=document.createElement('div'),names=box=>[...box.children].map(it=>it.dataset.act).join()
   const focus=acts.contains(document.activeElement)&&document.activeElement
   next.innerHTML=html
-  if(names(acts)===names(next)) [...acts.children].forEach((it,i)=>{ it.disabled=next.children[i].disabled })
+  if(names(acts)===names(next)) [...acts.children].forEach((it,i)=>{
+    const {disabled,innerHTML}=next.children[i]
+    it.disabled=disabled
+    if(it.innerHTML!==innerHTML) it.innerHTML=innerHTML // In the other language.
+  })
   else acts.replaceChildren(...next.children)
   if(focus&&(focus.disabled||!focus.isConnected)) (acts.querySelector(`[data-act="${focus.dataset.act}"]:not(:disabled)`)??spotlight()).focus()
 }

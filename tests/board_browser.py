@@ -323,6 +323,7 @@ def returning(browser, game):
     p.wait_for_url(ORIGIN+f'/play/{game}/')
     s.ready()
     assert 'Raccoon' in p.locator('#foe').inner_text() and p.evaluate(art) == before and s.moves() == moves
+    assert not HANGUL.search(p.locator('#play').inner_text())
     s.press('#menu')
     assert not HANGUL.search(p.locator('#sheet').inner_text().replace('한국어', ''))
     p.keyboard.press('Escape')
@@ -441,6 +442,21 @@ def senses(browser, game):
         s.act('fresh')
         s.act('leave')
         assert p.evaluate('(r=>r.top>=0&&r.bottom<=innerHeight)(document.activeElement.getBoundingClientRect())')
+        s.close()
+    # The board stays where it is while the computer thinks, however large the text.
+    for lang, w, h, px in (('en', 320, 568, 24), ('en', 360, 740, 20), ('en', 390, 844, 24), ('ko', 390, 844, 24), ('en', 390, 844, 16)):
+        s = Player(browser, game, lang, size=(w, h))
+        s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
+        s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))
+        s.go()
+        for foe in (0, 1, 2):
+            tops = []
+            for moves in (2, 1):
+                s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {'setup': [3, 3]} if game == 'janggi' else {}, 'moves': GAMES[game]['moves'].split()[:moves]}})
+                s.go()
+                assert s.p.locator('#foe .dots').count() == 2 - moves
+                tops.append(s.p.evaluate('document.querySelector("#board").getBoundingClientRect().top'))
+            assert abs(tops[0] - tops[1]) < .5, (lang, w, px, foe, tops)
         s.close()
     s = Player(browser, game, 'ko', size=(568, 320)).go()
     p = s.p
