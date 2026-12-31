@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 SHOTS = os.getenv('QA_SHOTS')
+expect.set_options(timeout=10000) # A busy computer can stop a browser for seconds.
 HANGUL = re.compile('[가-힣]')
 # moves: a game in progress. win: a whole game for two that the first side wins. name: what the pages call it.
 GAMES = {
@@ -32,6 +33,15 @@ class Player:
         self.p.locator('#play:not([hidden]) #board, #choices [data-act=start]').first.wait_for()
         return self
 
+    def twice(self, selector, times=2):
+        # Quick presses in one place, whatever is there by the second.
+        box = self.p.locator(selector).last.bounding_box()
+        for _ in range(times):
+            at = box['x']+box['width']/2, box['y']+box['height']/2
+            self.p.touchscreen.tap(*at) if self.touch else self.p.mouse.click(*at)
+            self.p.wait_for_timeout(150)
+        self.p.wait_for_timeout(450)
+
     def saved(self):
         return json.loads(self.p.evaluate('k=>localStorage.getItem(k)', self.key) or 'null')
 
@@ -50,7 +60,7 @@ class Player:
         if foe != 3:
             self.press(f'[data-set=side][data-value="{side}"]')
         self.act('start')
-        self.p.wait_for_timeout(500)  # A tap in the same place any sooner is half of a double tap.
+        self.p.wait_for_timeout(650)  # A tap in the same place any sooner is half of a double tap.
 
     def play(self, move):
         if GAMES[self.game]['stones']:
@@ -190,29 +200,30 @@ def keys(browser, game):
     s = Player(browser, game, 'ko').go()
     p = s.p
     s.press('[data-set=foe][data-value="3"]')
-    p.locator('[data-act=start]').focus()
-    p.keyboard.press('Enter')
+
+    def enter(selector):
+        p.locator(selector).focus()
+        p.keyboard.press('Shift') # Reaching it takes a Tab, so this Enter is not the second half of a double press.
+        p.keyboard.press('Enter')
+
+    enter('[data-act=start]')
     # Each step leaves the focus somewhere useful: on the board, back on the board, and on the start button.
     on_board = 'document.activeElement.matches("#cells button")'
     assert p.evaluate(on_board)
-    p.locator('[data-act=resign]').focus()
-    p.keyboard.press('Enter')
+    enter('[data-act=resign]')
     p.keyboard.press('Escape')
     assert p.evaluate('document.activeElement.dataset.act') == 'resign'
-    p.locator('#menu').focus()
-    p.keyboard.press('Enter')
-    p.locator('[data-act=fresh]').focus()
-    p.keyboard.press('Enter')
-    p.locator('#sheet [data-act=leave]').focus()
-    p.keyboard.press('Enter')
+    enter('#menu')
+    enter('[data-act=fresh]')
+    enter('#sheet [data-act=leave]')
     assert p.evaluate('document.activeElement.matches("[data-set=foe][aria-pressed=true]")')
-    p.locator('[data-act=start]').focus()
-    p.keyboard.press('Enter')
+    enter('[data-act=start]')
     assert p.evaluate(on_board)
     columns = p.evaluate('i=>[...document.querySelectorAll("[data-spot]")].findIndex(e=>e.offsetTop>document.querySelector("[data-spot]").offsetTop)', 0)
 
     def walk(to):
         here, there = p.evaluate('''to=>{const all=[...document.querySelectorAll('[data-spot]')],on=all.find(e=>e.tabIndex===0);on.focus();return [all.indexOf(on),all.findIndex(e=>e.dataset.spot===to)]}''', to)
+        p.keyboard.press('Shift')
         for key, n in (('ArrowRight', there % columns-here % columns), ('ArrowDown', there//columns-here//columns)):
             for _ in range(abs(n)):
                 p.keyboard.press(key if n > 0 else {'ArrowRight': 'ArrowLeft', 'ArrowDown': 'ArrowUp'}[key])
@@ -449,10 +460,8 @@ def senses(browser, game):
     assert p.locator('#art :is(.drop,.slide)').count() == 1
     expect(p.locator('#mine.on')).to_be_visible()
     for button in ('[data-act=resign]', '#menu'):
-        p.locator(button).dblclick(delay=20)
-        p.wait_for_timeout(300)
+        s.twice(button, 3)
         expect(p.locator('#sheet')).to_be_visible()
-        p.wait_for_timeout(300)
         p.mouse.click(5, 795)
         expect(p.locator('#sheet')).not_to_be_visible()
         p.locator(button).click()
@@ -460,9 +469,58 @@ def senses(browser, game):
         expect(p.locator('#sheet')).not_to_be_visible()
         p.wait_for_function('b=>document.activeElement.matches(b+",#cells button")', arg=button, timeout=1500)
     s.close()
+    # Pressed twice, a button does what it does when pressed once. The second press never reaches what is behind it.
+    for touch, size in ((False, (1280, 800)), (True, (390, 844)), (True, (320, 568))):
+        s = Player(browser, game, 'ko', touch=touch, size=size).go()
+        p = s.p
+        still = lambda: s.moves() == [] and p.locator('#cells [aria-label*="골랐어요"]').count() == 0
+        s.press('[data-set=foe][data-value="3"]')
+        s.twice('[data-act=start]')
+        assert still(), 'start'
+        s.press('#menu')
+        s.twice('#sheet [data-act=close]')
+        assert still() and not p.locator('#sheet[open]').count(), 'close'
+        s.press('#menu')
+        s.act('fresh')
+        assert p.evaluate('document.activeElement.dataset.act') == 'close'
+        s.act('close')
+        s.press('#menu')
+        p.wait_for_timeout(600)
+        s.twice('#sheet [data-act=fresh]')
+        expect(p.locator('#sheet[data-page=quit]')).to_be_visible()
+        s.twice('#sheet [data-act=close]')
+        assert still(), 'keep playing'
+        s.act('resign')
+        s.twice('#sheet [data-act=give]')
+        expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+        p.wait_for_timeout(500)
+        s.twice('#sheet [data-act=again]')
+        assert still(), 'again'
+        s.press('#menu')
+        s.act('fresh')
+        p.wait_for_timeout(600)
+        s.twice('#sheet [data-act=leave]')
+        expect(p.locator('#choices [data-act=start]')).to_be_visible()
+        # The same with the keyboard.
+        p.locator('[data-act=start]').focus()
+        p.keyboard.press('Enter')
+        p.wait_for_timeout(150)
+        p.keyboard.press('Enter')
+        p.wait_for_timeout(300)
+        assert still(), 'Enter'
+        s.close()
 
 
 def gomoku(browser, game):
+    # A finger that missed can correct itself at once, even by one line on the smallest screen.
+    s = Player(browser, game, 'ko', touch=True, size=(320, 568)).go()
+    s.begin(3)
+    for spot in ('h8', 'i8'):
+        box = s.p.locator(f'[data-spot={spot}]').bounding_box()
+        s.p.touchscreen.tap(box['x']+box['width']/2, box['y']+box['height']/2)
+        s.p.wait_for_timeout(120)
+    assert s.p.locator('#cells [aria-label*="골랐어요"]').get_attribute('data-spot') == 'i8'
+    s.close()
     # The computer wins while the visitor is being asked about resigning: one loss, for the reason it really ended.
     s = Player(browser, game, 'ko', touch=True).go()
     p = s.p
@@ -527,6 +585,7 @@ def chess(browser, game):
     p = s.p
     s.begin(3)
     for spot, free in (('e2', 2), ('g1', 2), ('g1', 0), ('e7', 0), ('a1', 0)):
+        p.wait_for_timeout(650)
         s.press(f'[data-spot={spot}]')
         assert p.locator('#cells .free').count() == free, spot
     expect(p.locator('#hint')).to_have_text('이 말은 지금 움직일 수 없어요.')
@@ -550,6 +609,7 @@ def chess(browser, game):
     s.act('close')
     assert s.moves()[-1] == 'b8c6'
     s.press('[data-spot=b7]')
+    p.wait_for_timeout(650)
     s.play('b7a8n')
     expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트, 마지막 수')
     assert p.evaluate('document.activeElement.matches("#cells button")')

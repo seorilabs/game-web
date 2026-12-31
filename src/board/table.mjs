@@ -116,7 +116,7 @@ function finish(said=''){
   render()
   tell(`${said} ${verdict()} ${reason()}`.trim())
   if(outcome!==1) setTimeout(tune,250,!alone()||!outcome)
-  clock=setTimeout(open,end.reason==='resign'?600:900,'end') // Late enough for a second press to miss Play again.
+  clock=setTimeout(open,900,'end') // Late enough to see how it ended.
 }
 
 // The computer's turn. An answer to a position that has changed since is thrown away.
@@ -263,7 +263,6 @@ ${alone()?`<p id="sheet-record" class="record">${t(`${FOES[round.foe][1]()} 상�
 ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',t('상대 바꾸기','Change opponent'))}${button('close',t('판 보기','View board'))}`
 }
 const sheet=el('sheet'),lost=()=>document.activeElement===document.body||!document.activeElement.offsetParent
-let opened=0
 const shut=()=>{ page=''; if(sheet.open) sheet.close() }
 function open(name){
   const focus=sheet.open&&document.activeElement?.dataset.act,top=page===name?sheet.scrollTop:0
@@ -273,8 +272,8 @@ function open(name){
   // The visit statistics choice sits under the opponents, and in the menu while a game is on.
   if(name==='menu'&&round) el('privacy').append(box)
   el('privacy').hidden=name!=='menu'||!round
-  if(!sheet.open){ sheet.showModal(); opened=performance.now() }
-  if(!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
+  if(!sheet.open) sheet.showModal()
+  if(document.activeElement===sheet||!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
   sheet.scrollTop=top
 }
 sheet.addEventListener('close',()=>{
@@ -284,8 +283,7 @@ sheet.addEventListener('close',()=>{
 })
 sheet.addEventListener('click',({target,clientX:x,clientY:y})=>{
   const {left,right,top,bottom}=sheet.getBoundingClientRect()
-  // The second half of a double press on the button that opened it lands outside too.
-  if(target===sheet&&performance.now()-opened>500&&(x<left||x>right||y<top||y>bottom)) sheet.close()
+  if(target===sheet&&(x<left||x>right||y<top||y>bottom)) sheet.close()
 })
 
 const ACTS={
@@ -298,15 +296,23 @@ const ACTS={
   close:()=>{}
 }
 el('menu').onclick=()=>open('menu')
-let pressed=''
-document.addEventListener('click',({target,detail})=>{
+// The second half of a double press, .6 seconds or less after the first and in the same place, may find something new there:
+// a window that has opened, or the board behind one that has closed. It was not meant for that, so it is dropped here.
+// Pressing the same button twice counts twice. Pressing the same spot of the board does not.
+let tap={}
+addEventListener('click',event=>{
+  const {clientX:x,clientY:y,detail,timeStamp:at}=event,it=event.target.closest('button,a'),spot=Boolean(it?.dataset.spot)
+  const name=it&&JSON.stringify([it.id,{...it.dataset}]),key=!detail
+  const twice=at-tap.at<600&&key===tap.key&&(key||Math.hypot(x-tap.x,y-tap.y)<40)
+  if(twice&&(name===tap.name?spot:!spot||!tap.spot)){
+    event.stopImmediatePropagation(); event.preventDefault()
+    tap.at=at // A third press is measured against the first one too.
+  }else tap={at,x,y,key,name,spot}
+},true)
+document.addEventListener('click',({target})=>{
   const it=target.closest('[data-act],[data-set],[data-spot],[data-move]')
   if(!it||it.disabled) return
-  const {act,set,value,spot,move:text}=it.dataset,name=act??set??spot??text
-  // The second half of a double click can land on something that was not there for the first.
-  // And a double click on a piece picks it up once.
-  if(detail>1&&(name!==pressed||spot&&!stones)) return
-  pressed=name
+  const {act,set,value,spot,move:text}=it.dataset
   if(spot) return choose(spot)
   if(set){ save.choose({[set]:Number(value)}); return refresh() }
   if(act!=='sound'&&(act!=='fresh'||end)) shut()
@@ -318,7 +324,10 @@ document.addEventListener('click',({target,detail})=>{
 const spotlight=()=>cells.find(cell=>cell.tabIndex===0)
 const home=()=>(round?spotlight():el('choices').querySelector('[data-set=foe][aria-pressed=true]')).focus()
 // The focus ring is for the keyboard. Some browsers also draw it after a touch.
-addEventListener('keydown',()=>document.body.classList.add('keys'),true)
+addEventListener('keydown',({key})=>{
+  document.body.classList.add('keys')
+  if(key!=='Enter'&&key!==' ') tap={} // The next press is somewhere else.
+},true)
 addEventListener('pointerdown',()=>document.body.classList.remove('keys'),true)
 
 // The arrow keys walk the board. Only one spot is in the tab order.
