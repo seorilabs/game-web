@@ -32,6 +32,7 @@
     { "id": "lizard-closet", "core": true, "paths": ["play/lizard-closet/**", "src/lizard/**", "assets/lizard.css", "assets/lizard-closet.*", "assets/share/lizard-closet.png"] },
     { "id": "cat-atelier", "core": true, "paths": ["play/cat-atelier/**", "src/cats/**", "assets/cats.css", "assets/cat-atelier.*", "assets/share/cat-atelier.png"] },
     { "id": "foxfire-maze", "core": true, "paths": ["play/foxfire-maze/**", "src/foxfire/**", "assets/foxfire/**", "assets/foxfire-maze.*", "assets/share/foxfire-maze.png", "vendor/three/**", "scripts/foxfire_font.py"] },
-    { "id": "cannon-crest", "core": true, "paths": ["play/cannon-crest/**", "src/cannon-crest/**", "assets/cannon-crest/**", "assets/cannon-crest.*", "assets/share/cannon-crest.png"] }
+    { "id": "cannon-crest", "core": true, "paths": ["play/cannon-crest/**", "src/cannon-crest/**", "assets/cannon-crest/**", "assets/cannon-crest.*", "assets/share/cannon-crest.png"] },
+    { "id": "wobble-timber", "core": true, "paths": ["play/wobble-timber/**", "src/timber/**", "assets/timber/**", "assets/wobble-timber.*", "assets/share/wobble-timber.png"] }
   ]
 }
