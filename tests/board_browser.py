@@ -9,10 +9,13 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 SHOTS = os.getenv('QA_SHOTS')
 HANGUL = re.compile('[가-힣]')
+SPOTS = re.compile(r'[a-o]\d+')
 # moves: a game in progress. win: a whole game for two that the first side wins. name: what the pages call it.
 GAMES = {
     'gomoku': {'name': ('오목', 'Gomoku'), 'stones': True, 'moves': 'h8 i9 h9 h10 i8 g8', 'win': 'h8 a1 i8 b1 j8 c1 k8 d1 l8'},
     'chess': {'name': ('체스', 'Chess'), 'stones': False, 'moves': 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5', 'win': 'f2f3 e7e5 g2g4 d8h4'},
+    'janggi': {'name': ('장기', 'Janggi'), 'stones': False, 'options': {'setup': [3, 3]}, 'moves': 'h1g3 b10c8 h3e3 b8e8 a4b4 i7h7',
+               'win': 'e2d3 e7f7 i4h4 g7g6 b3e3 e9f8 i1i7 g6h6 i7f7'},
 }
 SIZES = [(320, 568, 16), (390, 844, 16), (768, 1024, 16), (1280, 800, 16), (844, 390, 16), (568, 320, 16), (390, 844, 24), (320, 568, 24)]
 
@@ -57,10 +60,13 @@ class Player:
             if self.touch:
                 self.act('place')
             return
-        self.press(f'[data-spot={move[:2]}]')
-        expect(self.p.locator(f'[data-spot={move[2:4]}]')).to_have_class('free')
-        self.press(f'[data-spot={move[2:4]}]')
-        if move[4:]:
+        if move == 'rest':
+            return self.act('rest')
+        here, there = SPOTS.findall(move)
+        self.press(f'[data-spot={here}]')
+        expect(self.p.locator(f'[data-spot={there}]')).to_have_class('free')
+        self.press(f'[data-spot={there}]')
+        if move != here+there:
             self.press(f'[data-move={move}]')
 
     def moves(self):
@@ -109,7 +115,7 @@ def fits(browser, game, size, lang):
 
     check('setup', False)
     # The largest text on the smallest phone scrolls. Everywhere else the whole table fits.
-    s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()}})
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': GAMES[game].get('options', {}), 'moves': GAMES[game]['moves'].split()}})
     s.go()
     check('play', size != (320, 568, 24))
     s.press('#menu')
@@ -190,7 +196,7 @@ def keys(browser, game):
             walk(move)
             p.keyboard.press(('Enter', 'Space')[i % 2])
         else:
-            for spot in (move[:2], move[2:4]):
+            for spot in SPOTS.findall(move):
                 walk(spot)
                 p.keyboard.press(('Enter', 'Space')[i % 2])
         assert p.locator('[data-spot][tabindex="0"]').count() == 1
@@ -255,7 +261,7 @@ def returning(browser, game):
     assert not HANGUL.search(p.locator('#sheet').inner_text().replace('한국어', ''))
     p.keyboard.press('Escape')
     # Reloading while the computer thinks asks it again.
-    s.store({**s.saved(), 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()[:5]}})
+    s.store({**s.saved(), 'game': {'foe': 2, 'side': 0, 'options': GAMES[game].get('options', {}), 'moves': GAMES[game]['moves'].split()[:5]}})
     p.goto(ORIGIN+f'/play/{game}/')
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 6
@@ -382,6 +388,64 @@ def chess(browser, game):
     s.close()
 
 
+def janggi(browser, game):
+    # Setups, both kinds of pieces, resting, points, facing kings, a third repetition and the turned board.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    label = lambda at: p.locator(f'[data-spot={at}]').get_attribute('aria-label').split(', ')[1]
+    theirs = p.locator('.theirs').inner_text().split(': ')[1]
+    s.press('[data-set=setup][data-value="0"]')
+    s.begin(1)
+    assert [label(at) for at in ('b1', 'c1', 'g1', 'h1')] == ['초 '+n for n in '상마상마']
+    assert [label(at) for at in ('h10', 'g10', 'c10', 'b10')] == ['한 '+n for n in theirs]
+    assert p.locator('#art text').count() == 32
+    s.press('#menu')
+    s.press('#sheet [data-set=mark][data-value="1"]')
+    s.act('close')
+    assert p.locator('#art text').count() == 0
+    s.press('#menu')
+    s.act('fresh')
+    s.act('leave')
+    # Two people: each side has its own setup.
+    s.press('[data-set=foe][data-value="3"]')
+    s.press('[data-set=setup][data-value="2"]')
+    s.press('[data-set=other][data-value="1"]')
+    s.act('start')
+    assert [label(at) for at in ('b1', 'c1', 'g1', 'h1')] == ['초 상', '초 마', '초 마', '초 상']
+    assert [label(at) for at in ('h10', 'g10', 'c10', 'b10')] == ['한 마', '한 상', '한 마', '한 상']
+    s.play('a4a5')
+    s.play('a7a6')
+    s.play('a5a6')
+    assert '71.5' in p.locator('#foe').inner_text() and '72' in p.locator('#mine').inner_text()
+    s.act('rest')
+    expect(p.locator('#hint')).to_have_text('상대가 쉬었어요. 나도 쉬면 점수로 끝나요.')
+    s.act('undo')
+    s.act('rest')
+    s.act('rest')
+    expect(p.locator('#sheet-title')).to_have_text('초가 이겼어요.')
+    expect(p.locator('#sheet')).to_contain_text('두 쪽이 잇달아 쉬었어요. 초 72점, 한 71.5점이에요.')
+    s.act('close')
+    # The third time is marked and explained instead of being offered.
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {'setup': [3, 3]}, 'moves': 'a1a2 a10a9 a2a1 a9a10 a1a2 a10a9 a2a1'.split()}})
+    s.go()
+    s.press('[data-spot=a9]')
+    expect(p.locator('#hint')).to_contain_text('같은 국면이 세 번째')
+    assert not p.locator('[data-spot=a10].free').count()
+    p.keyboard.press('Escape')
+    # Playing Han, the board is turned around.
+    s.press('#menu')
+    s.act('fresh')
+    s.act('leave')
+    s.begin(0, 1)
+    expect(p.locator('#mine.on')).to_be_visible()
+    top, low = (p.locator(f'[data-spot={at}]').bounding_box() for at in ('i1', 'a10'))
+    assert top['x'] < low['x'] and top['y'] < low['y']
+    s.play(s.best())
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert len(s.moves()) == 3
+    s.close()
+
+
 def run(job):
     engine, check, args = job
     with sync_playwright() as w:
@@ -402,7 +466,7 @@ if __name__ == '__main__':
             jobs += [(engine, fits, (game, size, lang)) for size in SIZES for lang in ('ko', 'en')]
             jobs += [(engine, journey, (game, True, 'ko')), (engine, journey, (game, False, 'en'))]
             jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings)]
-            jobs += [(engine, only, (game,)) for only in (chess,) if only.__name__ == game]
+            jobs += [(engine, only, (game,)) for only in (chess, janggi) if only.__name__ == game]
     with ThreadPoolExecutor(4) as pool:
         failed = [line for line in pool.map(run, jobs) if line]
     print('\n'.join(failed) or f'{len(jobs)} parts ok')

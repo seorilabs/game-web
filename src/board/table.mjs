@@ -11,7 +11,7 @@ const save=openSave(id,()=>localStorage,rules,{foe:4,side:3,...view.settings})
 const TWO=3 // The last opponent is a friend on the same device.
 const FOES=[['squirrel',()=>t('다람쥐','Squirrel'),()=>t('쉬움','Easy')],['raccoon',()=>t('너구리','Raccoon'),()=>t('보통','Normal')],
   ['owl',()=>t('올빼미','Owl'),()=>t('어려움','Hard')],['pair',()=>t('둘이 두기','Two players'),()=>t('한 기기로','One device')]]
-const setting=name=>save.settings[name]??({foe:1}[name]??0)
+const setting=name=>save.settings[name]??view.defaults?.(name)??(name==='foe'?1:0)
 const button=(act,text,{cls='',art='',more=''}={})=>`<button type="button" data-act="${act}" class="${cls}" ${more}>${art&&icon(art)}${text}</button>`
 
 document.body.insertAdjacentHTML('afterbegin',lights)
@@ -74,8 +74,8 @@ let cells=[]
 const spotAt=at=>{ const [x,y]=view.place(at); return flip()?[view.size[0]-x,view.size[1]-y]:[x,y] }
 
 function create(){
-  const side=setting('side')
-  begin({foe:setting('foe'),side:setting('foe')===TWO?0:side===2?Math.floor(Math.random()*2):side,options:view.options?.(setting)??{},moves:[]})
+  const two=setting('foe')===TWO,side=two?0:setting('side')===2?Math.floor(Math.random()*2):setting('side')
+  begin({foe:setting('foe'),side,options:view.options?.(setting,side,two)??{},moves:[]})
   save.keep(round)
   render()
 }
@@ -177,7 +177,7 @@ function strip(side){
   const animal=me?'duck':alone()?FOES[foe][0]:'friend',on=!end&&state.turn===side
   const words=[alone()?me?view.side(side):`${FOES[foe][2]()} · ${view.side(side)}`:'']
   if(on) words.push(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')
-  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.filter(Boolean).join(' · ')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side)}</span>`]
+  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.filter(Boolean).join(' · ')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side,setting)}</span>`]
 }
 
 function render(){
@@ -221,12 +221,13 @@ function verdict(){
 function pick(name,value,html,cls=''){ return `<button type="button" class="${cls}" data-set="${name}" data-value="${value}" aria-pressed="${setting(name)===value}">${html}</button>` }
 const score=row=>row.some(Boolean)?t(`${row[0]}승 ${row[1]}무 ${row[2]}패`,`${row[0]}W ${row[1]}D ${row[2]}L`):t('기록 없음','No games yet')
 function choices(){
-  setup.querySelector('.hero').innerHTML=view.hero?`<div class="wood"><svg viewBox="0 0 ${view.size.join(' ')}">${view.draw(replay(rules,{moves:view.hero.split(' ')}),{setting})}</svg></div>`:''
+  const two=setting('foe')===TWO,about={setting,pick,two,side:two?0:setting('side')%2,foe:FOES[setting('foe')][1]()}
+  setup.querySelector('.hero').innerHTML=`<div class="wood"><svg viewBox="0 0 ${view.size.join(' ')}">${view.draw(replay(rules,view.hero(about)),{setting,flip:Boolean(view.flips&&about.side)})}</svg></div>`
   const seen=document.activeElement?.dataset
   el('choices').innerHTML=`<h2>${t('누구와 둘까요?','Who do you want to play?')}</h2>
 <div class="foes">${FOES.map(([animal,name,level],i)=>pick('foe',i,`${face(animal)}<strong>${name()}</strong><small>${level()}${i<TWO?`<br>${score(save.record[i])}`:''}</small>`)).join('')}</div>
-${setting('foe')===TWO?'':`<h2>${t('순서','Order')}</h2><div class="picks">${[0,1].map(i=>pick('side',i,`${view.chip(i)}<span>${view.side(i)}<small>${i?t('나중에','second'):t('먼저','first')}</small></span>`)).join('')}${pick('side',2,t('무작위','Random'))}</div>`}
-${view.choices?.({setting,pick})??''}
+${two?'':`<h2>${t('순서','Order')}</h2><div class="picks">${[0,1].map(i=>pick('side',i,`${view.chip(i,setting)}<span>${view.side(i)}<small>${i?t('나중에','second'):t('먼저','first')}</small></span>`)).join('')}${pick('side',2,t('무작위','Random'))}</div>`}
+${view.choices?.(about)??''}
 <div class="go">${button('start',t('대국 시작','Start game'),{cls:'main'})}</div>`
   if(seen?.set) el('choices').querySelector(`[data-set="${seen.set}"][data-value="${seen.value}"]`)?.focus()
   if(box.parentElement!==setup) setup.append(box)
@@ -235,6 +236,7 @@ ${view.choices?.({setting,pick})??''}
 const PAGES={
   menu:()=>`<h2 id="sheet-title">${t('메뉴','Menu')}</h2>
 ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새 대국','New game')):''}${button('sound',sound?t('소리 끄기','Turn sound off'):t('소리 켜기','Turn sound on'))}
+${view.menu?.({pick})??''}
 <h3>${t('규칙','Rules')}</h3><ul>${view.rules().map(line=>`<li>${line}</li>`).join('')}</ul>
 <p><a href="../../assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
   quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p>${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
@@ -262,7 +264,7 @@ sheet.addEventListener('click',({target})=>{ if(target===sheet) sheet.close() })
 
 const ACTS={
   start:create,again:create,leave,undo,
-  place:()=>move(picked),retry:next,
+  place:()=>move(picked),retry:next,rest:()=>move('rest'),
   resign:()=>open('resign'),
   give:()=>{ const loser=alone()?round.side:state.turn; end={winner:1-loser,reason:'resign'}; finish() },
   fresh:()=>end?leave():open('quit'),

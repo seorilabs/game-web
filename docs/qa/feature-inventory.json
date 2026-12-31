@@ -29,6 +29,7 @@
     { "id": "board-table", "core": true, "paths": ["src/board/*", "assets/board/**"] },
     { "id": "gomoku", "core": true, "paths": ["play/gomoku/**", "src/board/gomoku/**", "assets/gomoku.svg", "assets/share/gomoku.png"] },
     { "id": "chess", "core": true, "paths": ["play/chess/**", "src/board/chess/**", "assets/chess.svg", "assets/share/chess.png"] },
+    { "id": "janggi", "core": true, "paths": ["play/janggi/**", "src/board/janggi/**", "assets/janggi.svg", "assets/share/janggi.png"] },
     { "id": "amberwatch", "core": true, "paths": ["play/amberwatch/**", "src/amberwatch/**", "assets/amberwatch/**", "assets/share/amberwatch.png", "vendor/godot/**"] },
     { "id": "three-kingdoms", "core": true, "paths": ["play/three-kingdoms/**", "src/three-kingdoms/**", "assets/three-kingdoms/**", "assets/share/three-kingdoms.png"] },
     { "id": "debut-closet", "core": true, "paths": ["play/debut-closet/**", "src/closet/**", "assets/closet.css", "assets/closet/**", "assets/debut-closet.*"] },
