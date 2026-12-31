@@ -353,4 +353,4 @@ el('board').addEventListener('keydown',event=>{
 
 const refresh=()=>{ render(); if(page) open(page) }
 if(round) begin(round)
-language(refresh)
+language(()=>{ tell(''); refresh() }) // What was read out before is in the other language.
