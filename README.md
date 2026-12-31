@@ -96,6 +96,7 @@ python3 tests/closet_browser.py
 python3 tests/cats_browser.py
 python3 tests/lizard_browser.py
 python3 tests/foxfire_browser.py
+python3 tests/cannon_crest_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.
@@ -128,3 +129,11 @@ BROWSER=webkit python3 tests/amberwatch_browser.py
 python3 tests/amberwatch_browser.py --errors
 python3 tests/amberwatch_browser.py --campaign
 ```
+
+## 캐논 크레스트
+
+[한국어](https://game.seorilabs.com/ko/play/cannon-crest/)와 [영어](https://game.seorilabs.com/play/cannon-crest/)에서 탱크 6종과 파괴 가능한 전장 5곳으로 바람·각도·파워·딜레이 턴제를 겨루는 포트리스형 턴제 포격 게임이다. 5전 원정 캠페인, 자유 대전(AI 난이도 3단계), 같은 기기 2인 대전(Pass & Play)을 지원한다.
+
+PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 휴대폰은 하단 조작판과 탱크 주변 드래그 조준, 하늘 드래그 시점 이동을 지원한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
+
+개발 서버를 연 뒤 `python3 tests/cannon_crest_browser.py`와 `BROWSER=webkit python3 tests/cannon_crest_browser.py`로 화면, 조작, 언어 전환, 2인 대전과 저장 예외를 검사한다.
