@@ -89,7 +89,7 @@ export default {
     const [from,to]=split(text),name=from&&kind(before.at(from)),taken=after.taken.length>before.taken.length&&kind(after.taken.at(-1))
     return [from?t(`${name} ${from}에서 ${to}`,`${name} ${from} to ${to}`):t('한수쉼','rests'),taken&&t(`${taken} 잡음`,`takes the ${taken}`),after.check&&t('장군','check'),after.called&&t('빅장','kings face each other')].filter(Boolean).join(', ')
   },
-  extra:(state,n)=>`<span class="points">${t(`<b>${score(state.score[n])}</b>점`,`<b>${score(state.score[n])}</b> pts`)}</span>`,
+  extra:(state,n)=>`<span class="points">${`<b>${score(state.score[n])}</b><small>${t('점',' pts')}</small>`}</span>`,
   acts:({state,mine,button})=>button('rest',t('한수쉼','Rest'),{art:'pass',more:mine&&state.list.some(move=>move%129===0)?'':'disabled'}),
   choices:({setting,pick,two,foe})=>{
     const row=(name,title,more='')=>`<div class="line"><h2>${title}</h2>${more}</div><div class="setups">${SETUPS.map((letters,i)=>pick(name,i,`<span aria-hidden="true">${[...letters].map(letter=>small(letter,setting('mark')===1)).join('')}</span><small aria-hidden="true">${setupName(i)}</small><b class="unseen">${setupLong(i)}</b>`)).join('')}</div>`

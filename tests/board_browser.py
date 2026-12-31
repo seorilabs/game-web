@@ -53,6 +53,7 @@ class Player:
         if foe != 3:
             self.press(f'[data-set=side][data-value="{side}"]')
         self.act('start')
+        self.p.wait_for_timeout(500)  # A tap in the same place any sooner is half of a double tap.
 
     def play(self, move):
         if GAMES[self.game]['stones']:
@@ -210,7 +211,8 @@ def keys(browser, game):
     p.keyboard.press('Enter')
     p.locator('#sheet [data-act=leave]').focus()
     p.keyboard.press('Enter')
-    assert p.evaluate('document.activeElement.dataset.act') == 'start'
+    assert p.evaluate('document.activeElement.matches("[data-set=foe][aria-pressed=true]")')
+    p.locator('[data-act=start]').focus()
     p.keyboard.press('Enter')
     assert p.evaluate(on_board)
     columns = p.evaluate('i=>[...document.querySelectorAll("[data-spot]")].findIndex(e=>e.offsetTop>document.querySelector("[data-spot]").offsetTop)', 0)
@@ -383,6 +385,57 @@ def settings(browser, game):
     s.close()
 
 
+def senses(browser, game):
+    # Large text, a screen reader's live region, reduced motion, and buttons that hold still while the computer moves.
+    first = GAMES[game]['moves'].split()[0]
+    for lang in ('ko', 'en'):
+        s = Player(browser, game, lang)
+        p = s.p
+        p.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='24px');Storage.prototype.setItem=()=>{throw Error('full')}")
+        s.context.route('**/src/board/brain.mjs', lambda route: route.abort())
+        s.go()
+        s.begin(1)
+        s.play(first)
+        expect(p.locator('[data-act=retry]')).to_be_visible()
+        expect(p.locator('#news')).to_contain_text(re.compile('컴퓨터가 답하지 못했어요|No answer came'))
+        assert p.evaluate('document.documentElement.scrollHeight<=innerHeight'), lang
+        s.press('#menu')
+        s.act('fresh')
+        s.act('leave')
+        assert p.evaluate('(r=>r.top>=0&&r.bottom<=innerHeight)(document.activeElement.getBoundingClientRect())')
+        s.close()
+    s = Player(browser, game, 'ko', size=(568, 320)).go()
+    p = s.p
+    s.begin(2)
+    s.play(first)
+    expect(p.locator('#foe .dots')).to_be_visible()
+    assert p.evaluate('document.getAnimations().length') == 0
+    s.press('#menu')
+    p.evaluate('document.querySelector("#sheet").scrollTop=200')
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert p.evaluate('document.querySelector("#sheet").scrollTop') == 200
+    p.keyboard.press('Escape')
+    expect(p.locator('#sheet')).not_to_be_visible()
+    s.play(s.best())
+    p.locator('[data-act=resign]').hover()
+    p.mouse.down()
+    expect(p.locator('#mine.on')).to_be_visible()
+    p.mouse.up()
+    expect(p.locator('#sheet[data-page=resign]')).to_be_visible()
+    # Pressing twice still shows the result, and the last move is named on the board.
+    p.locator('[data-act=give]').dblclick()
+    expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+    assert s.saved()['record'][2] == [0, 0, 1]
+    expect(p.locator('#news')).to_contain_text('올빼미가 이겼어요. 내가 기권했어요.')
+    assert '전적' in p.evaluate('document.querySelector("#sheet").getAttribute("aria-describedby").split(" ").map(id=>document.getElementById(id).textContent).join(" ")')
+    assert p.locator('[data-spot][aria-label$="마지막 수"]').count() == 1
+    # A double click on Start is not a move.
+    s.act('leave')
+    p.locator('[data-act=start]').dblclick()
+    assert s.moves() == []
+    s.close()
+
+
 def gomoku(browser, game):
     # The computer wins while the visitor is being asked about resigning: one loss, for the reason it really ended.
     s = Player(browser, game, 'ko', touch=True).go()
@@ -395,6 +448,17 @@ def gomoku(browser, game):
     p.wait_for_function('!document.querySelector("#sheet").open')
     expect(p.locator('#sheet[data-page=end]')).to_contain_text('다섯 개를 먼저')
     assert s.saved()['record'][2] == [0, 0, 1]
+    expect(p.locator('#news')).to_contain_text('올빼미가 이겼어요. 다섯 개를 먼저')
+    # With the keyboard on a button that goes away, the focus moves to the board.
+    for button in ('undo', 'resign'):
+        s.store({'settings': {}, 'record': [], 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': 'a1 h8 c2 i8 e1 j8 g2 k8'.split()}})
+        s.go()
+        s.play('o15')
+        p.locator(f'[data-act={button}]').focus()
+        p.wait_for_function('document.activeElement.matches("#cells button")')
+        expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+        p.keyboard.press('Escape')
+        p.wait_for_function('document.activeElement.matches("#cells button")')
     # A spot that was only picked is not a stone.
     s.act('again')
     s.press('[data-spot=h8]')
@@ -417,16 +481,19 @@ def chess(browser, game):
     expect(p.locator('#hint')).to_have_text('이 말은 지금 움직일 수 없어요.')
     p.keyboard.press('Escape')
     expect(p.locator('#hint')).to_have_text('옮길 말을 누르세요.')
+    p.locator('[data-spot=e2]').dblclick()
+    assert p.locator('#cells .free').count() == 2
+    p.keyboard.press('Escape')
     for move in 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1'.split():
         s.play(move)
-    assert [p.locator(f'[data-spot={at}]').get_attribute('aria-label') for at in ('f1', 'g1', 'h1')] == ['f1, 백 룩', 'g1, 백 킹', 'h1, 빈칸']
+    assert [p.locator(f'[data-spot={at}]').get_attribute('aria-label') for at in ('f1', 'g1', 'h1')] == ['f1, 백 룩', 'g1, 백 킹, 마지막 수', 'h1, 빈칸']
     s.act('undo')
     assert p.locator('[data-spot=h1]').get_attribute('aria-label') == 'h1, 백 룩'
     s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()}})
     s.go()
     expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +5')
     s.play('b7a8n')
-    expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트')
+    expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트, 마지막 수')
     assert p.evaluate('document.activeElement.matches("#cells button")')
     s.play('d8a8')
     for move in 'e2e4 e7e6 d1h5 a8b8'.split():
@@ -525,7 +592,7 @@ if __name__ == '__main__':
         for game in sys.argv[1:] or GAMES:
             jobs += [(engine, fits, (game, size, lang)) for size in SIZES for lang in ('ko', 'en')]
             jobs += [(engine, journey, (game, True, 'ko')), (engine, journey, (game, False, 'en'))]
-            jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings)]
+            jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings, senses)]
             jobs += [(engine, only, (game,)) for only in (gomoku, chess, janggi) if only.__name__ == game]
     with ThreadPoolExecutor(4) as pool:
         failed = [line for line in pool.map(run, jobs) if line]
