@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# This repository is public. The organization's self-hosted runners refuse public
+# repositories, and a job asking for them waits forever instead of failing.
 jobs:
   test:
-    runs-on: seorilabs-x64
+    runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +30,7 @@ jobs:
   package:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: seorilabs-x64
+    runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +47,7 @@ jobs:
 
   publish:
     needs: package
-    runs-on: seorilabs-x64
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read

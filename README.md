@@ -40,6 +40,21 @@
 
 `src/board/`의 `table.mjs`가 화면과 입력, `save.mjs`가 저장, `brain.mjs`가 컴퓨터의 계산(Web Worker)을 맡는다. 게임마다 하위 폴더에 화면을 모르는 규칙 `rules.mjs`, 수를 고르는 `engine.mjs`, 그림과 말 `view.mjs`를 둔다. 체스와 장기의 수 읽기는 `search.mjs`가 맡는다. 저장한 판은 둔 수의 목록이고 열 때 규칙으로 다시 두어 확인하므로, 규칙을 바꾸면 하던 판이 버려질 수 있다. 규칙이나 엔진을 고치면 `node tests/board_match.mjs <게임>`으로 높은 단계가 바로 아래 단계를 65% 이상 이기고 2초 안에 두는지 확인한다.
 
+## 여우불 미궁
+
+[여우불 미궁](https://game.seorilabs.com/ko/play/foxfire-maze/)은 등불을 든 여우의 눈으로 지하 미로 다섯 층을 걷는 3D 게임이다. 층마다 열쇠를 찾아 문을 열고 내려간다. 보석은 100점, 동전은 10점, 보물 상자는 50점부터 200점까지이며 상자에서 하트가 나오기도 한다. 함정은 가시 바닥, 금 간 바닥, 화살 석상, 구르는 바위 네 가지이고 모두 다치게 하기 전에 움직임과 빛, 소리로 알린다. 하트 세 개를 잃으면 끝나고, 다섯째 층의 문 너머에서 여우불 왕관을 찾으면 성공이다.
+
+1인칭 슈팅 게임처럼 자유롭게 움직인다. 키보드는 ↑↓(W, S)로 걷고 ←→로 누르는 동안 돌고 A, D로 옆걸음하며, X는 뒤돌기, M은 지도, P와 Esc는 멈춤이다. 화면을 누르면 마우스로 둘러본다. 휴대폰에서는 왼손 엄지를 대고 밀면 그쪽으로 걷고 오른손 엄지로 밀면 둘러본다. 한 손으로 할 때는 아래 단추를 쓰며, ↑ 단추를 누른 채 옆으로 밀면 걸으면서 돈다. 벽에 비스듬히 닿으면 벽을 따라 미끄러진다. 층마다 처음 상태를 `seori:foxfire:v1`에 저장해 이어 할 수 있다. 미로는 시드로 만들므로 `src/foxfire/maze.mjs`의 생성 순서를 바꾸면 저장해 둔 판의 층 모양이 달라진다.
+
+규칙(`maze.mjs`, `rules.mjs`)은 화면 없이 1초에 60번 계산하고, `scene.mjs`가 그 상태를 읽어 그린다. 3D는 three.js 0.188.0(MIT)에서 쓰는 이름만 `vendor/three/entry.mjs`에 적어 `assets/foxfire/three.mjs` 하나로 묶었다. 쓰는 이름을 늘리면 빈 폴더에 `three@0.188.0`과 `esbuild`를 설치하고 그 폴더에 entry.mjs를 복사해 다시 묶는다.
+
+```sh
+npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
+  --banner:js='/* three.js 0.188.0, MIT, https://threejs.org. License: three-license.txt */' --outfile=three.mjs
+```
+
+글꼴은 도현체(SIL OFL 1.1)에서 게임에 나오는 글자만 담았다. 새 글자를 쓰면 `tests/foxfire.test.mjs`가 실패하므로, `fonttools`와 `brotli`가 있는 Python으로 `python3 scripts/foxfire_font.py DoHyeon-Regular.ttf`를 다시 실행한다. 표지와 공유 그림은 게임의 모형을 세워 놓고 찍은 화면이라 `scripts/share.py`로 만들지 않는다.
+
 ## 데뷔 옷장
 
 [데뷔 옷장](https://game.seorilabs.com/ko/play/debut-closet/)에서는 솔로부터 5인조까지 여러 팀을 꾸민다. ‘내 작업실’에서 ‘새 인물 만들기’를 누르면 이전 팀을 남겨 두고 새 솔로가 데뷔한다. ‘인물’에서 멤버나 그룹 이름을 검색해 다른 팀에 복사하거나 솔로로 따로 꾸민다. 보관하는 그룹 수에는 따로 제한이 없고 브라우저의 저장 공간에 따라 달라진다. 옷장 40벌과 미션 스탬프는 모든 팀이 함께 쓴다.
@@ -76,7 +91,7 @@
 
 ## 방문 통계
 
-페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻는다. 보드게임은 상대를 고르는 화면과 대국 중 메뉴에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
+페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻고, 여우불 미궁은 멈춤 창 안에서 묻는다. 보드게임은 상대를 고르는 화면과 대국 중 메뉴에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
 
 ## 개발과 검증
 
@@ -93,6 +108,8 @@ python3 tests/board_browser.py
 python3 tests/closet_browser.py
 python3 tests/cats_browser.py
 python3 tests/lizard_browser.py
+python3 tests/foxfire_browser.py
+python3 tests/cannon_crest_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.
@@ -125,3 +142,11 @@ BROWSER=webkit python3 tests/amberwatch_browser.py
 python3 tests/amberwatch_browser.py --errors
 python3 tests/amberwatch_browser.py --campaign
 ```
+
+## 캐논 크레스트
+
+[한국어](https://game.seorilabs.com/ko/play/cannon-crest/)와 [영어](https://game.seorilabs.com/play/cannon-crest/)에서 탱크 6종과 파괴 가능한 전장 5곳으로 바람·각도·파워·딜레이 턴제를 겨루는 포트리스형 턴제 포격 게임이다. 5전 원정 캠페인, 자유 대전(AI 난이도 3단계), 같은 기기 2인 대전(Pass & Play)을 지원한다.
+
+PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 휴대폰은 하단 조작판과 탱크 주변 드래그 조준, 하늘 드래그 시점 이동을 지원한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
+
+개발 서버를 연 뒤 `python3 tests/cannon_crest_browser.py`와 `BROWSER=webkit python3 tests/cannon_crest_browser.py`로 화면, 조작, 언어 전환, 2인 대전과 저장 예외를 검사한다.

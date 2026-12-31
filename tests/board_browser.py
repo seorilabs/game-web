@@ -34,16 +34,25 @@ class Player:
     def go(self):
         self.p.goto(self.url)
         self.p.locator('#play:not([hidden]) #board, #choices [data-act=start]').first.wait_for()
+        self.p.wait_for_function('performance.now()>600')  # The board does not take a press any sooner.
         return self
 
-    def twice(self, selector, times=2):
+    def near(self, selector, below):
+        # A press that just misses, and then the one that was meant.
+        box = self.p.locator(selector).last.bounding_box()
+        x, y, h, miss = box['x']+box['width']/2, box['y'], box['height'], 18 if self.touch else 8  # A finger reaches further.
+        for at in ((y+h+miss, y+h-8) if below else (y-miss, y+8)):
+            self.p.touchscreen.tap(x, at) if self.touch else self.p.mouse.click(x, at)
+            self.p.wait_for_timeout(100)
+
+    def twice(self, selector):
         # Quick presses in one place, whatever is there by the second.
         box = self.p.locator(selector).last.bounding_box()
-        for _ in range(times):
+        for _ in range(2):
             at = box['x']+box['width']/2, box['y']+box['height']/2
             self.p.touchscreen.tap(*at) if self.touch else self.p.mouse.click(*at)
-            self.p.wait_for_timeout(150)
-        self.p.wait_for_timeout(450)
+            self.p.wait_for_timeout(80)
+        self.p.wait_for_timeout(520)
 
     def saved(self):
         return json.loads(self.p.evaluate('k=>localStorage.getItem(k)', self.key) or 'null')
@@ -362,8 +371,9 @@ def trouble(browser, game):
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 2
     mode[0] = 'silent'
-    p.reload()
+    s.go()
     p.clock.install()
+    p.clock.run_for(700)  # This clock starts again from zero.
     s.play(s.best())
     p.clock.fast_forward(9000)
     expect(p.locator('#foe .dots')).to_be_visible()
@@ -468,14 +478,57 @@ def senses(browser, game):
     assert p.locator('#art :is(.drop,.slide)').count() == 1
     expect(p.locator('#mine.on')).to_be_visible()
     for button in ('[data-act=resign]', '#menu'):
-        s.twice(button, 3)
+        s.twice(button)
         expect(p.locator('#sheet')).to_be_visible()
+        # Dragging from inside the window to outside it, or back in, is not pressing outside.
+        for start, stop in ((None, (5, 795)), ((5, 795), None)):
+            box = p.locator('#sheet button').last.bounding_box()
+            inside = (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+            p.mouse.move(*(start or inside))
+            p.mouse.down()
+            p.mouse.move(*(stop or inside), steps=4)
+            p.mouse.up()
+            p.wait_for_timeout(100)
+            expect(p.locator('#sheet')).to_be_visible()
         p.mouse.click(5, 795)
         expect(p.locator('#sheet')).not_to_be_visible()
         p.locator(button).click()
         p.keyboard.press('Escape')
         expect(p.locator('#sheet')).not_to_be_visible()
         p.wait_for_function('b=>document.activeElement.matches(b+",#cells button")', arg=button, timeout=1500)
+    s.close()
+    # Only what has just appeared is protected. A press right after one that missed counts, and so does a press after waiting.
+    for touch in (False, True):
+        s = Player(browser, game, 'ko', touch=touch).go()
+        p = s.p
+        s.press('[data-set=foe][data-value="3"]')
+        s.act('start') if touch else s.near('[data-act=start]', below=False)  # A finger that near an opponent picks that one.
+        expect(p.locator('#play')).to_be_visible()
+        p.wait_for_timeout(650)
+        s.store({**s.saved(), 'game': {'foe': 3, 'side': 0, 'options': s.saved()['game']['options'], 'moves': GAMES[game]['moves'].split()[:2]}})
+        s.go()
+        s.near('#acts [data-act=undo]', below=True)
+        assert len(s.moves()) == 1
+        # The result has its own first button, whatever window it takes the place of.
+        s.act('resign')
+        p.evaluate('document.querySelector("[data-act=give]").click();document.querySelector("#menu").onclick()')
+        assert p.locator('#sheet[data-page=menu]').count()
+        expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+        assert p.evaluate('document.activeElement.dataset.act') == 'again'
+        s.close()
+    # The second half of a double press on the way in is not a move, and a key held down is one press.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()[:2]}})
+    p.add_init_script('''new MutationObserver((_,o)=>{const it=document.querySelector('#cells .free')??document.querySelector('#cells button:last-child');if(it){o.disconnect();it.click();window.early=performance.now()<600}}).observe(document,{childList:true,subtree:true})''')
+    s.go()
+    assert not p.evaluate('window.early') or len(s.moves()) == 2 and not p.locator('#cells [aria-label*="골랐어요"]').count()
+    p.locator('#acts [data-act=resign]').focus()
+    p.keyboard.down('Enter')
+    p.wait_for_timeout(700)
+    p.keyboard.down('Enter')
+    expect(p.locator('#sheet[data-page=resign]')).to_be_visible()
+    p.keyboard.up('Enter')
     s.close()
     # Pressed twice, a button does what it does when pressed once. The second press never reaches what is behind it.
     for touch, size in ((False, (1280, 800)), (True, (390, 844)), (True, (320, 568))):
@@ -529,9 +582,24 @@ def gomoku(browser, game):
         s.p.wait_for_timeout(120)
     assert s.p.locator('#cells [aria-label*="골랐어요"]').get_attribute('data-spot') == 'i8'
     s.close()
+    # Pressing one spot again and again while the computer thinks is not lost once it is your turn.
+    s = Player(browser, game, 'ko').go()
+    s.begin(2)
+    s.play('h8')
+    s.p.wait_for_timeout(650)
+    for _ in range(30):
+        s.p.locator('[data-spot=a1]').click()
+        s.p.wait_for_timeout(250)
+        if len(s.moves()) > 2:
+            break
+    assert s.moves()[2] == 'a1'
+    s.close()
     # The computer wins while the visitor is being asked about resigning: one loss, for the reason it really ended.
-    s = Player(browser, game, 'ko', touch=True).go()
+    s = Player(browser, game, 'ko', touch=True)
     p = s.p
+    # The computer takes its time, so the question is open before it wins.
+    p.add_init_script('const post=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m){setTimeout(()=>post.call(this,m),1500)}')
+    s.go()
     s.store({'settings': {}, 'record': [], 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': 'a1 h8 c2 i8 e1 j8 g2 k8'.split()}})
     s.go()
     s.play('o15')
@@ -563,6 +631,7 @@ def gomoku(browser, game):
 
 
 # Fourteen pieces taken by White and twelve by Black. After the last move Black is to think.
+PROMOTE = 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()  # Next, b7 takes a8.
 TAKEN = ('b1c3 c7c6 h2h3 b7b5 c3b5 c6b5 e2e4 e7e5 g1e2 g8f6 h3h4 f6e4 b2b3 e4f2 a2a4 f2h1 a4b5 d8h4 g2g3 h1g3 a1a7 g3e2 e1e2 a8a7 '
          'c2c3 h4b4 c3b4 f8b4 b5b6 b4d2 b6a7 d2c1 d1c1 d7d6 a7b8b f7f5 b8d6 e5e4 c1c8 e8f7 c8f5 f7e8 f5e4 e8d7 e4h7 d7d6 h7g7').split()
 
@@ -571,18 +640,30 @@ def crowded(browser, game):
     # However many pieces were taken, each player's strip stays one row high and nothing runs over anything else.
     look = """()=>{const tall=e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)
       return {over:[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth],bad:['#foe','#mine'].flatMap(id=>{
-        const strip=document.querySelector(id),box=strip.getBoundingClientRect(),kids=[...strip.children].map(e=>e.getBoundingClientRect()),pile=[...strip.querySelectorAll('.pile svg')].map(e=>e.getBoundingClientRect()),taken=strip.querySelector('.taken').getBoundingClientRect()
-        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>taken.right+.5))&&id+' pile',pile.length&&(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)-Math.max(...pile.map(k=>k.right))>9*parseFloat(getComputedStyle(document.documentElement).fontSize)/16&&id+' gap'].filter(Boolean)})}}"""
+        const strip=document.querySelector(id),box=strip.getBoundingClientRect(),kids=[...strip.children].map(e=>e.getBoundingClientRect()),pile=[...strip.querySelectorAll('.pile svg')].map(e=>e.getBoundingClientRect()),taken=strip.querySelector('.taken')?.getBoundingClientRect()
+        if(!taken) return []
+        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)+.5))&&id+' pile',pile.length&&(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)-Math.max(...pile.map(k=>k.right))>9*parseFloat(getComputedStyle(document.documentElement).fontSize)/16&&id+' gap'].filter(Boolean)})}}"""
     for lang in ('ko', 'en'):
-        for w, h, px in ((320, 568, 16), (360, 740, 16), (390, 844, 16), (390, 844, 24), (412, 915, 16), (568, 320, 16), (640, 400, 24), (844, 390, 16), (768, 1024, 16), (1280, 800, 16)):
+        for w, h, px in ((320, 568, 16), (320, 568, 24), (340, 740, 24), (360, 740, 24), (360, 740, 16), (390, 844, 16), (390, 844, 24), (412, 915, 16), (568, 320, 16), (640, 400, 24), (844, 390, 16), (768, 1024, 16), (1280, 800, 16)):
             s = Player(browser, game, lang, size=(w, h))
             s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
+            s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))  # The computer stays thinking.
             s.go()
-            for count in (12, 30, 46, 47):
-                s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {}, 'moves': TAKEN[:count]}})
-                s.go()
-                seen = s.p.evaluate(look)
-                assert seen == {'over': [min(seen['over'][0], 0), 0], 'bad': []}, (lang, w, h, px, count, seen)
+            large = px == 24 and w < 390  # There the page may scroll down.
+            for foe in (0, 1, 2) if large else (1,):
+                for moves in ('e2e4 d7d5 g1f3 d5e4'.split(), 'e2e4 d7d5 e4d5'.split(), TAKEN[:12], TAKEN[:30], TAKEN[:46], TAKEN[:47]):
+                    s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {}, 'moves': moves}})
+                    s.go()
+                    seen = s.p.evaluate(look)
+                    assert (large or seen['over'][0] <= 0) and seen['over'][1] == 0 and not seen['bad'], (lang, w, h, px, foe, len(moves), seen)
+            # All four choices of a promotion are whole, two by two where there is room.
+            s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': PROMOTE}})
+            s.go()
+            s.press('[data-spot=b7]')
+            s.press('[data-spot=a8]')
+            cut, rows = s.p.evaluate('''()=>{const box=document.querySelector('#sheet').getBoundingClientRect(),all=[...document.querySelectorAll('#sheet [data-move]')],at=all.map(e=>e.getBoundingClientRect())
+              return [all.filter((e,i)=>at[i].left<box.left+8||at[i].right>box.right-8||e.scrollWidth>e.clientWidth+1).length,new Set(at.map(r=>r.top)).size]}''')
+            assert not cut and rows in ((2, 4) if px == 24 else (2,)), (lang, w, h, px, cut, rows)
             s.close()
 
 
@@ -608,7 +689,7 @@ def chess(browser, game):
     expect(p.locator('#news')).to_contain_text('킹 e1에서 g1, 캐슬링')
     s.act('undo')
     assert p.locator('[data-spot=h1]').get_attribute('aria-label') == 'h1, 백 룩'
-    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()}})
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': PROMOTE}})
     s.go()
     expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +5')
     s.press('[data-spot=b7]')

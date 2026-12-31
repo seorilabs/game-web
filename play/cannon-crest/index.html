@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3b93dc">
+<title data-en="Cannon Crest - Turn-Based Artillery Game | Seori Arcade">캐논 크레스트 - 턴제 포격 탱크 게임 | Seori Arcade</title>
+<meta name="description" content="바람과 각도, 파워를 계산해 지형을 부수고 상대를 떨어뜨리는 포트리스형 무료 턴제 포격 게임. 개성 있는 탱크 6종과 파괴 가능한 전장 5곳에서 원정과 2인 대전을 즐기세요." data-en="Master wind, angle and power to blast destructible cliffs and score bungee KOs. Pick from six tanks across five stages in campaign, AI skirmish or 2P versus.">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/cannon-crest/game.css">
+</head>
+<body>
+<main id="board">
+  <div class="arena">
+    <canvas id="view" tabindex="0"></canvas>
+    <div id="top-hud" hidden>
+      <div class="hud-chip turn-chip" id="turn-strip" aria-live="polite"></div>
+      <div class="hud-chip wind-chip" id="wind-box">
+        <span class="wind-lbl" data-en="WIND">바람</span>
+        <div class="wind-val"><span id="wind-arrow">→</span><span id="wind-num">0</span></div>
+        <div class="wind-bar"><div id="wind-fill"></div></div>
+      </div>
+      <div class="hud-right">
+        <div class="hud-chip stage-chip" id="stage-box">
+          <span id="stage-name"></span>
+          <small id="stage-meta"></small>
+        </div>
+        <button class="hud-chip icon-chip" id="scout-btn" type="button" aria-pressed="false">🔭</button>
+        <button class="hud-chip icon-chip" id="pause-btn" type="button">☰</button>
+      </div>
+    </div>
+    <p id="banner-status" role="status" aria-live="polite"></p>
+  </div>
+
+  <section id="deck" hidden></section>
+
+  <section id="title-screen">
+    <header class="title-bar">
+      <a class="brand" href="../../"><span aria-hidden="true">‹</span> Seori Arcade</a>
+      <button id="language" type="button" lang="en" data-en="한국어">English</button>
+    </header>
+    <div class="title-body">
+      <div class="hero-head">
+        <h1 data-en="Cannon Crest">캐논 크레스트</h1>
+        <p class="lead" data-en="Read the wind, carve the cliffs, and send rivals plunging in turn-based artillery duels.">바람과 각도를 읽어 땅을 부수고 상대를 떨어뜨리는 턴제 포격전</p>
+      </div>
+      <div class="title-panel" id="title-panel"></div>
+      <p class="how-bar" id="how-bar"></p>
+    </div>
+  </section>
+</main>
+
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="modal-inner" id="modal-body"></div>
+  <div id="privacy"></div>
+</dialog>
+
+<script type="module" src="../../src/cannon-crest/game.mjs"></script>
+</body>
+</html>
