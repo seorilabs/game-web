@@ -1,6 +1,6 @@
 // Rigid boxes on a table at y=0: soft contacts solved in small substeps, so a tall stack stands still.
 // Everything lives in flat arrays because a full tower solves about 500 contact points many times per step.
-const SUB=6,MARGIN=.04,SLOP=.002,PUSH=6,ROUND=.05,B=22,P=26,REST=.6
+const SUB=6,MARGIN=.04,SLOP=.002,PUSH=6,ROUND=.05,B=22,P=26,REST=.6,EASE=.15
 // A body: v 0-2, w 3-5, moved 6-8, turned 9-11, 1/mass 12, inverse inertia 13-21.
 // A point: arm a 0-2, arm b 3-5, normal 6-8, side 9-11, side 12-14, gap 15, masses 16-18, impulses 19-21, friction 22, place 23-25.
 let S=new Float64Array(64*B),now=new Float64Array(1200*P),old=new Float64Array(1200*P)
@@ -11,7 +11,7 @@ const C=new Float64Array(9),D=new Float64Array(9),t=new Float64Array(3),hit=new 
 
 export function solid(p,yaw,half,friction){
   const [x,y,z]=half,m=8*x*y*z
-  const b={p:[...p],q:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],v:[0,0,0],w:[0,0,0],half,friction,mass:m,
+  const b={p:[...p],q:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],v:[0,0,0],w:[0,0,0],half,friction,mass:m,load:0,
     lean:[3/(m*(y*y+z*z)),3/(m*(x*x+z*z)),3/(m*(x*x+y*y))],R:new Float64Array(9),reach:[0,0,0]}
   turn(b)
   return b
@@ -256,6 +256,12 @@ export function step(bodies,{gravity=36,dt=1/60,damp=2.5,rub=REST,held=null,hand
     solve(h,true,om/a1,a2*a3,a3)
     for(const b of bodies) for(let k=0,i=b.at;k<6;k++) S[i+6+k]+=S[i+k]*h
     solve(h,false,0,1,0)
+  }
+  // How much lies on each body, in times its own weight. Smoothed, because single steps jump.
+  for(const b of bodies) b.load*=1-EASE
+  for(let c=0,i=0;c<count;c++,i+=P){
+    const force=now[i+19]*now[i+7]/h,below=ends[c*2+(force>0?0:1)]/B-1
+    if(below>=0) bodies[below].load+=Math.abs(force)/(bodies[below].mass*gravity)*EASE
   }
   for(const b of bodies){
     const i=b.at,q=b.q,[x,y,z,w]=q,a=S[i+9],c=S[i+10],e=S[i+11]

@@ -198,6 +198,34 @@ test('timber AC-2 the gauge can tell before a pull what a block would do',async(
   assert.ok(R.danger(T)<.4,'standing');assert.ok(R.danger(T,at(T,5,1))>.9,'the last middle block');assert.ok(R.danger(T,at(T,2,1))<.4,'a safe one')
 })
 
+test('timber AC-2 the gauge counts how a tight block drags the tower over a narrow floor',async()=>{
+  const R=await rules()
+  // Floors 2 and 4 stand on their middle block, which is narrow in the direction floor 9 is pulled.
+  const build=grip=>{
+    const T=R.create(dice()),b=at(T,8,1)
+    T.blocks=T.blocks.filter(o=>o.level!==1&&o.level!==3||o.slot===1)
+    Object.assign(b,{grip,friction:[.12,.24,.4][grip]})
+    T.awake=true
+    run(R,T,600,()=>!T.awake)
+    assert.equal(T.phase,'pick')
+    return [T,b]
+  }
+  const [loose,a]=build(0),[tight,b]=build(2)
+  assert.ok(R.danger(loose,a)<.6,String(R.danger(loose,a)));assert.ok(R.danger(tight,b)>=.75,String(R.danger(tight,b)))
+  // Without a block in mind both towers are the same.
+  assert.ok(Math.abs(R.danger(loose)-R.danger(tight))<.05)
+  const hand={speed:1.56,side:i=>.11*Math.sin(i*.17)+.05*Math.sin(i*.41)}
+  assert.equal(pull(R,loose,a,hand),'carry');assert.equal(pull(R,tight,b,hand),'fall')
+})
+
+test('timber AC-3 the page can tell when a pull no longer stops',async()=>{
+  const R=await rules(),T=R.create(dice()),b=at(T,5,1)
+  assert.equal(R.past(T),false);R.grab(T,b,1)
+  let seen=0
+  for(let i=1;i<400&&T.phase==='pull';i++){ if(!R.past(T)) seen=i;R.drag(T,Math.min(3.6,i*.026),0);R.tick(T) }
+  assert.ok(seen>45&&seen<65,String(seen));assert.equal(R.past(T),false)
+})
+
 test('timber AC-2 fallen blocks come to rest instead of freezing in the air',async()=>{
   const R=await rules()
   for(const [seed,level] of [[7,6],[21,3],[33,8]]){

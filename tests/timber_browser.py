@@ -313,6 +313,19 @@ def warned(new):
     s.wait_for_function('document.querySelector("#board").dataset.awake==="false"')
     assert (state(s)['phase'], state(s)['moved']) == ('pick', '1')
 
+    # A screen reader hears the block and its risk together.
+    news = s.locator('[aria-live=polite][aria-atomic=true]')
+    assert 'Floor 6' in news.inner_text() and gauge(s) in news.inner_text(), news.inner_text()
+
+    # Past the middle the hand finishes the pull, and the button no longer offers to stop it.
+    floor(s, 2, 1)
+    seen = s.evaluate('''()=>new Promise(done=>{const b=document.querySelector('#board'),seen=[];b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
+      ;(function look(){const p=document.querySelector('[data-do=pull]');if(b.dataset.phase!=='pull') return done(seen)
+        const now=[p.disabled,document.querySelector('#hint').innerText].join('|');if(seen.at(-1)!==now) seen.push(now);requestAnimationFrame(look)})()})''')
+    assert [x.split('.')[0] for x in seen] == ['false|Pull straight and slowly', 'true|More than halfway out'], seen
+    assert until(s, 'carry')['phase'] == 'carry'
+    assert 'free place' in s.locator('#hint').inner_text()
+
     # Pulled from close up, the block and its places are on the screen; the closer view comes back afterwards.
     z = new(**PHONE)
     z.goto(ORIGIN+PAGE)

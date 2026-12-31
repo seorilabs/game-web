@@ -13,9 +13,10 @@ export const player=(n,t)=>t(`${n+1}번`,`Player ${n+1}`)
 export const SIDES=[['왼쪽','Left'],['가운데','Middle'],['오른쪽','Right']]
 export const DEPTHS=[['뒤쪽','Back'],['가운데','Middle'],['앞쪽','Front']]
 
-export function hint({phase,picked,why,players,turn,moved,first},t){
+export function hint({phase,late,picked,why,players,turn,moved,first},t){
   const who=players>1?player(turn,t)+t(' 차례. ',': '):''
-  if(phase==='pull') return t('곧게 천천히 끌어요. 옆으로 흔들리면 탑도 흔들려요.','Pull straight and slowly. A shaky hand shakes the tower.')
+  if(phase==='pull') return late?t('절반 넘게 나왔어요. 이제 손이 마저 빼요.','More than halfway out. The hand finishes the pull.')
+    : t('곧게 천천히 끌어요. 옆으로 흔들리면 탑도 흔들려요.','Pull straight and slowly. A shaky hand shakes the tower.')
   if(phase==='carry') return t('맨 위 빈자리를 눌러 올리세요.','Choose a free place on top.')
   if(phase==='settle') return t('탑이 멈추기를 기다려요…','Waiting for the tower to settle…')
   if(phase==='fall') return t('앗!','Oh no!')

@@ -10,7 +10,7 @@ const board=el('board'),canvas=board.firstChild,free=el('free'),foot=el('foot'),
 const draw=view(canvas),score=records('wobble-timber'),sound=sounds()
 const calm=matchMedia('(prefers-reduced-motion: reduce)')
 // How a round looks from outside the rules: who plays, which block is chosen and where the camera is.
-let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,record=false,shown='',named='',close=null,frame=0,last=0,owed=0,cam
+let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,late=false,record=false,shown='',named='',close=null,frame=0,last=0,owed=0,cam
 // The tower seen over a corner, so both kinds of ends and all three places on top show side by side.
 const CORNER=.86,VIEW={yaw:CORNER,pitch:.27,zoom:1,high:4,x:0,z:0,wide:4.7}
 const want={...VIEW,tall:7.2},now={...want}
@@ -52,17 +52,16 @@ function aimCamera(){
   cam=camera({...place,...now})
   return moving
 }
-// Steps back until the fallen blocks fit; one that rolled far away may stay outside.
+const corners=b=>[0,1,2,3,4,5,6,7].map(c=>b.p.map((v,k)=>[1,2,4].reduce((s,bit,a)=>s+b.R[k*3+a]*R.HALF[a]*(c&bit?1:-1),v)))
+// Steps back until the fallen blocks fit; only one that rolled far away may stay outside.
 function frameAll(place){
-  const n=T.blocks.length
-  let x=0,z=0,high=3
-  for(const b of T.blocks){ x+=b.p[0]/n;z+=b.p[2]/n;high=Math.max(high,b.p[1]+.3) }
-  Object.assign(want,{x,z,zoom:1,tall:high,wide:VIEW.wide})
-  const {left,right,top,bottom}=free.getBoundingClientRect()
+  const middle=k=>{ const at=T.blocks.map(b=>b.p[k]);return (Math.min(...at)+Math.max(...at))/2 }
+  Object.assign(want,{x:middle(0),z:middle(2),zoom:1,tall:Math.max(1,...T.blocks.map(b=>b.p[1])),wide:VIEW.wide})
+  const {left,right,top,bottom}=free.getBoundingClientRect(),all=T.blocks.map(corners)
   for(;want.wide<30;want.wide*=1.1){
     const c=camera({...place,...want})
-    const out=T.blocks.filter(b=>{ const [px,py,w]=c.project(b.p),m=c.unitAt(w)*1.4;return px-m<left||px+m>right||py-m*.6<top||py+m*.6>bottom })
-    if(out.length<2) return
+    const out=all.filter(b=>b.some(p=>{ const [px,py]=c.project(p);return px<left+8||px>right-8||py<top+8||py>bottom-8 }))
+    if(!out.length||out.length<2&&want.wide>20) return
   }
 }
 function paint(){
@@ -91,6 +90,8 @@ function advance(time){
       if(before!==T.phase) changed(before)
     }
   } else owed=0
+  // A pull by button, or one a finger let go of, cannot be stopped past the middle; the button and the hint say so.
+  if(late!==(R.past(T)&&(auto>0||T.hold.go))){ late=!late;render() }
   sound.slide(T.phase==='pull'?Math.hypot(T.held.v[0],T.held.v[2]):0)
   const turning=aimCamera()
   if(T.phase==='carry'){
@@ -134,7 +135,7 @@ function pullOn(){
   R.drag(T,auto*.026,.11*Math.sin(auto*.17)+.05*Math.sin(auto*.41))
 }
 function pull(){
-  if(T.phase==='pull'){ auto=0;R.release(T);render();wake();return }
+  if(T.phase==='pull'){ if(!R.past(T)){ auto=0;R.release(T);render();wake() }return }
   if(!chosen||!R.grab(T,chosen,facing(chosen))) return
   auto=1
   render()
@@ -235,13 +236,13 @@ function render(){
       (players>1?chip(t('지금','Now'),t(`${turn+1}번 차례`,`Player ${turn+1}`),'who p'+turn):'')+
       chip(t('높이','Height'),say.floor(R.floors(T),t))+
       (players>1?'':chip(t('최고 기록','Best'),score.best??'—'))
-    const line=say.hint({phase,picked:chosen,why,players,turn,moved:T.moved,first:!T.moved},t)
+    const line=say.hint({phase,late,picked:chosen,why,players,turn,moved:T.moved,first:!T.moved},t)
     if(el('hint').textContent!==line) el('hint').textContent=line
     const near=want.zoom>1,row=phase==='carry'?places():[],names=row.length&&deep(row)?say.DEPTHS:say.SIDES,acts=phase==='carry'
       ?row.map((s,i)=>button('slot',t(...names[i]),s.free&&s.slot===T.aim?'main':'',`data-slot="${s.slot}" ${s.free?'':'disabled'} aria-label="${t(names[i][0]+' 자리에 올리기','Place: '+names[i][1].toLowerCase())}"`)).join('')
       :phase==='over'?button('again',t('다시 하기','Play again'),'main')+button('result',t('결과 보기','See result'))
       :button('left',LEFT,'tool',`aria-label="${t('왼쪽으로 돌리기','Turn left')}"`)
-        +button('pull',auto?t('멈추기','Stop'):t('빼기','Pull out'),'main',auto||phase==='pick'&&chosen?'':'disabled')
+        +button('pull',auto?t('멈추기','Stop'):t('빼기','Pull out'),'main',auto&&!late||phase==='pick'&&chosen?'':'disabled')
         +button('near',near?FAR:NEAR,'tool',`aria-label="${near?t('멀리 보기','See it all'):t('가까이 보기','Look closer')}"`)
         +button('right',RIGHT,'tool',`aria-label="${t('오른쪽으로 돌리기','Turn right')}"`)
     if(el('acts').innerHTML!==acts){
@@ -260,7 +261,7 @@ function render(){
 let gauged=''
 function gauge(){
   if(!players) return
-  const about=chosen??T.held,danger=R.danger(T,about),word=say.steady(danger,T.phase==='pull'||!!chosen,t),key=word+Math.round(danger*40)
+  const danger=chosen?R.danger(T,chosen,facing(chosen)):R.danger(T),word=say.steady(danger,T.phase==='pull'||!!chosen,t),key=word+Math.round(danger*40)
   if(key===gauged) return
   gauged=key
   const [label,bar]=el('gauge').children

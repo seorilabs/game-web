@@ -99,9 +99,7 @@ export function camera({width,height,free,yaw,pitch,zoom,high,tall,wide,x,z}){
     const a=((px*2/width-1)-sx)*width/height/k,b=((1-py*2/height)+sy)/k
     return unit([0,1,2].map(i=>side[i]*a+above[i]*b-back[i]))
   }
-  // How many pixels one unit takes at a distance that project gave.
-  const unitAt=w=>focal/w
-  return {eye,eyes,project,ray,unitAt}
+  return {eye,eyes,project,ray}
 }
 // The distance along a ray to a block, or Infinity.
 export function strike(eye,ray,b){

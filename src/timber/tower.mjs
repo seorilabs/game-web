@@ -51,10 +51,12 @@ export function drag(T,along,across){
 const pulled=T=>{ const {from,out}=T.hold,p=T.held.p;return (p[0]-from[0])*out[0]+(p[2]-from[2])*out[1] }
 // Past the middle the block would tip out by itself, so the hand finishes the pull. A finger that flicks counts where it
 // got to, not the block that lags behind it; stopping by button counts the block alone.
+const MIDDLE=1.4
+export const past=T=>T.phase==='pull'&&(T.hold.go||pulled(T)>MIDDLE)
 export function release(T,flick=false){
   if(T.phase!=='pull'||T.hold.go) return
   const far=pulled(T)
-  if((flick?Math.max(far,Math.min(T.hold.along,far+1.2)):far)>1.4){ T.hold.go=true;T.hold.across=0;return }
+  if((flick?Math.max(far,Math.min(T.hold.along,far+1.2)):far)>MIDDLE){ T.hold.go=true;T.hold.across=0;return }
   T.held.out=far*T.hold.s
   T.last=T.held
   T.held=T.hold=null
@@ -116,16 +118,23 @@ function carry(T){
 }
 
 // How close the weight above each floor comes to the edge of what holds it: 0 is safe, 1 falls.
-// The block in the hand counts as gone already. So does one that is only looked at, given as gone: that tells what its
-// gap would do before anyone touches it.
-export function danger(T,gone=T.held){
+// The block in the hand counts as gone already. So does one that is only looked at, given as gone with the end it would
+// be pulled by: that tells what its gap, and the pull itself, would do before anyone touches it.
+export function danger(T,gone=T.held,end=T.hold?.s??1){
   if(T.phase==='fall'||T.phase==='over') return 1
   const all=T.blocks.filter(b=>b!==gone),roof=finished(T)
+  // On its way out a block drags at what lies on it and at what it lies on.
+  const tug=gone&&!(gone===T.held&&T.phase!=='pull'),above=tug?gone.friction*gone.load:0,below=above+(tug?gone.friction:0)
   let x=0,z=0,m=0,least=1.5
   for(let l=top(T);l>=0;l--){
     const level=all.filter(b=>b.level===l)
     // The highest finished floor cannot lose a block, so it always holds what lies on it.
     if(l<roof) least=Math.min(least,level.length?spare(level,x/m,z/m):0)
+    // Over a floor farther down, that drag tips the tower as if its weight had moved the same way.
+    if(tug&&l<gone.level&&level.length){
+      const y=gone.p[1]-level[0].p[1]-HALF[1],far=(above*(y+HALF[1])+below*(y-HALF[1]))/m*end
+      least=Math.min(least,spare(level,x/m+gone.R[2]*far,z/m+gone.R[8]*far))
+    }
     for(const b of level){ x+=b.p[0];z+=b.p[2];m++ }
   }
   // Half a block to spare, as with one side block gone, is still a steady floor.

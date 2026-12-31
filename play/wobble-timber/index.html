@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../../assets/timber/timber.css">
 </head>
 <body data-game="wobble-timber">
-<div id="board" role="group" tabindex="0" aria-describedby="hint"><canvas></canvas></div>
+<div id="board" role="group" tabindex="0" aria-describedby="news"><canvas></canvas></div>
 <header>
 <a class="brand" href="../../"><span data-en="All games">전체 게임</span></a>
 <h1 data-en="Wobble Timber">흔들 나무탑</h1>
@@ -20,8 +20,10 @@
 <div id="hud" hidden></div>
 <div id="free"></div>
 <div id="foot" hidden>
-<p id="hint" aria-live="polite"></p>
-<div id="gauge"><span></span><i></i></div>
+<div id="news" aria-live="polite" aria-atomic="true">
+<p id="hint"></p>
+<p id="gauge"><span></span><i></i></p>
+</div>
 <div id="acts"></div>
 </div>
 <section id="setup">
