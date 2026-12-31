@@ -183,6 +183,7 @@ function choose(at){
 // Pick a piece up, put it down, pick another, or move.
 function grab(at){
   if(!mine()) return
+  if(picked&&view.blocked?.(state,picked).includes(at)) return // The reason is on the screen already.
   options=picked?rules.moves(state).filter(text=>view.split(text).join()===[picked,at].join()):[]
   if(options.length===1) return move(options[0])
   if(options.length) return open('promote')
@@ -216,14 +217,14 @@ function table(){
   el('board').setAttribute('aria-label',t('판. 방향키로 움직여요.','Board. Use the arrow keys.'))
   el('board').dataset.turn=mine()?state.turn:''
   el('art').innerHTML=view.draw(state,rest)
-  const text=round.moves.at(-1),last=text&&(stones?text:view.split(text)[1])
+  const text=round.moves.at(-1),shut=picked&&view.blocked?.(state,picked)||[],last=text&&(stones?text:view.split(text)[1])
   for(const cell of cells){
     const at=cell.dataset.spot
-    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here'),at===last&&t('마지막 수','last move')].filter(Boolean).join(', '))
+    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here'),shut.includes(at)&&t('둘 수 없어요','cannot move here'),at===last&&t('마지막 수','last move')].filter(Boolean).join(', '))
     cell.className=free.has(at)?'free':''
   }
-  el('hint').textContent=stuck?trouble()
-    :end?`${verdict()} ${reason()}`:mine()?view.hint({state,picked,free,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
+  el('hint').innerHTML=stuck?trouble()
+    :end?`${verdict()} ${whole(reason())}`:mine()?view.hint({state,picked,free,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
   // The same buttons stay in place, so a press that began before the computer moved still counts.
   const wait=ending?'disabled':'',html=end?button('again',t('다시 두기','Play again'),{cls:'main',more:wait})+button('leave',t('상대 바꾸기','Change opponent'),{more:wait})
     :(stuck?button('retry',t('다시 생각하기','Try again'),{cls:'main'}):touch&&stones?button('place',t('두기','Place'),{cls:'main',more:picked?'':'disabled'}):'')
@@ -240,6 +241,8 @@ function table(){
   if(focus&&(focus.disabled||!focus.isConnected)) (acts.querySelector(`[data-act="${focus.dataset.act}"]:not(:disabled)`)??spotlight()).focus()
 }
 const reason=()=>end.reason!=='resign'?view.reason(end):alone()?t('내가 기권했어요.','You resigned.'):t(`${subject(view.side(1-end.winner))} 기권했어요.`,`${view.side(1-end.winner)} resigned.`)
+// Words joined by a no-break space stay on one line. WebKit would still break after the point in 47.5.
+const whole=text=>text.replace(/\S+\u00a0\S+/g,'<span class="whole">$&</span>')
 function verdict(){
   if(end.winner===null) return t('비겼어요.','Draw.')
   if(!alone()) return t(`${subject(view.side(end.winner))} 이겼어요.`,`${view.side(end.winner)} wins.`)
@@ -271,7 +274,7 @@ ${view.menu?.({pick})??''}
   resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p id="sheet-text">${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
   promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>${button('close',t('취소','Cancel'))}`,
   end:()=>`${face(!alone()?'pair':end.winner===round.side?'duck':FOES[round.foe][0])}<h2 id="sheet-title">${verdict()}</h2>
-<p id="sheet-text">${reason()}</p>
+<p id="sheet-text">${whole(reason())}</p>
 ${alone()?`<p id="sheet-record" class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
 ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',t('상대 바꾸기','Change opponent'))}${button('close',t('판 보기','View board'))}`
 }

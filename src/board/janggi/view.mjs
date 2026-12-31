@@ -74,7 +74,7 @@ const score=n=>Number.isInteger(n)?String(n):n.toFixed(1)
 const marks=pick=>`<div class="picks">${pick('mark',0,t('한자','Characters'))}${pick('mark',1,t('그림','Pictures'))}</div>`
 
 export default {
-  size:[WIDTH,HEIGHT],columns:9,step:STEP,settings:{setup:4,other:4,mark:2},flips:true,spots,place,draw,side,split,
+  size:[WIDTH,HEIGHT],columns:9,step:STEP,settings:{setup:4,other:4,mark:2},flips:true,spots,place,draw,side,split,blocked,
   defaults:name=>({mark:t(0,1),setup:3,other:3})[name],
   options:(setting,side,two)=>{
     const pair=[setting('setup'),two?setting('other'):theirs]
@@ -102,6 +102,7 @@ export default {
       if(blocked(state,picked).length) return t('× 자리는 같은 국면이 세 번째라 둘 수 없어요.','× would repeat the same position a third time, which is not allowed.')
       return free.size?t(`${object(kind(state.at(picked)))} 옮길 곳을 누르세요.`,`Choose where the ${kind(state.at(picked))} goes.`):t('이 말은 지금 움직일 수 없어요.','This piece cannot move now.')
     }
+    if(state.check&&state.called) return t('장군이고 빅장이에요. 궁을 지키면서 마주 보지 않게 두세요. 안 그러면 점수로 끝나요.','Check, and the kings face each other. Protect your king and break the line too, or the game ends on points.')
     if(state.check) return t('장군이에요! 궁을 지키세요.','Check! Protect your king.')
     if(state.called) return t('빅장이에요. 이번에 피하지 않으면 점수로 끝나요.','The kings face each other. Break the line now, or the game ends on points.')
     if(state.rests) return t('상대가 쉬었어요. 나도 쉬면 점수로 끝나요.','Your opponent rested. If you rest too, the game ends on points.')
@@ -111,14 +112,14 @@ export default {
     :`${({rests:t('두 쪽이 잇달아 쉬었어요.','Both sides rested.'),facing:t('빅장을 피하지 않았어요.','The kings stayed face to face.'),repetition:t('같은 국면이 세 번 나왔어요.','The same position came up three times.'),
       material:t('궁과 사만 남았어요.','Only kings and guards are left.'),quiet:t('50수씩 잡은 말이 없었어요.','Fifty moves each passed without a capture.')})[reason]} ${t(`초\u00a0${score(points[0])}점, 한\u00a0${score(points[1])}점이에요.`,`Cho\u00a0${score(points[0])}, Han\u00a0${score(points[1])}.`)}`,
   rules:()=>[t('상대 궁이 피할 수 없게 공격하면(외통) 이겨요. 초가 먼저 두고, 한은 1.5점을 더 받아요.','Attack the enemy king so it cannot escape. Cho goes first and Han gets 1.5 extra points.'),
-    t('차는 곧게 끝까지, 포는 말 하나를 넘어서 가요. 포는 포를 넘거나 잡을 수 없어요.','Chariots go any distance in a line. Cannons do too, but only by jumping one piece, never another cannon.'),
+    t('차는 곧게 끝까지, 포는 말 하나를 넘어서 가요. 포는 포를 넘거나 잡을 수 없어요.','Chariots go any distance in a line. Cannons do too, but only by jumping one piece. They cannot jump or capture another cannon.'),
     t('마는 한 칸 곧게, 한 칸 비스듬히 가요. 상은 한 칸 곧게, 두 칸 비스듬히 가요. 길이 막히면 못 가요.','Horses go one step straight, then one diagonally. Elephants go one straight, then two diagonally. Pieces in the way block them.'),
     t('졸과 병은 앞과 옆으로 한 칸씩 가요. 궁과 사는 궁성 안에서만 움직여요.','Soldiers step forward or sideways. The king and guards stay inside the palace.'),
     t('궁성 안의 대각선에서는 차, 포, 졸과 병도 그 선을 따라가요.','Inside a palace, chariots, cannons and soldiers can also follow the slanted lines.'),
     t('차 13점, 포 7점, 마 5점, 상과 사 3점, 졸과 병 2점이에요.','Chariot 13, cannon 7, horse 5, elephant and guard 3, soldier 2 points.'),
     t('한 수 쉴 수 있고, 두 쪽이 잇달아 쉬면 점수로 이긴 쪽을 가려요.','You may rest instead of moving. If both sides rest in a row, points decide.'),
-    t('두 쪽 모두 30점이 안 될 때 궁이 마주 보면 빅장이에요. 다음 수에 피하지 않으면 점수로 끝나요.','When both sides are under 30 points and the kings face each other, the next move must break the line or points decide.'),
-    t('같은 국면을 세 번째 만드는 수는 둘 수 없어요. 30점이 안 되는 두 쪽은 점수로 끝나요.','You cannot make the same position a third time. If both sides are under 30 points, points decide instead.'),
+    t('두 쪽 모두 말 점수가 30점이 안 될 때 궁이 마주 보면 빅장이에요. 한이 더 받는 1.5점은 빼고 세요. 다음 수에 피하지 않으면 점수로 끝나요.','When both sides have under 30 points of pieces, not counting Han’s extra 1.5, and the kings face each other, the next move must break the line or points decide.'),
+    t('말을 옮겨 같은 국면을 세 번째 만들 수는 없어요. 두 쪽 모두 말 점수가 30점이 안 되면 대신 점수로 끝나요.','You cannot move a piece to make the same position a third time. If both sides have under 30 points of pieces, points decide instead.'),
     t('궁과 사만 남거나 50수씩 잡은 말이 없어도 점수로 끝나요.','Points also decide when only kings and guards are left, or after fifty moves each without a capture.')],
   css:'.janggi text{font-family:Hanja}'
 }
