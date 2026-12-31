@@ -1,0 +1,65 @@
+[
+  {
+    "id": "obs-thronefall-1",
+    "game": "Thronefall",
+    "developer": "GrizzlyGames",
+    "genre": "tower-defense",
+    "platform": "pc",
+    "observedAt": "2026-12-31",
+    "source": {
+      "type": "store-screenshot",
+      "url": "https://cdn.akamai.steamstatic.com/steam/apps/2239150/ss_3b012d5fd2e39bc69d1eebd2b7dd70ee28c3bfdb.1920x1080.jpg?t=1670753777",
+      "page": "https://store.steampowered.com/app/2239150/Thronefall/"
+    },
+    "scene": "battle",
+    "topic": "hud-layers",
+    "observation": "밤 배경에서 조명이 켜진 방어물과 붉은 적이 구분된다.",
+    "measurementMethod": "static-visual",
+    "measurements": {
+      "timingMeasured": false
+    },
+    "notes": "야간 채굴장에서는 위협을 주황색, 아군의 선택선을 청록색으로 구분한다."
+  },
+  {
+    "id": "obs-they-are-billions-1",
+    "game": "They Are Billions",
+    "developer": "Numantian Games",
+    "genre": "tower-defense",
+    "platform": "pc",
+    "observedAt": "2026-12-31",
+    "source": {
+      "type": "press-screenshot",
+      "url": "https://images.cgames.de/images/gamestar/4/they-are-billions-screenshots_6071609.jpg",
+      "page": "https://www.gamestar.de/galerien/they_are_billions%2C132749.html"
+    },
+    "scene": "battle",
+    "topic": "hud-layers",
+    "observation": "여러 자원의 수치와 적이 몰리는 위치를 알리는 미니맵이 함께 있다.",
+    "measurementMethod": "static-visual",
+    "measurements": {
+      "timingMeasured": false
+    },
+    "notes": "한 화면의 세 길에 접근 수를 직접 쓰고 지출 자원은 보급 하나로 합친다."
+  },
+  {
+    "id": "obs-kingdom-rush-vengeance-1",
+    "game": "Kingdom Rush Vengeance",
+    "developer": "Ironhide Game Studio",
+    "genre": "tower-defense",
+    "platform": "mobile",
+    "observedAt": "2026-12-31",
+    "source": {
+      "type": "press-screenshot",
+      "url": "https://media.pocketgamer.com/artwork/na-29713-1678180171/kingdom-rush-vengeance-image1.jpg",
+      "page": "https://www.pocketgamer.com/kingdom-rush-vengeance/how-to-play-kingdom-rush-vengeance-cheats-and-tips/"
+    },
+    "scene": "battle",
+    "topic": "hud-layers",
+    "observation": "상단에는 생명과 보유 자원, 공세가 보이고 하단에는 능력 조작부가 보인다.",
+    "measurementMethod": "static-visual",
+    "measurements": {
+      "timingMeasured": false
+    },
+    "notes": "상단 통계와 능력 사용을 분리한다."
+  }
+]

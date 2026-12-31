@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "885fd712f3d37d2186c61c12df4dbfb4b48b06d7",
+  "changedFeatures": ["home", "bunker-shift"],
+  "environments": ["dev"],
+  "redesign": true,
+  "foundationRerun": true,
+  "floorOverrides": [],
+  "release": {"markets": ["web"], "until": "public"}
+}
