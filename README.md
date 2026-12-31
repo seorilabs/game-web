@@ -74,6 +74,12 @@ npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
 
 화면, 저장, 공유, 그림 파일은 `src/closet/`의 공용 코드가 맡고 `src/lizard/`는 도마뱀의 그림, 목록, 말만 담는다. `src/closet/studio.mjs`나 `camera.mjs`를 고치면 옷장 게임 세 개의 브라우저 테스트를 모두 돌린다. 데뷔 옷장과 마찬가지로 파츠는 목록 끝에만 추가한다.
 
+## 흔들 나무탑
+
+[흔들 나무탑](https://game.seorilabs.com/ko/play/wobble-timber/)에서는 12층 나무탑에서 블록을 하나씩 빼 맨 위에 올린다. 혼자서는 무너질 때까지 옮긴 개수로 최고 기록에 도전하고, 둘이서는 한 기기로 번갈아 하다가 무너뜨린 사람이 진다. 블록을 누르면 헐거운지 알 수 있고, 끝을 잡고 끌거나 ‘빼기’를 눌러 뺀다. 빈 곳을 끌면 탑이 돌고 두 손가락이나 휠로 가까이 본다. 키보드는 방향키, Enter, Q, E를 쓴다. WebGL 2가 필요하다.
+
+규칙은 `src/timber/tower.mjs`, 상자 물리는 `src/timber/solid.mjs`, 그리기는 `src/timber/view.mjs`에 있다. 마찰이나 흔들림을 바꾸면 `node tests/timber_sim.mjs casual 9 200`으로 옮긴 개수를 다시 잰다. 한 번에 한 사람만 재므로 손 떨림이 다른 `careful`, `casual`, `reckless`를 각각 실행한다. 뒤의 두 숫자는 판 수와 첫 판의 난수 씨앗이다.
+
 ## 언어별 주소와 검색
 
 영어판은 `/`, 한국어판은 `/ko/` 아래에 있다. 검색엔진이 두 언어를 따로 읽도록 주소를 나눴다. 원본 HTML은 하나이고 한국어 본문과 영어 `data-en`을 함께 담는다. `scripts/build.mjs`가 게시할 때 언어별 페이지, 대표 주소와 언어 짝 표시(canonical, hreflang), 공유용 정보(Open Graph), `sitemap.xml`, `robots.txt`를 만든다.
@@ -90,11 +96,11 @@ npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
 
 ## 방문 통계
 
-페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻고, 여우불 미궁은 멈춤 창 안에서 묻는다. 보드게임은 상대를 고르는 화면과 대국 중 메뉴에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
+페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻고, 여우불 미궁은 멈춤 창 안에서, 흔들 나무탑은 시작 화면과 메뉴에서 묻는다. 보드게임은 상대를 고르는 화면과 대국 중 메뉴에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
 
 ## 개발과 검증
 
-저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유, 게시할 페이지를 검증한다. 두 번째와 세 번째 명령으로 게시할 사이트를 `_build`에 만들어 로컬 서버로 열고, 별도 터미널에서 나머지 명령을 실행한다. 원본을 고치면 두 번째 명령을 다시 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다.
+저장소 루트에서 첫 번째 명령으로 연속 1,100일의 경로와 최소 회전 수, 저장과 공유, 게시할 페이지를 검증한다. 두 번째와 세 번째 명령으로 게시할 사이트를 `_build`에 만들어 로컬 서버로 열고, 별도 터미널에서 나머지 명령을 실행한다. 원본을 고치면 두 번째 명령을 다시 실행한다. 브라우저 검사는 Python Playwright와 Chromium, WebKit을 사용한다. 아래는 전체 목록이고, 작업할 때는 바꾼 게임의 검사만 실행한다. 범위는 [AGENTS.md](AGENTS.md)에 있다.
 
 ```sh
 node --test tests/*.test.mjs
@@ -109,6 +115,7 @@ python3 tests/cats_browser.py
 python3 tests/lizard_browser.py
 python3 tests/foxfire_browser.py
 python3 tests/cannon_crest_browser.py
+python3 tests/timber_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.
@@ -146,6 +153,6 @@ python3 tests/amberwatch_browser.py --campaign
 
 [한국어](https://game.seorilabs.com/ko/play/cannon-crest/)와 [영어](https://game.seorilabs.com/play/cannon-crest/)에서 탱크 6종과 파괴 가능한 전장 5곳으로 바람·각도·파워·딜레이 턴제를 겨루는 포트리스형 턴제 포격 게임이다. 5전 원정 캠페인, 자유 대전(AI 난이도 3단계), 같은 기기 2인 대전(Pass & Play)을 지원한다.
 
-PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 휴대폰은 하단 조작판과 탱크 주변 드래그 조준, 하늘 드래그 시점 이동을 지원한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
+PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 화면 전체 마우스·터치 드래그와 실시간 미니맵 누르기·끌기, 화면 밖 적 배지 누르기로 자유롭게 시점을 옮길 수 있고 이동·조준·발사 시 내 탱크로 자동 복귀한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
 
 개발 서버를 연 뒤 `python3 tests/cannon_crest_browser.py`와 `BROWSER=webkit python3 tests/cannon_crest_browser.py`로 화면, 조작, 언어 전환, 2인 대전과 저장 예외를 검사한다.

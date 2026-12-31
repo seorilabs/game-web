@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "level": "L3",
-  "baseline": "152b211abd938121610e39749db80237cb44ef6a",
-  "changedFeatures": ["cannon-crest", "home"],
+  "baseline": "c02a8b1a9114a11066840b1815a571c0a376f0b0",
+  "changedFeatures": ["cannon-crest"],
   "environments": ["dev"],
   "redesign": true,
   "foundationRerun": false,

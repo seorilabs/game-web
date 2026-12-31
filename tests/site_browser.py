@@ -50,6 +50,7 @@ def pages(browser, new):
             empty = p.evaluate("[...document.querySelectorAll('[data-en]')].filter(e=>e.dataset.en&&!e.matches('meta')&&!e.textContent).map(e=>e.outerHTML)")
             assert not empty, (lang, game, empty)
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'), (lang, game)
+            p.wait_for_function('performance.now()>600')  # A board game does not take the second half of a double press on the way in.
             p.locator('.brand').click()
             p.wait_for_url(re.compile('^'+re.escape(ORIGIN+base)+'(#games|#boards)?$'))
         p.close()
