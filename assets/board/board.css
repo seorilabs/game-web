@@ -65,6 +65,7 @@ small { font-size:.82rem;font-weight:500;color:var(--soft) }
 /* Dark pieces need a light spot of the board behind them. */
 .points { white-space:nowrap }
 @container (max-width:18rem) { .points small { display:none } }
+@container (max-width:14rem) { .strip:has(.points) .face { display:none } } /* Room for the whole name. */
 .points b { font-size:1.2rem;color:var(--ink);font-variant-numeric:tabular-nums }
 .taken { display:flex;align-items:center;background:var(--maple);border-radius:7px;padding:1px .4rem;gap:.3rem;min-width:0;box-shadow:0 0 0 1px var(--edge);color:#35200c;font-weight:800;font-size:.85rem }
 /* Taken pieces overlap, the same kind more, and close up further when room is short. The strip never grows. */

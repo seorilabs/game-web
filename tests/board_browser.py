@@ -814,6 +814,19 @@ def janggi(browser, game):
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 3
     s.close()
+    # Large text on a narrow screen never breaks a name in two.
+    for lang in ('ko', 'en'):
+        for w, h in ((320, 568), (360, 740), (390, 844), (568, 320)):
+            s = Player(browser, game, lang, size=(w, h))
+            s.p.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='24px')")
+            s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))
+            s.go()
+            for foe in (0, 1, 2, 3):
+                s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {'setup': [3, 3]}, 'moves': ['a4a5']}})
+                s.go()
+                bad = s.p.evaluate('''()=>[...document.querySelectorAll('.strip strong')].filter(e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)).map(e=>e.textContent)''')
+                assert not bad, (lang, w, h, foe, bad)
+            s.close()
     # Resting on the first move only passes the turn, and the narrowest screen has room for all of it.
     s = Player(browser, game, 'en', size=(320, 568)).go()
     p = s.p
