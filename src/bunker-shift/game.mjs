@@ -89,6 +89,8 @@ function go(p,explicit=false){
       effect('order',s.bases[i].x,s.bases[i].y)
       notify(t(letters[i]+'에 '+n+'명 이동','Sending '+n+' to '+letters[i])+
         (n<troops.length?t('  ·  나머지는 기존 명령 유지',' · Others keep their orders'):''))
+    }else if(troops.some(u=>u.to===i)){
+      notify(t(letters[i]+' 입장 예약 유지  ·  추가 인원 없음','Already heading to '+letters[i]+' · No new seats reserved'))
     }else notify(s.bases[i].hp?t('만석입니다. 먼저 하차시키세요.','Bunker full. Unload troops first.'):
       t('파괴된 벙커는 준비 중에 수리하세요.','Repair this bunker between waves.'))
   }else{
@@ -167,8 +169,10 @@ function hud(){
   put('selected',b?letters[site]+t(' 벙커',' bunker'):lead?one?units[lead.kind][0]:t('선택 병력 '+troops.length+'명',troops.length+' selected'):t('지휘 대기','Stand by'))
   const label=one?units[lead.kind][1]+'  '+TUNE.team[lead.kind].range:t('병종별 선택','Filter by class')
   put('role',b?t('내구도 ','Hull ')+b.hp+'%  ·  '+post(s,site).length+'/4':lead?label:t('야외 ','Field ')+s.units.filter(field).length)
+  const formation=lead&&troops.every(u=>u.order===lead.order)?order[lead.order]:
+    troops.some(u=>u.walking)?t('대형 이동 중','Moving'):t('각자 임무 수행 중','Mixed orders')
   put('status',b?b.hp?t('보호 중  ·  사거리 +70','Safe · Range +70'):t('준비 중 수리 가능','Repair in prep'):
-    lead?one?'HP '+lead.hp+'  '+order[lead.order]:troops.some(u=>u.walking)?t('대형 이동 중','Moving'):t('명령 대기','Awaiting orders'):t('병사나 벙커 선택','Select a unit'))
+    lead?one?'HP '+lead.hp+'  '+order[lead.order]:formation:t('병사나 벙커 선택','Select a unit'))
   const photo=$('portrait'),pic=b?'b':String(lead?.kind||0)
   if(photo.dataset.pic!==pic){
     photo.dataset.pic=pic

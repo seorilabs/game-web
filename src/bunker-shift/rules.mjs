@@ -92,7 +92,7 @@ function load(s,group,i){
   if(!s.bases[i]?.hp)return 0;
   let left=TUNE.seats-post(s,i).length-booked(s,i).length,n=0;
   for(const u of group.filter(field).sort((a,b)=>dist(a,s.bases[i])-dist(b,s.bases[i]))){
-    if(u.to===i){n++;continue;}
+    if(u.to===i)continue;
     if(!left)continue;
     halt(u);u.to=i;u.order="enter";u.goal=ground(s.bases[i]);n++;left--;
   }

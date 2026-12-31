@@ -296,3 +296,13 @@ header #wave{font-size:12px}
 #recruit .label{font-size:11px}
 #orders button{font-size:10px}
 }
+@media(max-width:405px),(max-width:740px) and (min-aspect-ratio:6/5){
+  #squad:has(.seat:nth-child(4)){padding:1px;gap:2px}
+  #squad:has(.seat:nth-child(4)) .briefing{height:auto;min-height:0;flex:1;justify-content:center}
+  #squad:has(.seat:nth-child(4)) .photo{display:none}
+  #squad:has(.seat:nth-child(4)) #data{display:grid;grid-template-columns:auto auto;gap:1px 6px;line-height:1.08;align-content:center;text-align:center}
+  #squad:has(.seat:nth-child(4)) #selected{font-size:11px}
+  #squad:has(.seat:nth-child(4)) #status{grid-column:1/3}
+  #roster:has(.seat:nth-child(4)){display:grid;grid-template-columns:1fr 1fr;gap:2px;flex:0 0 90px}
+  #roster:has(.seat:nth-child(4)) button{font-size:12px}
+}
