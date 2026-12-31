@@ -42,13 +42,17 @@ export function createRenderer(canvas) {
   const particles = []
   const smokePlumes = []
 
-  // Smooth camera state with drag inertia, optional desktop wheel zoom, and minimap sync
+  // Smooth camera state with explicit auto-follow vs manual world-target mode,
+  // drag inertia, optional desktop wheel zoom, and minimap sync.
   const cam = {
     x: WORLD_W * 0.5,
     y: WORLD_H * 0.5,
     scale: 1,
     userZoom: 1,
     shake: 0,
+    manual: false,
+    targetX: WORLD_W * 0.5,
+    targetY: WORLD_H * 0.5,
     manualOffsetX: 0,
     manualOffsetY: 0,
     panVx: 0,
@@ -278,55 +282,61 @@ export function createRenderer(canvas) {
     const targetScale = computeScale(isBackdrop)
     cam.scale += (targetScale - cam.scale) * Math.min(1, dt * 10)
 
-    // Smooth swipe momentum after releasing drag
-    if (!isBackdrop && !cam.dragging && !cam.scoutMode && (Math.abs(cam.panVx) > 2 || Math.abs(cam.panVy) > 2)) {
-      if (reducedMotion) {
-        cam.panVx = 0
-        cam.panVy = 0
-      } else {
-        cam.manualOffsetX += cam.panVx * dt
-        cam.manualOffsetY += cam.panVy * dt
-        const damp = Math.pow(0.05, dt)
-        cam.panVx *= damp
-        cam.panVy *= damp
-      }
+    // Smooth swipe momentum after releasing drag (strictly disabled under reducedMotion)
+    if (reducedMotion) {
+      cam.panVx = 0
+      cam.panVy = 0
+    } else if (!isBackdrop && cam.manual && !cam.dragging && !cam.scoutMode && (Math.abs(cam.panVx) > 2 || Math.abs(cam.panVy) > 2)) {
+      cam.targetX += cam.panVx * dt
+      cam.targetY += cam.panVy * dt
+      const damp = Math.pow(0.05, dt)
+      cam.panVx *= damp
+      cam.panVy *= damp
     }
+
+    const halfW = (cam.viewW * 0.5) / cam.scale
+    const halfH = (cam.viewH * 0.5) / cam.scale
+    // Clamp manual world target only against the final targetScale bounds so zooming out of Scout mode
+    // never truncates a minimap/jump-pill destination during intermediate lerp frames.
+    const finalHalfW = (cam.viewW * 0.5) / targetScale
+    const finalHalfH = (cam.viewH * 0.5) / targetScale
 
     let tx = match.cameraFocus.x
     let ty = match.cameraFocus.y
-    const halfW = (cam.viewW * 0.5) / cam.scale
-    const halfH = (cam.viewH * 0.5) / cam.scale
 
-    if (isBackdrop || cam.scoutMode || halfW >= WORLD_W * 0.5) {
+    if (isBackdrop || cam.scoutMode) {
       tx = WORLD_W * 0.5
       ty = WORLD_H * 0.5
-      cam.manualOffsetX *= 0.85
-      cam.manualOffsetY *= 0.85
       cam.panVx = 0
       cam.panVy = 0
-    } else {
-      tx += cam.manualOffsetX
-      ty += cam.manualOffsetY
+    } else if (cam.manual) {
+      if (finalHalfW >= WORLD_W * 0.5) {
+        cam.targetX = WORLD_W * 0.5
+        cam.panVx = 0
+      } else {
+        const minX = finalHalfW
+        const maxX = WORLD_W - finalHalfW
+        if (cam.targetX < minX || cam.targetX > maxX) cam.panVx = 0
+        cam.targetX = Math.max(minX, Math.min(maxX, cam.targetX))
+      }
+      if (finalHalfH >= WORLD_H * 0.5) {
+        cam.targetY = WORLD_H * 0.5
+        cam.panVy = 0
+      } else {
+        const minY = finalHalfH - 55
+        const maxY = WORLD_H - finalHalfH + 35
+        if (cam.targetY < minY || cam.targetY > maxY) cam.panVy = 0
+        cam.targetY = Math.max(minY, Math.min(maxY, cam.targetY))
+      }
+      tx = cam.targetX
+      ty = cam.targetY
     }
 
     const clampedX = halfW >= WORLD_W * 0.5 ? WORLD_W * 0.5 : Math.max(halfW, Math.min(WORLD_W - halfW, tx))
     const clampedY = halfH >= WORLD_H * 0.5 ? WORLD_H * 0.5 : Math.max(halfH - 55, Math.min(WORLD_H - halfH + 35, ty))
 
-    if (!isBackdrop && !cam.scoutMode && halfW < WORLD_W * 0.5) {
-      const minOffX = halfW - match.cameraFocus.x
-      const maxOffX = WORLD_W - halfW - match.cameraFocus.x
-      if (cam.manualOffsetX < minOffX || cam.manualOffsetX > maxOffX) cam.panVx = 0
-      cam.manualOffsetX = Math.max(minOffX, Math.min(maxOffX, cam.manualOffsetX))
-    }
-    if (!isBackdrop && !cam.scoutMode && halfH < WORLD_H * 0.5) {
-      const minOffY = (halfH - 55) - match.cameraFocus.y
-      const maxOffY = (WORLD_H - halfH + 35) - match.cameraFocus.y
-      if (cam.manualOffsetY < minOffY || cam.manualOffsetY > maxOffY) cam.panVy = 0
-      cam.manualOffsetY = Math.max(minOffY, Math.min(maxOffY, cam.manualOffsetY))
-    } else {
-      cam.manualOffsetY = 0
-      cam.panVy = 0
-    }
+    cam.manualOffsetX = cam.manual && !cam.scoutMode && !isBackdrop ? cam.targetX - match.cameraFocus.x : 0
+    cam.manualOffsetY = cam.manual && !cam.scoutMode && !isBackdrop ? cam.targetY - match.cameraFocus.y : 0
 
     const lerp = cam.dragging ? 26 : (match.phase === 'flight' ? 11 : 7.5)
     cam.x += (clampedX - cam.x) * Math.min(1, dt * lerp)
@@ -844,13 +854,18 @@ export function createRenderer(canvas) {
     }
     ctx.drawImage(terrainCanvas, 0, 0)
 
-    // Bungee danger hint label on bungee-risk maps (suppressed on title backdrop)
+    // Bungee danger hint label on bungee-risk maps (kept cleanly inside visible arena bottom above #deck)
     if (!isBackdrop && st.bungeeRisk && st.bungeeHintX && words) {
+      const visBottomY = cam.y + (cam.viewH * 0.5) / cam.scale - 22
+      const hintY = Math.min(WORLD_H - 42, Math.max(460, visBottomY))
       ctx.save()
       ctx.font = '800 13px "Apple SD Gothic Neo", system-ui, sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillStyle = 'rgba(176, 56, 32, 0.82)'
-      ctx.fillText(words.bungeeZone[lang], st.bungeeHintX, WORLD_H - 42)
+      ctx.lineWidth = 3.2
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.88)'
+      ctx.strokeText(words.bungeeZone[lang], st.bungeeHintX, hintY)
+      ctx.fillStyle = 'rgba(176, 56, 32, 0.92)'
+      ctx.fillText(words.bungeeZone[lang], st.bungeeHintX, hintY)
       ctx.restore()
     }
 
@@ -982,6 +997,7 @@ export function createRenderer(canvas) {
     triggerShake,
     spawnMuzzleFlash,
     resetCamera(matchArg = null) {
+      cam.manual = false
       cam.manualOffsetX = 0
       cam.manualOffsetY = 0
       cam.panVx = 0
@@ -994,9 +1010,12 @@ export function createRenderer(canvas) {
         const halfH = (cam.viewH * 0.5) / cam.scale
         cam.x = halfW >= WORLD_W * 0.5 ? WORLD_W * 0.5 : Math.max(halfW, Math.min(WORLD_W - halfW, matchArg.cameraFocus.x))
         cam.y = halfH >= WORLD_H * 0.5 ? WORLD_H * 0.5 : Math.max(halfH - 55, Math.min(WORLD_H - halfH + 35, matchArg.cameraFocus.y))
+        cam.targetX = cam.x
+        cam.targetY = cam.y
       }
     },
     resetPan() {
+      cam.manual = false
       cam.manualOffsetX = 0
       cam.manualOffsetY = 0
       cam.panVx = 0
@@ -1004,18 +1023,24 @@ export function createRenderer(canvas) {
       cam.scoutMode = false
     },
     panBy(dxScreen, dyScreen) {
-      if (cam.scoutMode) {
+      if (cam.scoutMode || !cam.manual) {
         cam.scoutMode = false
+        cam.manual = true
+        cam.targetX = cam.x
+        cam.targetY = cam.y
       }
-      cam.manualOffsetX = Math.max(-WORLD_W, Math.min(WORLD_W, cam.manualOffsetX - dxScreen / cam.scale))
-      cam.manualOffsetY = Math.max(-260, Math.min(260, cam.manualOffsetY - dyScreen / cam.scale))
+      cam.targetX = Math.max(0, Math.min(WORLD_W, cam.targetX - dxScreen / cam.scale))
+      cam.targetY = Math.max(0, Math.min(WORLD_H, cam.targetY - dyScreen / cam.scale))
     },
     panToWorld(match, wx, wy) {
       cam.scoutMode = false
+      cam.manual = true
       cam.panVx = 0
       cam.panVy = 0
-      cam.manualOffsetX = wx - match.cameraFocus.x
-      cam.manualOffsetY = wy - match.cameraFocus.y
+      cam.targetX = Math.max(0, Math.min(WORLD_W, wx))
+      cam.targetY = Math.max(0, Math.min(WORLD_H, wy))
+      cam.manualOffsetX = cam.targetX - match.cameraFocus.x
+      cam.manualOffsetY = cam.targetY - match.cameraFocus.y
     },
     setDragging(v, vxScreen = 0, vyScreen = 0) {
       cam.dragging = Boolean(v)
@@ -1034,6 +1059,7 @@ export function createRenderer(canvas) {
     toggleScout() {
       cam.scoutMode = !cam.scoutMode
       if (cam.scoutMode) {
+        cam.manual = false
         cam.manualOffsetX = 0
         cam.manualOffsetY = 0
         cam.panVx = 0

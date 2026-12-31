@@ -926,8 +926,8 @@ canvas.onpointermove = e => {
 const endCanvasDrag = e => {
   if (!canvasDrag || (e && e.pointerId !== canvasDrag.id)) return
   const stale = performance.now() - canvasDrag.lastT > 90
-  const vx = stale ? 0 : canvasDrag.vx
-  const vy = stale ? 0 : canvasDrag.vy
+  const vx = (stale || saved.reducedMotion) ? 0 : canvasDrag.vx
+  const vy = (stale || saved.reducedMotion) ? 0 : canvasDrag.vy
   canvasDrag = null
   canvas.classList.remove('dragging')
   renderer.setDragging(false, vx, vy)
@@ -973,6 +973,7 @@ const endMiniDrag = e => {
 miniCanvas.onpointerup = endMiniDrag
 miniCanvas.onpointercancel = endMiniDrag
 miniCanvas.onkeydown = e => {
+  if (ui.screen !== 'battle' || ui.paused) return
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
     e.stopPropagation()
@@ -1090,6 +1091,7 @@ window.addEventListener('blur', () => {
 
 // Keyboard controls (Classic Fortress!)
 const keysDown = new Set()
+let holdTimer = 0
 window.addEventListener('keydown', e => {
   if (ui.screen !== 'battle') return
   const k = e.key
@@ -1127,7 +1129,26 @@ window.addEventListener('keydown', e => {
 
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's', 'A', 'D', 'W', 'S'].includes(k)) {
     e.preventDefault()
-    keysDown.add(k.toLowerCase())
+    const lk = k.toLowerCase()
+    const isFresh = !keysDown.has(lk)
+    keysDown.add(lk)
+    if (isFresh && !ui.charging) {
+      focusActiveTank()
+      holdTimer = -0.09
+      let changed = false
+      if (lk === 'arrowleft' || lk === 'a') {
+        if (moveActiveTank(match, -1, 2.5)) { sound.move(); changed = true }
+        else if (setTankFacing(match, -1)) changed = true
+      } else if (lk === 'arrowright' || lk === 'd') {
+        if (moveActiveTank(match, 1, 2.5)) { sound.move(); changed = true }
+        else if (setTankFacing(match, 1)) changed = true
+      } else if (lk === 'arrowup' || lk === 'w') {
+        if (adjustAngle(match, 1)) { sound.tick(0.7); changed = true }
+      } else if (lk === 'arrowdown' || lk === 's') {
+        if (adjustAngle(match, -1)) { sound.tick(0.2); changed = true }
+      }
+      if (changed) updateHud()
+    }
   }
 })
 
@@ -1156,7 +1177,6 @@ window.addEventListener('resize', handleResize)
 // Main animation loop
 let lastTs = performance.now()
 let acc = 0
-let holdTimer = 0
 
 function loop(ts) {
   const dt = Math.min(0.05, (ts - lastTs) / 1000)
@@ -1218,7 +1238,7 @@ function loop(ts) {
   }
 
   renderer.render(match, {
-    dt,
+    dt: ui.paused ? 0 : dt,
     chargingPower: ui.charging ? ui.chargePower : 0,
     showGuide: saved.guide,
     lang,

@@ -423,15 +423,75 @@ def test_camera_pan_minimap_and_jump_pills(browser):
         cam_mini = page.evaluate('window.__cannonCrest.cam.x')
         assert cam_mini > 760, f'{mode_name}: minimap scrub did not pan to enemy (cam.x={cam_mini})'
 
+        # R1 M-1 regression: toggling Scout ON then clicking minimap right edge must still reach enemy side!
+        page.locator('#scout-btn').click()
+        page.wait_for_timeout(280)
+        mb2 = page.locator('#minimap').bounding_box()
+        page.mouse.click(mb2['x'] + mb2['width'] * 0.90, mb2['y'] + mb2['height'] * 0.5)
+        page.wait_for_timeout(750)
+        cam_scout_mini = page.evaluate('window.__cannonCrest.cam.x')
+        min_expect = 835 if mode_name == 'desktop-pan' else 1080
+        assert cam_scout_mini >= min_expect, f'{mode_name}: Scout -> minimap click truncated cam.x={cam_scout_mini} (expected >= {min_expect})'
+
+        # Pressing angle button while panned to enemy auto-returns to active tank!
         page.locator('#btn-ang-up').click()
         page.wait_for_timeout(650)
         cam_after_act = page.evaluate('window.__cannonCrest.cam.x')
-        assert cam_after_act < cam_mini - 180, f'{mode_name}: aiming did not return camera to active tank ({cam_mini} -> {cam_after_act})'
+        assert cam_after_act < cam_scout_mini - 180, f'{mode_name}: aiming did not return camera to active tank ({cam_scout_mini} -> {cam_after_act})'
         assert page.locator('#jump-p0').is_hidden(), f'{mode_name}: own jump pill still visible after auto-return'
         expect(page.locator('#jump-p1')).to_be_visible()
 
-        # 5. Returning to Title hides minimap & jump pills cleanly
+        # R1 M-3 & M-2 regressions: quick single-tap keyboard aim/auto-return + centered flight camera tracking
+        if mode_name == 'desktop-pan':
+            a_before = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+            for _ in range(5):
+                page.keyboard.press('ArrowUp')
+            assert page.evaluate('window.__cannonCrest.match.tanks[0].angle') == a_before + 5, 'quick ArrowUp taps were dropped'
+            page.locator('#jump-p1').click()
+            page.wait_for_timeout(550)
+            page.evaluate('window.__cannonCrest.match.tanks[0].fuel = 0')
+            page.keyboard.press('ArrowRight')
+            page.wait_for_timeout(650)
+            assert page.evaluate('window.__cannonCrest.cam.manual') is False, 'fuel=0 ArrowRight single-tap did not reset manual pan'
+            assert page.evaluate('window.__cannonCrest.cam.x') < 620, 'fuel=0 ArrowRight single-tap did not return camera to active tank'
+
+            # R1 M-2 regression: shell in flight must stay centered on projectile without boundary-clamp bias!
+            page.evaluate("""() => {
+              const m = window.__cannonCrest.match;
+              m.wind = 0;
+              m.tanks[0].angle = 48;
+            }""")
+            page.keyboard.down('Space')
+            page.wait_for_timeout(620)
+            page.keyboard.up('Space')
+            max_err = 0
+            for _ in range(25):
+                page.wait_for_timeout(40)
+                st = page.evaluate("""() => {
+                  const m = window.__cannonCrest.match;
+                  const c = window.__cannonCrest.cam;
+                  const p = m.projectiles[0];
+                  if (!p || m.phase !== 'flight') return null;
+                  const halfW = (c.viewW * 0.5) / c.scale;
+                  const ideal = Math.max(halfW, Math.min(1400 - halfW, p.x));
+                  return { manual: c.manual, err: Math.abs(c.x - ideal), px: p.x, cx: c.x, ideal };
+                }""")
+                if st and st['px'] > 560 and st['px'] < 840:
+                    assert st['manual'] is False, 'cam.manual turned true during flight'
+                    max_err = max(max_err, st['err'])
+            assert max_err < 110, f'flight camera drifted too far from projectile (max_err={max_err})'
+            page.wait_for_function("() => window.__cannonCrest.match.phase === 'aim' && window.__cannonCrest.match.activeIndex === 0", timeout=10000)
+
+        # R1 m-2 regression: minimap keyboard Enter/Space while paused must NOT move camera!
         page.locator('#pause-btn').click()
+        page.locator('#modal').wait_for(state='visible')
+        cam_paused = page.evaluate('window.__cannonCrest.cam.x')
+        page.evaluate("document.getElementById('minimap').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))")
+        page.wait_for_timeout(200)
+        assert page.evaluate('window.__cannonCrest.cam.manual') is False, f'{mode_name}: paused minimap keydown enabled manual pan'
+        assert abs(page.evaluate('window.__cannonCrest.cam.x') - cam_paused) < 1, f'{mode_name}: paused minimap keydown moved camera'
+
+        # 5. Returning to Title hides minimap & jump pills cleanly
         page.locator('#btn-title').click()
         page.locator('#title-screen').wait_for(state='visible')
         assert page.locator('#minimap-wrap').is_hidden()
