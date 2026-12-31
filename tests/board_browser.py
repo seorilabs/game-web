@@ -107,7 +107,15 @@ def fits(browser, game, size, lang):
         if SHOTS:
             p.screenshot(path=f'{SHOTS}/{game}-{w}x{h}-{px}-{lang}-{what}.png')
 
+    def shown(what, selector):
+        # Every one of these can be pressed where it stands, right up to its edges, without scrolling.
+        hidden = p.evaluate('''selector=>[...document.querySelectorAll(selector)].filter(e=>{const r=e.getBoundingClientRect();
+          return [[.5,.5],[.1,.12],[.9,.88]].some(([x,y])=>!e.contains(document.elementFromPoint(r.x+r.width*x,r.y+r.height*y)))}).map(e=>e.outerHTML.slice(0,80))''', selector)
+        assert not hidden, (what, hidden)
+
     check('setup', False)
+    if px == 16:
+        shown('setup', '#choices button')
     # The largest text on the smallest phone scrolls. Everywhere else the whole table fits.
     s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()}})
     s.go()
@@ -116,9 +124,13 @@ def fits(browser, game, size, lang):
     check('menu', False)
     p.keyboard.press('Escape')
     s.act('resign')
+    shown('resign', '#page button')
     s.act('give')
     expect(p.locator('#sheet[data-page=end]')).to_be_visible()
     check('end', False)
+    shown('end', '#page button')
+    s.act('close')
+    check('over', size != (320, 568, 24))
     s.close()
 
 
@@ -242,6 +254,9 @@ def thinking(browser, game):
     s.act('leave')
     p.wait_for_timeout(2500)
     expect(p.locator('[data-act=start]')).to_be_visible()
+    # A game that was given up does not come back.
+    s.go()
+    expect(p.locator('[data-act=start]')).to_be_visible()
     s.begin(2, 1)
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 1 and p.locator('[data-act=undo]').is_disabled()
@@ -360,6 +375,29 @@ def settings(browser, game):
     s.close()
 
 
+def gomoku(browser, game):
+    # The computer wins while the visitor is being asked about resigning: one loss, for the reason it really ended.
+    s = Player(browser, game, 'ko', touch=True).go()
+    p = s.p
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': 'a1 h8 c2 i8 e1 j8 g2 k8'.split()}})
+    s.go()
+    s.play('o15')
+    s.act('resign')
+    expect(p.locator('#sheet[data-page=resign]')).to_be_visible()
+    p.wait_for_function('!document.querySelector("#sheet").open')
+    expect(p.locator('#sheet[data-page=end]')).to_contain_text('다섯 개를 먼저')
+    assert s.saved()['record'][2] == [0, 0, 1]
+    # A spot that was only picked is not a stone.
+    s.act('again')
+    s.press('[data-spot=h8]')
+    assert p.locator('#art .ghost').count() == 1
+    s.act('resign')
+    s.act('give')
+    s.act('close')
+    assert p.locator('#art .ghost').count() == 0
+    s.close()
+
+
 def chess(browser, game):
     # Picking, changing and dropping a piece, the turned board, castling, promotion, check and what was taken.
     s = Player(browser, game, 'ko').go()
@@ -422,7 +460,7 @@ if __name__ == '__main__':
             jobs += [(engine, fits, (game, size, lang)) for size in SIZES for lang in ('ko', 'en')]
             jobs += [(engine, journey, (game, True, 'ko')), (engine, journey, (game, False, 'en'))]
             jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings)]
-            jobs += [(engine, only, (game,)) for only in (chess,) if only.__name__ == game]
+            jobs += [(engine, only, (game,)) for only in (gomoku, chess) if only.__name__ == game]
     with ThreadPoolExecutor(4) as pool:
         failed = [line for line in pool.map(run, jobs) if line]
     print('\n'.join(failed) or f'{len(jobs)} parts ok')
