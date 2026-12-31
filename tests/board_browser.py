@@ -496,7 +496,32 @@ def gomoku(browser, game):
     s.close()
 
 
+# Fourteen pieces taken by White and twelve by Black. After the last move Black is to think.
+TAKEN = ('b1c3 c7c6 h2h3 b7b5 c3b5 c6b5 e2e4 e7e5 g1e2 g8f6 h3h4 f6e4 b2b3 e4f2 a2a4 f2h1 a4b5 d8h4 g2g3 h1g3 a1a7 g3e2 e1e2 a8a7 '
+         'c2c3 h4b4 c3b4 f8b4 b5b6 b4d2 b6a7 d2c1 d1c1 d7d6 a7b8b f7f5 b8d6 e5e4 c1c8 e8f7 c8f5 f7e8 f5e4 e8d7 e4h7 d7d6 h7g7').split()
+
+
+def crowded(browser, game):
+    # However many pieces were taken, each player's strip stays one row high and nothing runs over anything else.
+    look = """()=>{const tall=e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)
+      return {over:[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth],bad:['#foe','#mine'].flatMap(id=>{
+        const strip=document.querySelector(id),box=strip.getBoundingClientRect(),kids=[...strip.children].map(e=>e.getBoundingClientRect()),pile=[...strip.querySelectorAll('.pile svg')].map(e=>e.getBoundingClientRect()),taken=strip.querySelector('.taken').getBoundingClientRect()
+        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>taken.right+.5))&&id+' pile'].filter(Boolean)})}}"""
+    for lang in ('ko', 'en'):
+        for w, h, px in ((320, 568, 16), (360, 740, 16), (390, 844, 16), (390, 844, 24), (412, 915, 16), (568, 320, 16), (640, 400, 24), (844, 390, 16), (768, 1024, 16), (1280, 800, 16)):
+            s = Player(browser, game, lang, size=(w, h))
+            s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
+            s.go()
+            for count in (12, 30, 46, 47):
+                s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {}, 'moves': TAKEN[:count]}})
+                s.go()
+                seen = s.p.evaluate(look)
+                assert seen == {'over': [min(seen['over'][0], 0), 0], 'bad': []}, (lang, w, h, px, count, seen)
+            s.close()
+
+
 def chess(browser, game):
+    crowded(browser, game)
     # Picking, changing and dropping a piece, the turned board, castling, promotion, check and what was taken.
     s = Player(browser, game, 'ko').go()
     p = s.p
@@ -513,11 +538,18 @@ def chess(browser, game):
     for move in 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1'.split():
         s.play(move)
     assert [p.locator(f'[data-spot={at}]').get_attribute('aria-label') for at in ('f1', 'g1', 'h1')] == ['f1, 백 룩', 'g1, 백 킹, 마지막 수', 'h1, 빈칸']
+    expect(p.locator('#news')).to_contain_text('킹 e1에서 g1, 캐슬링')
     s.act('undo')
     assert p.locator('[data-spot=h1]').get_attribute('aria-label') == 'h1, 백 룩'
     s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()}})
     s.go()
     expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +5')
+    s.press('[data-spot=b7]')
+    p.locator('[data-spot=a8]').dblclick(delay=20)
+    p.wait_for_timeout(300)
+    s.act('close')
+    assert s.moves()[-1] == 'b8c6'
+    s.press('[data-spot=b7]')
     s.play('b7a8n')
     expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트, 마지막 수')
     assert p.evaluate('document.activeElement.matches("#cells button")')

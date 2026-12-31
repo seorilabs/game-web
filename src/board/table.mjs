@@ -181,14 +181,15 @@ function grab(at){
   if(options.length) return open('promote')
   picked=at!==picked&&view.own(state,at)?at:''
   render()
+  if(picked) tell(el('hint').textContent)
 }
 
 function strip(side){
   const foe=round.foe,me=alone()?side===round.side:side===0
   const animal=me?'duck':alone()?FOES[foe][0]:'friend',on=!end&&state.turn===side
-  const words=[alone()?me?view.side(side):`${FOES[foe][2]()} · ${view.side(side)}`:'']
-  if(on) words.push(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')
-  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.filter(Boolean).join(' · ')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side)}</span>`]
+  const words=[['level',alone()&&!me&&FOES[foe][2]()],['side',alone()&&view.side(side)],
+    ['now',on&&(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')]].filter(([,word])=>word)
+  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.map(([name,word],i)=>`<span class="${name}">${word}${i<words.length-1?' · ':''}</span>`).join('')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side)}</span>`]
 }
 
 function render(){
@@ -255,7 +256,7 @@ ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새
 <p><a href="/assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
   quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p id="sheet-text">${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
   resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p id="sheet-text">${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
-  promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>`,
+  promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>${button('close',t('취소','Cancel'))}`,
   end:()=>`${face(!alone()?'pair':end.winner===round.side?'duck':FOES[round.foe][0])}<h2 id="sheet-title">${verdict()}</h2>
 <p id="sheet-text">${reason()}</p>
 ${alone()?`<p id="sheet-record" class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
