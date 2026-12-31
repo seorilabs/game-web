@@ -505,7 +505,8 @@ def senses(browser, game):
         s.act('start') if touch else s.near('[data-act=start]', below=False)  # A finger that near an opponent picks that one.
         expect(p.locator('#play')).to_be_visible()
         p.wait_for_timeout(650)
-        s.store({**s.saved(), 'game': {'foe': 3, 'side': 0, 'options': s.saved()['game']['options'], 'moves': GAMES[game]['moves'].split()[:2]}})
+        options = s.saved()['game']['options']
+        s.store({**s.saved(), 'game': {'foe': 3, 'side': 0, 'options': options, 'moves': GAMES[game]['moves'].split()[:2]}})
         s.go()
         s.near('#acts [data-act=undo]', below=True)
         assert len(s.moves()) == 1
@@ -519,7 +520,7 @@ def senses(browser, game):
     # The second half of a double press on the way in is not a move, and a key held down is one press.
     s = Player(browser, game, 'ko').go()
     p = s.p
-    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()[:2]}})
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': options, 'moves': GAMES[game]['moves'].split()[:2]}})
     p.add_init_script('''new MutationObserver((_,o)=>{const it=document.querySelector('#cells .free')??document.querySelector('#cells button:last-child');if(it){o.disconnect();it.click();window.early=performance.now()<600}}).observe(document,{childList:true,subtree:true})''')
     s.go()
     assert not p.evaluate('window.early') or len(s.moves()) == 2 and not p.locator('#cells [aria-label*="골랐어요"]').count()
