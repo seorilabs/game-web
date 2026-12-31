@@ -448,8 +448,20 @@ def senses(browser, game):
                 s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {'setup': [3, 3]} if game == 'janggi' else {}, 'moves': GAMES[game]['moves'].split()[:moves]}})
                 s.go()
                 assert s.p.locator('#foe .dots').count() == 2 - moves
-                tops.append(s.p.evaluate('document.querySelector("#board").getBoundingClientRect().top'))
-            assert abs(tops[0] - tops[1]) < .5, (lang, w, px, foe, tops)
+                tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            # A hint of two lines does not move it either: here the end of the game, below the computer giving no answer.
+            s.act('resign')
+            s.act('give')
+            s.act('close')
+            tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            assert max(tops) - min(tops) < .5, (lang, w, px, foe, tops)
+        s.context.unroute('**/src/board/brain.mjs')
+        s.context.route('**/src/board/brain.mjs', lambda route: route.abort())
+        s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {'setup': [3, 3]} if game == 'janggi' else {}, 'moves': GAMES[game]['moves'].split()[:1]}})
+        s.go()
+        s.p.locator('#acts [data-act=retry]').wait_for()
+        tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+        assert abs(tops[-1] - tops[0]) < .5, (lang, w, px, 'stuck', tops)
         s.close()
     s = Player(browser, game, 'ko', size=(568, 320)).go()
     p = s.p

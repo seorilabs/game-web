@@ -23,16 +23,16 @@ function draw(state,{picked,free,fresh,flip}={}){
   if(picked) art+=paint(picked,'#e9b949cc')
   const king=state.check&&spots.find(at=>state.at(at)===(state.turn?'k':'K'))
   if(king) art+=paint(king,'#d0321fb0')
-  // Letters and numbers sit in the corners of the squares nearest the player.
+  // Letters and numbers sit in the corners of the squares nearest the player. The pieces stand a little higher to leave them room.
   art+=range(8,i=>{
     const file=FILES[flip?7-i:i],rank=flip?i+1:8-i,ink=dark=>dark?'#f3dfb6':'#5d3a1c'
-    return `<text x="${(i+1)*STEP-3}" y="${WIDTH-3}" text-anchor="end" fill="${ink(i%2===0)}">${file}</text><text x="3" y="${i*STEP+11}" fill="${ink(i%2===1)}">${rank}</text>`
+    return `<text x="${(i+1)*STEP-2}" y="${WIDTH-2.5}" text-anchor="end" fill="${ink(i%2===0)}">${file}</text><text x="3" y="${i*STEP+11}" fill="${ink(i%2===1)}">${rank}</text>`
   })
   for(const at of spots){
     const letter=state.at(at)
     if(!letter) continue
     const [x,y]=xy(at),moved=fresh&&at===state.last?.[1],[a,b]=moved?xy(state.last[0]):[x,y]
-    art+=man(letter,x,y-1,44,moved?'slide':'',moved?`--dx:${a-x}px;--dy:${b-y}px`:'')
+    art+=man(letter,x,y-2.6,42,moved?'slide':'',moved?`--dx:${a-x}px;--dy:${b-y}px`:'')
   }
   for(const at of picked?free:[]){
     const [x,y]=xy(at)
