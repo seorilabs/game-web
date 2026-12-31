@@ -377,12 +377,13 @@ export function view(canvas,{calm=()=>false}={}){
     slip*=Math.exp(-dt*11)
     yaw=goal+slip
     sway+=((dt?Math.max(-3,Math.min(3,(yaw-was)/dt)):0)*.03-sway)*(1-Math.exp(-dt*9))
+    // The eye keeps further from the walls than the feet, so nothing on them comes through the view.
+    const [ex,ez]=s.away?[s.x,s.z]:clear(s,s.x,s.z,.23)
     // Before a wall the eye hangs back as far as the hall behind allows, so the floor and the sides stay in view.
-    const hx=-Math.sin(yaw),hz=-Math.cos(yaw),reach=(x,z,most)=>{ let far=0; while(far<most&&passage(tileAt(s.x*P+x*far),tileAt(s.z*P+z*far))) far+=.05; return far }
+    const hx=-Math.sin(yaw),hz=-Math.cos(yaw),reach=(x,z,most)=>{ let far=0; while(far<most&&passage(tileAt(ex*P+x*far),tileAt(ez*P+z*far))) far+=.05; return far }
     const lean=show||s.away?0:Math.max(0,Math.min(ROOM-reach(hx,hz,ROOM),reach(-hx,-hz,ROOM)-.3))
     behind+=(lean-behind)*(1-Math.exp(-dt*9))
-    // The eye keeps further from the walls than the feet, so nothing on them comes through the view.
-    const [ex,ez]=s.away?[s.x,s.z]:clear(s,s.x,s.z,.23),tx=ex*P+Math.sin(yaw)*behind,tz=ez*P+Math.cos(yaw)*behind
+    const tx=ex*P+Math.sin(yaw)*behind,tz=ez*P+Math.cos(yaw)*behind
     if(jump||Math.hypot(tx-p.x,tz-p.z)>P*1.6) p.set(tx,EYE,tz)
     jump=false
     const ease=1-Math.exp(-dt*24)

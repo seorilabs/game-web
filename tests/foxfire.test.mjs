@@ -37,6 +37,13 @@ test('foxfire AC-4: a held key turns smoothly, a tap turns a little, and the fox
   const curve=hall(); run(curve,1.5,1); for(let k=0;k<240&&curve.z<.9;k++) step(curve,1,0,curve.angle<2?1:0); assert.equal(here(curve),7,`${curve.x} ${curve.z}`)
   // Turning a little early or late still finds the side room, with the walk key down all the time.
   for(const at of [1.6,1.7,1.8,1.9,2,2.1,2.2]){ const t=hall(); until(t,()=>t.x>=at,1); for(let k=0;k<200&&t.z<.6;k++) step(t,1,0,t.angle<1.95?1:0); assert.equal(here(t),7,`turned at ${at}: ${t.x} ${t.z}`) }
+  // Passing the side room at a slant, the fox is never thrown sideways faster than it walks and never trembles, and a released key ends every slide.
+  for(let by=-.45;by<=.45;by+=.03){
+    const t=hall(); Object.assign(t,{x:1.2}); aim(t,by); let most=0,trembles=0,was=0,leg=1
+    for(let k=0;k<180;k++){ const z=t.z; step(t,1); const v=t.z-z; most=Math.max(most,Math.abs(v)); if(v*was<-1e-9){ if(leg<.01) trembles++; leg=0 } leg+=Math.abs(v); if(v) was=v }
+    assert.ok(most<.0187&&!trembles,`slant ${by.toFixed(2)}: ${most} ${trembles}`)
+  }
+  const caught=hall(); Object.assign(caught,{x:2.36,z:.1,angle:2,dir:2}); run(caught,.15,1); const {x}=caught; assert.ok(caught.slip>0); run(caught,1); assert.ok(Math.abs(caught.x-x)<.03,`${x} ${caught.x}`)
   // Around by itself, the short press for looking back.
   const back=hall(); swing(back,2); run(back,.4); assert.equal(back.angle,3); assert.equal(back.dir,3)
 })

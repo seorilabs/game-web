@@ -138,7 +138,7 @@ def screens(lab):
             p.wait_for_timeout(100)
             assert p.evaluate('board.look().fox') is False, 'the fox we play is not also standing in the hall'
             # The longest line the game ever says still fits.
-            p.evaluate("t=>{ el=document.getElementById('tell'); el.textContent=t; el.className='on' }", '금 간 바닥이에요. 멈추지 말고 건너세요.' if tongue == 'ko' else 'Darts fly when the statue’s eyes glow. Cross while it rests.')
+            p.evaluate("t=>{ el=document.getElementById('tell'); el.textContent=t; el.className='on' }", '바닥이 무너졌어요! 다시 생기면 멈추지 말고 건너세요.' if tongue == 'ko' else 'The floor gave way! Wait for it to come back, then keep walking.')
             fits(p, '.bar .chip', '#floor', '#map', '#tell', '#pad button')
             # Nothing but the pad stands before the next cell of floor.
             tell, pad = p.locator('#tell').bounding_box(), p.locator('#pad').bounding_box()

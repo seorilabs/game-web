@@ -24,7 +24,7 @@ export function start({seed,floor=1,hearts=HEARTS,score=0}){
 }
 function enter(s,n){
   const f=build(s.seed,n),{x,z}=cell(f,f.start)
-  Object.assign(s,{floor:n,maze:f,x,z,dir:f.facing,angle:f.facing,swing:0,spin:0,pace:[0,0],moved:0,halt:false,safe:0,last:f.start,key:false,gate:0,away:0,
+  Object.assign(s,{floor:n,maze:f,x,z,dir:f.facing,angle:f.facing,swing:0,spin:0,pace:[0,0],slip:0,moved:0,halt:false,safe:0,last:f.start,key:false,gate:0,away:0,
     gems:f.gems.map(()=>false),coins:f.coins.map(()=>false),opened:f.chests.map(()=>false),seen:new Set(),known:new Set(),locked:0,
     traps:f.traps.map(t=>({...t,clock:t.phase*(t.kind==='spikes'?total(spike):t.kind==='darts'?total(dart):1),state:'rest',place:0,going:1,...(t.kind==='boulder'?{clock:0}:{})}))})
   light(s)
@@ -84,14 +84,17 @@ function move(s,walk,side){
   const long=Math.max(1,Math.hypot(walk,side))/(1-.3*Math.abs(s.spin)),want=[walk/long*(walk<0?BACK:1),side/long*SIDE],a=s.angle*Math.PI/2,sin=Math.sin(a),cos=Math.cos(a)
   want.forEach((v,k)=>{ s.pace[k]+=(v-s.pace[k])*.25; if(!v&&Math.abs(s.pace[k])<.02) s.pace[k]=0 })
   const [f,r]=s.pace
-  if(!f&&!r) return
+  if(!f&&!r){ s.slip=0; return }
   const mx=(sin*f+cos*r)*WALK*STEP,mz=(sin*r-cos*f)*WALK*STEP
   let [x,z]=clear(s,s.x+mx,s.z+mz)
-  // Caught on the post beside an opening it is walking to, the fox slips in: nobody hits a doorway to the inch while turning.
-  const i=here(s),wide=Math.abs(mx)>Math.abs(mz),d=wide?(mx>0?1:3):mz>0?2:0,c=cell(s.maze,i)
-  if(ahead(s,i,d)&&(wide?(x-s.x)/mx:(z-s.z)/mz)<.5){
-    const off=wide?c.z-s.z:c.x-s.x,slip=Math.sign(off)*Math.min(Math.abs(off),WALK*STEP*.9)
-    ;[x,z]=clear(s,wide?x:s.x+slip,wide?s.z+slip:z)
+  // Caught on the post beside an opening it walks straight at, the fox slips in: nobody hits a doorway to the inch while turning.
+  // Only straight at: at more of a slant it may well mean the other way, and the wall alone decides.
+  const i=here(s),wide=Math.abs(mx)>Math.abs(mz),[along,cross]=wide?[mx,mz]:[mz,mx],d=wide?(mx>0?1:3):mz>0?2:0,c=cell(s.maze,i),on=(wide?x-s.x:z-s.z)/along
+  // It starts and ends softly, and is never faster than the walk itself.
+  s.slip=ahead(s,i,d)&&Math.abs(cross/along)<.34?Math.max(0,Math.min(1,s.slip+(on<(s.slip?.95:.5)?.12:-.12))):0
+  if(s.slip){
+    const off=wide?c.z-s.z:c.x-s.x,by=Math.sign(off)*Math.min(Math.abs(off),Math.hypot(mx,mz)*.8*s.slip)
+    ;[x,z]=clear(s,wide?x:s.x+by,wide?s.z+by:z)
   }
   s.moved=Math.hypot(x-s.x,z-s.z)
   s.x=x
