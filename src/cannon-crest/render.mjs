@@ -42,14 +42,18 @@ export function createRenderer(canvas) {
   const particles = []
   const smokePlumes = []
 
-  // Smooth camera state
+  // Smooth camera state with drag inertia, optional desktop wheel zoom, and minimap sync
   const cam = {
     x: WORLD_W * 0.5,
     y: WORLD_H * 0.5,
     scale: 1,
+    userZoom: 1,
     shake: 0,
     manualOffsetX: 0,
     manualOffsetY: 0,
+    panVx: 0,
+    panVy: 0,
+    dragging: false,
     scoutMode: false,
     viewW: 1120,
     viewH: 520,
@@ -68,14 +72,16 @@ export function createRenderer(canvas) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
 
-  function computeScale() {
+  function computeScale(isBackdrop = false) {
     const fitW = cam.viewW / WORLD_W
     const fitH = cam.viewH / WORLD_H
     const fitAll = Math.min(fitW, fitH)
-    if (cam.scoutMode) return Math.max(fitAll * 0.96, Math.min(fitW, fitH))
-    // On desktop wide screens, show the whole crisp battlefield nicely; on phones zoom in for clarity
-    if (cam.viewW >= 920) return Math.max(fitW, fitAll * 1.02)
-    return Math.max(fitAll * 1.25, Math.min(0.86, cam.viewH / 540))
+    if (isBackdrop || cam.scoutMode) return fitAll * 0.98
+    // Keep tanks crisp & enable immediate smooth left/right drag panning on BOTH desktop and mobile!
+    const base = cam.viewW >= 920
+      ? Math.max(fitAll * 1.12, Math.min(1.24, cam.viewW / 1080))
+      : Math.max(fitAll * 1.25, Math.min(0.86, cam.viewH / 540))
+    return Math.max(fitAll * 0.98, Math.min(1.55, base * cam.userZoom))
   }
 
   function buildTerrainSurface(match) {
@@ -268,32 +274,61 @@ export function createRenderer(canvas) {
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 38)
   }
 
-  function updateCamera(match, dt) {
-    const targetScale = computeScale()
-    cam.scale += (targetScale - cam.scale) * Math.min(1, dt * 8)
+  function updateCamera(match, dt, reducedMotion = false, isBackdrop = false) {
+    const targetScale = computeScale(isBackdrop)
+    cam.scale += (targetScale - cam.scale) * Math.min(1, dt * 10)
+
+    // Smooth swipe momentum after releasing drag
+    if (!isBackdrop && !cam.dragging && !cam.scoutMode && (Math.abs(cam.panVx) > 2 || Math.abs(cam.panVy) > 2)) {
+      if (reducedMotion) {
+        cam.panVx = 0
+        cam.panVy = 0
+      } else {
+        cam.manualOffsetX += cam.panVx * dt
+        cam.manualOffsetY += cam.panVy * dt
+        const damp = Math.pow(0.05, dt)
+        cam.panVx *= damp
+        cam.panVy *= damp
+      }
+    }
 
     let tx = match.cameraFocus.x
     let ty = match.cameraFocus.y
-    if (cam.scoutMode || cam.viewW / cam.scale >= WORLD_W * 0.96) {
+    const halfW = (cam.viewW * 0.5) / cam.scale
+    const halfH = (cam.viewH * 0.5) / cam.scale
+
+    if (isBackdrop || cam.scoutMode || halfW >= WORLD_W * 0.5) {
       tx = WORLD_W * 0.5
       ty = WORLD_H * 0.5
       cam.manualOffsetX *= 0.85
       cam.manualOffsetY *= 0.85
+      cam.panVx = 0
+      cam.panVy = 0
     } else {
       tx += cam.manualOffsetX
       ty += cam.manualOffsetY
     }
 
-    const halfW = (cam.viewW * 0.5) / cam.scale
-    const halfH = (cam.viewH * 0.5) / cam.scale
     const clampedX = halfW >= WORLD_W * 0.5 ? WORLD_W * 0.5 : Math.max(halfW, Math.min(WORLD_W - halfW, tx))
-    const clampedY = halfH >= WORLD_H * 0.5 ? WORLD_H * 0.5 : Math.max(halfH - 60, Math.min(WORLD_H - halfH + 30, ty))
-    // Keep manual pan offset synced to actual clamped world bounds so players can pan freely end-to-end
-    if (!cam.scoutMode && halfW < WORLD_W * 0.5) {
-      cam.manualOffsetX = Math.max(halfW - match.cameraFocus.x, Math.min(WORLD_W - halfW - match.cameraFocus.x, cam.manualOffsetX))
+    const clampedY = halfH >= WORLD_H * 0.5 ? WORLD_H * 0.5 : Math.max(halfH - 55, Math.min(WORLD_H - halfH + 35, ty))
+
+    if (!isBackdrop && !cam.scoutMode && halfW < WORLD_W * 0.5) {
+      const minOffX = halfW - match.cameraFocus.x
+      const maxOffX = WORLD_W - halfW - match.cameraFocus.x
+      if (cam.manualOffsetX < minOffX || cam.manualOffsetX > maxOffX) cam.panVx = 0
+      cam.manualOffsetX = Math.max(minOffX, Math.min(maxOffX, cam.manualOffsetX))
+    }
+    if (!isBackdrop && !cam.scoutMode && halfH < WORLD_H * 0.5) {
+      const minOffY = (halfH - 55) - match.cameraFocus.y
+      const maxOffY = (WORLD_H - halfH + 35) - match.cameraFocus.y
+      if (cam.manualOffsetY < minOffY || cam.manualOffsetY > maxOffY) cam.panVy = 0
+      cam.manualOffsetY = Math.max(minOffY, Math.min(maxOffY, cam.manualOffsetY))
+    } else {
+      cam.manualOffsetY = 0
+      cam.panVy = 0
     }
 
-    const lerp = match.phase === 'flight' ? 11 : 6.5
+    const lerp = cam.dragging ? 26 : (match.phase === 'flight' ? 11 : 7.5)
     cam.x += (clampedX - cam.x) * Math.min(1, dt * lerp)
     cam.y += (clampedY - cam.y) * Math.min(1, dt * lerp)
   }
@@ -688,10 +723,10 @@ export function createRenderer(canvas) {
   }
 
   function render(match, opts = {}) {
-    const { dt = 1 / 60, chargingPower = 0, showGuide = true, lang = 'ko', words, tSec = 0, isBackdrop = false } = opts
+    const { dt = 1 / 60, chargingPower = 0, showGuide = true, lang = 'ko', words, tSec = 0, isBackdrop = false, reducedMotion = false } = opts
     syncTerrain(match)
     updateEffects(dt, match.wind)
-    updateCamera(match, dt)
+    updateCamera(match, dt, reducedMotion, isBackdrop)
 
     const vw = cam.viewW, vh = cam.viewH
     const st = match.stage
@@ -851,38 +886,88 @@ export function createRenderer(canvas) {
     if (words) drawCallouts(match, lang, words)
 
     ctx.restore()
+  }
 
-    // Screen-space off-screen other-tank indicator pill (suppressed on title backdrop!)
-    if (!isBackdrop && match.phase === 'aim' && words) {
-      const other = match.tanks[1 - match.activeIndex]
-      const me = match.tanks[match.activeIndex]
-      if (other && other.alive && me && me.alive) {
-        const sp = worldToScreen(other.x, other.y - 24)
-        if (sp.x < 16 || sp.x > vw - 16) {
-          const rightSide = sp.x > vw - 16
-          const distM = Math.round(Math.abs(other.x - me.x) / 10)
-          const isPlayerZero = other.teamIndex === 0
-          const tag = match.mode === 'versus'
-            ? (isPlayerZero ? words.p1Short[lang] : words.p2Short[lang])
-            : (isPlayerZero ? words.meShort[lang] : words.foeShort[lang])
-          const label = rightSide ? `${tag} ${distM}m ▶` : `◀ ${tag} ${distM}m`
-          const py = Math.max(92, Math.min(vh - 36, sp.y))
-          ctx.save()
-          ctx.font = '800 12px "Apple SD Gothic Neo", system-ui, sans-serif'
-          const tw = ctx.measureText(label).width + 18
-          const bx = rightSide ? vw - tw - 10 : 10
-          ctx.fillStyle = isPlayerZero ? 'rgba(31, 122, 140, 0.94)' : 'rgba(201, 74, 56, 0.92)'
-          ctx.strokeStyle = '#fff5e4'
-          ctx.lineWidth = 2
-          ctx.beginPath(); ctx.roundRect(bx, py - 15, tw, 30, 15); ctx.fill(); ctx.stroke()
-          ctx.fillStyle = '#ffffff'
-          ctx.textAlign = 'center'
-          ctx.textBaseline = 'middle'
-          ctx.fillText(label, bx + tw / 2, py)
-          ctx.restore()
-        }
-      }
+  // Real-time Fortress-style minimap showing destructible terrain, both tanks, shells, and camera frame.
+  function renderMinimap(miniCanvas, match, tSec = 0) {
+    if (!miniCanvas) return
+    const mctx = miniCanvas.getContext('2d')
+    const mw = miniCanvas.width, mh = miniCanvas.height
+    const sx = mw / WORLD_W, sy = mh / WORLD_H
+    const st = match.stage
+
+    const g = mctx.createLinearGradient(0, 0, 0, mh)
+    g.addColorStop(0, st.sky[0])
+    g.addColorStop(0.75, st.sky[2])
+    g.addColorStop(1, st.sky[3])
+    mctx.fillStyle = g
+    mctx.fillRect(0, 0, mw, mh)
+
+    // Live destructible terrain snapshot (craters update immediately!)
+    mctx.drawImage(terrainCanvas, 0, 0, WORLD_W, WORLD_H, 0, 0, mw, mh)
+
+    // Flying projectiles
+    for (const p of match.projectiles) {
+      mctx.fillStyle = '#fff59d'
+      mctx.strokeStyle = '#78350f'
+      mctx.lineWidth = 1.5
+      mctx.beginPath()
+      mctx.arc(p.x * sx, p.y * sy, 3.5, 0, Math.PI * 2)
+      mctx.fill(); mctx.stroke()
     }
+
+    // Tanks (high-contrast teal vs crimson markers with pulse on active tank)
+    for (let i = 0; i < match.tanks.length; i++) {
+      const tk = match.tanks[i]
+      if (!tk.alive) continue
+      const mx = tk.x * sx
+      const my = Math.max(8, Math.min(mh - 6, (tk.y - 16) * sy))
+      if (i === match.activeIndex) {
+        const pr = 8 + Math.sin(tSec * 6) * 2.5
+        mctx.strokeStyle = 'rgba(255, 240, 120, 0.95)'
+        mctx.lineWidth = 2.2
+        mctx.beginPath(); mctx.arc(mx, my, pr, 0, Math.PI * 2); mctx.stroke()
+      }
+      mctx.fillStyle = i === 0 ? '#1893a6' : '#e03e2d'
+      mctx.strokeStyle = '#ffffff'
+      mctx.lineWidth = 2.4
+      mctx.beginPath(); mctx.arc(mx, my, 6.2, 0, Math.PI * 2); mctx.fill(); mctx.stroke()
+    }
+
+    // Visible camera viewport frame box
+    const halfW = (cam.viewW * 0.5) / cam.scale
+    const halfH = (cam.viewH * 0.5) / cam.scale
+    const x0 = Math.max(1.5, (cam.x - halfW) * sx)
+    const y0 = Math.max(1.5, (cam.y - halfH) * sy)
+    const x1 = Math.min(mw - 1.5, (cam.x + halfW) * sx)
+    const y1 = Math.min(mh - 1.5, (cam.y + halfH) * sy)
+    const vw = Math.max(8, x1 - x0)
+    const vh = Math.max(8, y1 - y0)
+    mctx.fillStyle = 'rgba(255, 250, 224, 0.14)'
+    mctx.fillRect(x0, y0, vw, vh)
+    mctx.strokeStyle = '#ffffff'
+    mctx.lineWidth = 2.4
+    mctx.strokeRect(x0, y0, vw, vh)
+  }
+
+  function getTankScreenStates(match) {
+    const active = match.tanks[match.activeIndex]
+    return match.tanks.map(tk => {
+      if (!tk.alive) return { alive: false, offscreen: false }
+      const sp = worldToScreen(tk.x, tk.y - 24)
+      const offLeft = sp.x < 18
+      const offRight = sp.x > cam.viewW - 18
+      const distM = active && active.alive ? Math.round(Math.abs(tk.x - active.x) / 10) : 0
+      return {
+        alive: true,
+        teamIndex: tk.teamIndex,
+        x: sp.x,
+        y: sp.y,
+        offscreen: offLeft || offRight,
+        side: offRight ? 'right' : 'left',
+        distM,
+      }
+    })
   }
 
   return {
@@ -890,22 +975,70 @@ export function createRenderer(canvas) {
     sheet,
     resize,
     render,
+    renderMinimap,
+    getTankScreenStates,
     worldToScreen,
     screenToWorld,
     triggerShake,
     spawnMuzzleFlash,
-    resetCamera() {
+    resetCamera(matchArg = null) {
       cam.manualOffsetX = 0
       cam.manualOffsetY = 0
+      cam.panVx = 0
+      cam.panVy = 0
+      cam.userZoom = 1
+      cam.scoutMode = false
+      if (matchArg) {
+        cam.scale = computeScale(false)
+        const halfW = (cam.viewW * 0.5) / cam.scale
+        const halfH = (cam.viewH * 0.5) / cam.scale
+        cam.x = halfW >= WORLD_W * 0.5 ? WORLD_W * 0.5 : Math.max(halfW, Math.min(WORLD_W - halfW, matchArg.cameraFocus.x))
+        cam.y = halfH >= WORLD_H * 0.5 ? WORLD_H * 0.5 : Math.max(halfH - 55, Math.min(WORLD_H - halfH + 35, matchArg.cameraFocus.y))
+      }
+    },
+    resetPan() {
+      cam.manualOffsetX = 0
+      cam.manualOffsetY = 0
+      cam.panVx = 0
+      cam.panVy = 0
       cam.scoutMode = false
     },
     panBy(dxScreen, dyScreen) {
+      if (cam.scoutMode) {
+        cam.scoutMode = false
+      }
       cam.manualOffsetX = Math.max(-WORLD_W, Math.min(WORLD_W, cam.manualOffsetX - dxScreen / cam.scale))
-      cam.manualOffsetY = Math.max(-240, Math.min(240, cam.manualOffsetY - dyScreen / cam.scale))
+      cam.manualOffsetY = Math.max(-260, Math.min(260, cam.manualOffsetY - dyScreen / cam.scale))
+    },
+    panToWorld(match, wx, wy) {
+      cam.scoutMode = false
+      cam.panVx = 0
+      cam.panVy = 0
+      cam.manualOffsetX = wx - match.cameraFocus.x
+      cam.manualOffsetY = wy - match.cameraFocus.y
+    },
+    setDragging(v, vxScreen = 0, vyScreen = 0) {
+      cam.dragging = Boolean(v)
+      if (!v) {
+        cam.panVx = Math.max(-1600, Math.min(1600, -vxScreen / cam.scale))
+        cam.panVy = Math.max(-900, Math.min(900, -vyScreen / cam.scale))
+      } else {
+        cam.panVx = 0
+        cam.panVy = 0
+      }
+    },
+    zoomBy(deltaFactor) {
+      cam.scoutMode = false
+      cam.userZoom = Math.max(0.75, Math.min(1.45, cam.userZoom * deltaFactor))
     },
     toggleScout() {
       cam.scoutMode = !cam.scoutMode
-      if (cam.scoutMode) { cam.manualOffsetX = 0; cam.manualOffsetY = 0 }
+      if (cam.scoutMode) {
+        cam.manualOffsetX = 0
+        cam.manualOffsetY = 0
+        cam.panVx = 0
+        cam.panVy = 0
+      }
       return cam.scoutMode
     },
   }

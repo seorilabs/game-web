@@ -3,6 +3,7 @@ import {el, lang, language} from '../../assets/language.mjs'
 import {box as statsBox} from '../../assets/stats.mjs'
 import {TANKS, ITEMS, getTank} from './tanks.mjs'
 import {STAGES, getStage} from './stages.mjs'
+import {WORLD_W, WORLD_H} from './terrain.mjs'
 import {FIXED_DT, launchVector} from './physics.mjs'
 import {
   createMatch, getActiveTank, getTurnPreview, canReverseTurn,
@@ -107,6 +108,12 @@ function updateAriaLabels() {
   el('scout-btn').setAttribute('aria-label', W('scout'))
   el('pause-btn').title = W('menu')
   el('pause-btn').setAttribute('aria-label', W('menu'))
+  el('minimap').setAttribute('aria-label', W('minimapLabel'))
+}
+
+function focusActiveTank() {
+  renderer.resetPan()
+  el('scout-btn').setAttribute('aria-pressed', 'false')
 }
 
 function nextSeed() {
@@ -139,11 +146,14 @@ function startBattle({ mode, stageId, playerTankId, enemyTankId, aiLevel, resetC
   el('title-screen').hidden = true
   el('top-hud').hidden = false
   el('deck').hidden = false
+  el('minimap-wrap').hidden = false
+  el('scout-btn').setAttribute('aria-pressed', 'false')
   el('modal').close()
   buildDeckLayout()
   updateHud()
   setStatus(() => (mode === 'versus' ? W('p1Turn') : `${stageName(match.stage)} · ${W('myTurn')}`), 2.2)
   handleResize()
+  renderer.resetCamera(match)
   canvas.focus({ preventScroll: true })
 }
 
@@ -416,10 +426,10 @@ function bindHoldButton(btn, id, onTap) {
 }
 
 function wireDeckEvents() {
-  bindHoldButton(el('btn-left'), 'left', () => { if (moveActiveTank(match, -1, 3)) { sound.move(); updateHud() } else { setTankFacing(match, -1); updateHud() } })
-  bindHoldButton(el('btn-right'), 'right', () => { if (moveActiveTank(match, 1, 3)) { sound.move(); updateHud() } else { setTankFacing(match, 1); updateHud() } })
-  bindHoldButton(el('btn-ang-down'), 'angDown', () => { if (adjustAngle(match, -1)) { sound.tick(0.2); updateHud() } })
-  bindHoldButton(el('btn-ang-up'), 'angUp', () => { if (adjustAngle(match, 1)) { sound.tick(0.7); updateHud() } })
+  bindHoldButton(el('btn-left'), 'left', () => { focusActiveTank(); if (moveActiveTank(match, -1, 3)) { sound.move(); updateHud() } else { setTankFacing(match, -1); updateHud() } })
+  bindHoldButton(el('btn-right'), 'right', () => { focusActiveTank(); if (moveActiveTank(match, 1, 3)) { sound.move(); updateHud() } else { setTankFacing(match, 1); updateHud() } })
+  bindHoldButton(el('btn-ang-down'), 'angDown', () => { focusActiveTank(); if (adjustAngle(match, -1)) { sound.tick(0.2); updateHud() } })
+  bindHoldButton(el('btn-ang-up'), 'angUp', () => { focusActiveTank(); if (adjustAngle(match, 1)) { sound.tick(0.7); updateHud() } })
 
   el('deck').querySelectorAll('[data-wpn]').forEach(btn => {
     btn.onclick = () => {
@@ -474,8 +484,7 @@ function wireDeckEvents() {
 
 function beginCharge() {
   if (!isHumanTurn() || ui.charging) return
-  renderer.cam.scoutMode = false
-  el('scout-btn').setAttribute('aria-pressed', 'false')
+  focusActiveTank()
   ui.charging = true
   ui.chargeCancelling = false
   ui.chargePower = 0.08
@@ -685,6 +694,9 @@ function goTitle() {
   el('modal').close()
   el('top-hud').hidden = true
   el('deck').hidden = true
+  el('minimap-wrap').hidden = true
+  el('jump-p0').hidden = true
+  el('jump-p1').hidden = true
   el('title-screen').hidden = false
   el('banner-status').textContent = ''
   renderTitlePanel()
@@ -765,6 +777,8 @@ function consumeEvents() {
   while (match.events.length > 0) {
     const ev = match.events.shift()
     if (ev.type === 'fire') {
+      renderer.resetPan()
+      el('scout-btn').setAttribute('aria-pressed', 'false')
       sound.fire(ev.kind)
     } else if (ev.type === 'explode') {
       sound.explode(ev.r)
@@ -785,6 +799,7 @@ function consumeEvents() {
     } else if (ev.type === 'landed') {
       updateHud()
     } else if (ev.type === 'turn') {
+      focusActiveTank()
       updateHud()
       const idx = ev.tankIndex
       if (match.mode === 'versus') {
@@ -874,56 +889,183 @@ function stepAi(dt) {
   }
 }
 
-// Canvas direct pointer interaction: drag near active tank to aim, drag sky to pan!
+// 100% conflict-free touch & mouse drag-to-pan across the ENTIRE battlefield canvas!
+// (Aiming uses the dedicated bottom console -/+ buttons and keyboard arrows, so dragging never misfires or twists aim.)
 let canvasDrag = null
 canvas.onpointerdown = e => {
   if (ui.screen !== 'battle' || ui.paused) return
+  if (e.pointerType === 'mouse' && e.button !== 0) return
   sound.unlock()
   const rect = canvas.getBoundingClientRect()
   const sx = e.clientX - rect.left
   const sy = e.clientY - rect.top
-  const world = renderer.screenToWorld(sx, sy)
-  const active = getActiveTank(match)
-  const nearTank = isHumanTurn() && Math.hypot(world.x - active.x, world.y - (active.y - 22)) < 78
   canvas.setPointerCapture?.(e.pointerId)
-  canvasDrag = { id: e.pointerId, mode: nearTank ? 'aim' : 'pan', lastX: sx, lastY: sy }
+  canvas.classList.add('dragging')
+  renderer.setDragging(true)
+  canvasDrag = { id: e.pointerId, lastX: sx, lastY: sy, lastT: performance.now(), vx: 0, vy: 0 }
 }
 canvas.onpointermove = e => {
   if (!canvasDrag || e.pointerId !== canvasDrag.id) return
   const rect = canvas.getBoundingClientRect()
   const sx = e.clientX - rect.left
   const sy = e.clientY - rect.top
-  if (canvasDrag.mode === 'aim' && isHumanTurn()) {
-    const active = getActiveTank(match)
-    const w = renderer.screenToWorld(sx, sy)
-    const dx = w.x - active.x
-    const dy = w.y - (active.y - 22)
-    if (Math.hypot(dx, dy) > 12) {
-      const f = dx >= 0 ? 1 : -1
-      setTankFacing(match, f)
-      const worldRad = Math.atan2(dy, dx)
-      let elevRad = f > 0 ? (active.slope - worldRad) : (worldRad - Math.PI - active.slope)
-      while (elevRad > Math.PI) elevRad -= Math.PI * 2
-      while (elevRad < -Math.PI) elevRad += Math.PI * 2
-      const rawDeg = Math.round((elevRad * 180) / Math.PI)
-      setAngle(match, rawDeg)
-      updateHud()
-    }
-  } else if (canvasDrag.mode === 'pan') {
-    renderer.panBy(sx - canvasDrag.lastX, sy - canvasDrag.lastY)
-  }
+  const now = performance.now()
+  const dx = sx - canvasDrag.lastX
+  const dy = sy - canvasDrag.lastY
+  const dtSec = Math.max(0.008, (now - canvasDrag.lastT) / 1000)
+  canvasDrag.vx = canvasDrag.vx * 0.45 + (dx / dtSec) * 0.55
+  canvasDrag.vy = canvasDrag.vy * 0.45 + (dy / dtSec) * 0.55
   canvasDrag.lastX = sx
   canvasDrag.lastY = sy
+  canvasDrag.lastT = now
+  if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+    renderer.panBy(dx, dy)
+    el('scout-btn').setAttribute('aria-pressed', 'false')
+  }
 }
-const endCanvasDrag = () => { canvasDrag = null }
+const endCanvasDrag = e => {
+  if (!canvasDrag || (e && e.pointerId !== canvasDrag.id)) return
+  const stale = performance.now() - canvasDrag.lastT > 90
+  const vx = stale ? 0 : canvasDrag.vx
+  const vy = stale ? 0 : canvasDrag.vy
+  canvasDrag = null
+  canvas.classList.remove('dragging')
+  renderer.setDragging(false, vx, vy)
+}
 canvas.onpointerup = endCanvasDrag
 canvas.onpointercancel = endCanvasDrag
+canvas.addEventListener('wheel', e => {
+  if (ui.screen !== 'battle' || ui.paused) return
+  e.preventDefault()
+  renderer.zoomBy(e.deltaY < 0 ? 1.09 : 0.92)
+  el('scout-btn').setAttribute('aria-pressed', 'false')
+}, { passive: false })
+
+// Interactive real-time minimap: tap or drag anywhere to pan camera immediately
+const miniCanvas = el('minimap')
+let miniDragId = null
+function scrubMinimap(e) {
+  const rect = miniCanvas.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return
+  const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+  const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+  renderer.panToWorld(match, nx * WORLD_W, ny * WORLD_H)
+  el('scout-btn').setAttribute('aria-pressed', 'false')
+}
+miniCanvas.onpointerdown = e => {
+  if (ui.screen !== 'battle' || ui.paused) return
+  e.stopPropagation()
+  e.preventDefault()
+  sound.unlock()
+  miniDragId = e.pointerId
+  miniCanvas.setPointerCapture?.(e.pointerId)
+  scrubMinimap(e)
+}
+miniCanvas.onpointermove = e => {
+  if (miniDragId === null || e.pointerId !== miniDragId) return
+  e.stopPropagation()
+  scrubMinimap(e)
+}
+const endMiniDrag = e => {
+  if (miniDragId === null || (e && e.pointerId !== miniDragId)) return
+  miniDragId = null
+}
+miniCanvas.onpointerup = endMiniDrag
+miniCanvas.onpointercancel = endMiniDrag
+miniCanvas.onkeydown = e => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    e.stopPropagation()
+    sound.click()
+    const foe = match.tanks[1 - match.activeIndex]
+    if (foe && foe.alive) {
+      renderer.panToWorld(match, foe.x, foe.y - 24)
+      el('scout-btn').setAttribute('aria-pressed', 'false')
+    }
+  }
+}
+
+// Clickable off-screen tank jump pills (tap to glide straight to enemy or back to your tank!)
+const jumpPills = [el('jump-p0'), el('jump-p1')]
+jumpPills.forEach((btn, idx) => {
+  btn.onclick = e => {
+    e.stopPropagation()
+    if (ui.screen !== 'battle' || ui.paused) return
+    sound.click()
+    const tk = match.tanks[idx]
+    if (!tk || !tk.alive) return
+    if (idx === match.activeIndex) {
+      focusActiveTank()
+    } else {
+      renderer.panToWorld(match, tk.x, tk.y - 24)
+      el('scout-btn').setAttribute('aria-pressed', 'false')
+    }
+    canvas.focus({ preventScroll: true })
+  }
+})
+
+function updateJumpPills() {
+  if (ui.screen !== 'battle' || match.phase !== 'aim') {
+    jumpPills[0].hidden = true
+    jumpPills[1].hidden = true
+    return
+  }
+  const states = renderer.getTankScreenStates(match)
+  const arenaRect = canvas.parentElement?.getBoundingClientRect()
+  const arenaH = arenaRect?.height || 400
+  const arenaTop = arenaRect?.top || 0
+  const hudEl = el('top-hud')
+  const bannerEl = el('banner-status')
+  const miniWrap = el('minimap-wrap')
+  const hudBottom = hudEl && !hudEl.hidden ? Math.max(0, hudEl.getBoundingClientRect().bottom - arenaTop) : 64
+  const bannerBottom = bannerEl && bannerEl.textContent
+    ? Math.max(0, bannerEl.getBoundingClientRect().bottom - arenaTop)
+    : 0
+  const miniTop = miniWrap && !miniWrap.hidden
+    ? miniWrap.getBoundingClientRect().top - arenaTop
+    : arenaH - 10
+  // Keep pills clear of #top-hud (and #banner-status on narrow viewports where center banner can reach edges)
+  const narrowBannerClear = (arenaRect?.width || 800) <= 520 && bannerBottom > 0 ? bannerBottom + 6 : 0
+  const topMin = Math.max(72, Math.ceil(Math.max(hudBottom + 8, narrowBannerClear)))
+
+  const placed = []
+  for (let i = 0; i < 2; i++) {
+    const st = states[i]
+    const btn = jumpPills[i]
+    if (!st || !st.alive || !st.offscreen) {
+      btn.hidden = true
+      continue
+    }
+    const tag = match.mode === 'versus'
+      ? (i === 0 ? W('p1Short') : W('p2Short'))
+      : (i === 0 ? W('meShort') : W('foeShort'))
+    const distPart = st.distM > 0 ? ` ${st.distM}m` : ''
+    const text = st.side === 'right' ? `${tag}${distPart} ▶` : `◀ ${tag}${distPart}`
+    if (btn.textContent !== text) btn.textContent = text
+    btn.setAttribute('aria-label', `${tag} ${W('jumpFocus')}`)
+    btn.classList.toggle('right', st.side === 'right')
+    btn.classList.toggle('left', st.side === 'left')
+    const maxBottom = st.side === 'right' ? miniTop - 52 : arenaH - 52
+    const maxTop = Math.max(topMin, Math.floor(maxBottom))
+    let y = Math.max(topMin, Math.min(maxTop, Math.round(st.y - 22)))
+    // Prevent two off-screen pills on the same edge from colliding vertically
+    for (const prev of placed) {
+      if (prev.side === st.side && Math.abs(y - prev.y) < 50) {
+        y = prev.y + 50 <= maxTop ? prev.y + 50 : Math.max(topMin, prev.y - 50)
+      }
+    }
+    btn.style.top = `${y}px`
+    btn.hidden = false
+    placed.push({ side: st.side, y })
+  }
+}
 
 // Top HUD buttons
 el('scout-btn').onclick = () => {
   sound.click()
   const on = renderer.toggleScout()
   el('scout-btn').setAttribute('aria-pressed', String(on))
+  canvas.focus({ preventScroll: true })
 }
 el('pause-btn').onclick = () => {
   sound.click()
@@ -939,6 +1081,10 @@ el('modal').addEventListener('cancel', e => {
 window.addEventListener('blur', () => {
   keysDown.clear()
   heldButtons.clear()
+  canvasDrag = null
+  miniDragId = null
+  canvas.classList.remove('dragging')
+  renderer.setDragging(false, 0, 0)
   if (ui.charging) cancelCharge()
 })
 
@@ -1030,19 +1176,25 @@ function loop(ts) {
       holdTimer += dt
       if (holdTimer >= 0.045) {
         holdTimer = 0
+        let acted = false
         let changed = false
         if (keysDown.has('arrowleft') || keysDown.has('a') || heldButtons.has('left')) {
+          acted = true
           changed = moveActiveTank(match, -1, 2.5) || setTankFacing(match, -1) || changed
         }
         if (keysDown.has('arrowright') || keysDown.has('d') || heldButtons.has('right')) {
+          acted = true
           changed = moveActiveTank(match, 1, 2.5) || setTankFacing(match, 1) || changed
         }
         if (keysDown.has('arrowup') || keysDown.has('w') || heldButtons.has('angUp')) {
+          acted = true
           changed = adjustAngle(match, 1) || changed
         }
         if (keysDown.has('arrowdown') || keysDown.has('s') || heldButtons.has('angDown')) {
+          acted = true
           changed = adjustAngle(match, -1) || changed
         }
+        if (acted) focusActiveTank()
         if (changed) updateHud()
       }
     }
@@ -1073,7 +1225,12 @@ function loop(ts) {
     words: WORDS,
     tSec: ts / 1000,
     isBackdrop: ui.screen !== 'battle',
+    reducedMotion: saved.reducedMotion,
   })
+  if (ui.screen === 'battle') {
+    renderer.renderMinimap(miniCanvas, match, ts / 1000)
+    updateJumpPills()
+  }
   requestAnimationFrame(loop)
 }
 
@@ -1100,8 +1257,11 @@ globalThis.__cannonCrest = {
   get match() { return match },
   get ui() { return ui },
   get saved() { return saved },
+  get cam() { return renderer.cam },
   get sheetReady() { return Boolean(renderer.sheet.complete && renderer.sheet.naturalWidth > 0) },
   startBattle,
+  panToWorld: (x, y) => renderer.panToWorld(match, x, y),
+  resetPan: () => focusActiveTank(),
   fire: p => fireShot(match, p),
   step: n => { for (let i = 0; i < n; i++) advanceProjectileStep(match); consumeEvents(); updateHud() },
 }
