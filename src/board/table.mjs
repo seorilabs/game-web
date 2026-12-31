@@ -253,7 +253,7 @@ ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',
 const sheet=el('sheet'),lost=()=>document.activeElement===document.body||!document.activeElement.offsetParent
 const shut=()=>{ page=''; if(sheet.open) sheet.close() }
 function open(name){
-  const focus=sheet.open&&document.activeElement?.dataset.act,top=page===name?sheet.scrollTop:0
+  const focus=page===name&&document.activeElement?.dataset.act,top=page===name?sheet.scrollTop:0
   page=name
   sheet.dataset.page=name
   el('page').innerHTML=PAGES[name]()
@@ -261,7 +261,7 @@ function open(name){
   if(name==='menu'&&round) el('privacy').append(box)
   el('privacy').hidden=name!=='menu'||!round
   if(!sheet.open) sheet.showModal()
-  if(document.activeElement===sheet||!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
+  if(!el('page').contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
   sheet.scrollTop=top
 }
 sheet.addEventListener('close',()=>{
@@ -284,18 +284,17 @@ const ACTS={
   close:()=>{}
 }
 el('menu').onclick=()=>open('menu')
-// The second half of a double press, .6 seconds or less after the first and in the same place, may find something new there:
-// a window that has opened, or the board behind one that has closed. It was not meant for that, so it is dropped here.
-// Pressing the same button twice counts twice. Pressing the same spot of the board does not.
-let tap={}
+// The second half of a double press, less than .6 seconds after the first, may find something new in the same place: a window
+// that has opened, or the board behind one that has closed. It was not meant for that, so it is dropped here.
+// Pressing the same button twice counts twice. Pressing the same spot of the board, or the board of a page just opened, does not.
+const nameOf=at=>{ const it=at?.closest('button,a'); return it?JSON.stringify([it.id,{...it.dataset}]):at?.closest('dialog')?'window':'' }
+const under=(x,y)=>nameOf(document.elementFromPoint(x,y))
+let tap={at:-600}
 addEventListener('click',event=>{
-  const {clientX:x,clientY:y,detail,timeStamp:at}=event,it=event.target.closest('button,a'),spot=Boolean(it?.dataset.spot)
-  const name=it&&JSON.stringify([it.id,{...it.dataset}]),key=!detail
-  const twice=at-tap.at<600&&key===tap.key&&(key||Math.hypot(x-tap.x,y-tap.y)<40)
-  if(twice&&(name===tap.name?spot:!spot||!tap.spot)){
-    event.stopImmediatePropagation(); event.preventDefault()
-    tap.at=at // A third press is measured against the first one too.
-  }else tap={at,x,y,key,name,spot}
+  const {target,clientX:x,clientY:y,detail,timeStamp:at}=event,name=nameOf(target),key=!detail,spot=target.closest('[data-spot]')
+  const again=at-tap.at<600&&key===tap.key&&(key||Math.hypot(x-tap.x,y-tap.y)<40)
+  if(spot&&at<600||again&&(name===tap.name?spot:key||under(tap.x,tap.y)!==tap.under)){ event.stopImmediatePropagation(); event.preventDefault() }
+  else tap={at,x,y,key,name,under:under(x,y)}
 },true)
 document.addEventListener('click',({target})=>{
   const it=target.closest('[data-act],[data-set],[data-spot]')
@@ -312,9 +311,10 @@ document.addEventListener('click',({target})=>{
 const spotlight=()=>cells.find(cell=>cell.tabIndex===0)
 const home=()=>(round?spotlight():el('choices').querySelector('[data-set=foe][aria-pressed=true]')).focus()
 // The focus ring is for the keyboard. Some browsers also draw it after a touch.
-addEventListener('keydown',({key})=>{
+addEventListener('keydown',event=>{
   document.body.classList.add('keys')
-  if(key!=='Enter'&&key!==' ') tap={} // The next press is somewhere else.
+  if(event.key!=='Enter'&&event.key!==' ') tap={at:-600} // The next press is somewhere else.
+  else if(event.repeat) event.preventDefault() // Held down, it is still one press.
 },true)
 addEventListener('pointerdown',()=>document.body.classList.remove('keys'),true)
 
