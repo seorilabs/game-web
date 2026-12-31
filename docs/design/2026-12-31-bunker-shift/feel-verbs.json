@@ -1,0 +1,14 @@
+{
+  "schema":1,
+  "game":"bunker-shift",
+  "verbs":[
+    {"id":"pick","importance":"small","anchor":{"kind":"input","target":"select"}},
+    {"id":"hire","importance":"core","anchor":{"kind":"input","target":"hire"}},
+    {"id":"move","importance":"core","anchor":{"kind":"input","target":"move"},"intended_delay":true,"ack":"marker","why":"목표점과 이동선을 먼저 보인다. 이동 거리는 실제 좌표로 계산한다."},
+    {"id":"enter","importance":"core","anchor":{"kind":"input","target":"enter"},"intended_delay":true,"ack":"reserve-seat","why":"빈자리를 먼저 예약하고 벙커에 도착하면 색이 바뀐다."},
+    {"id":"unload","importance":"core","anchor":{"kind":"input","target":"exit"}},
+    {"id":"boost","importance":"major","anchor":{"kind":"input","target":"boost"}},
+    {"id":"win","importance":"major","anchor":{"kind":"phase","name":"won"}}
+  ],
+  "sequences":[]
+}
