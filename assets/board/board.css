@@ -64,7 +64,7 @@ body.keys #cells button:focus { outline:3px solid #14322e;outline-offset:-1px;bo
 small { font-size:.82rem;font-weight:500;color:var(--soft) }
 /* Dark pieces need a light spot of the board behind them. */
 .points { white-space:nowrap }
-@container (max-width:17rem) { .points small { display:none } }
+@container (max-width:18rem) { .points small { display:none } }
 .points b { font-size:1.2rem;color:var(--ink);font-variant-numeric:tabular-nums }
 .taken { display:flex;align-items:center;background:var(--maple);border-radius:7px;padding:1px .4rem 1px .75rem;box-shadow:0 0 0 1px var(--edge);color:#35200c;font-weight:800;font-size:.85rem }
 .taken svg { width:1.2rem;margin-left:-.45rem }
@@ -163,6 +163,7 @@ i { font-style:normal }
 @media (max-aspect-ratio:11/10) and (max-height:640px) { /* Two lines for the hint, and narrower strips to pay for them. */
   body { --room:16.3rem }
   .playing .strip { min-height:2.6rem }.playing .strip .face { width:2.1rem }
+  .playing[data-game=janggi] .strip { width:calc(100% - 20px);gap:.4rem;padding-inline:.45rem }.playing .points b { font-size:1.1rem } /* Its board is narrow. As wide as the buttons, the words stay on one line. */
   .playing #hint { min-height:2.43rem }
 }
 @media (max-height:420px) { #sheet[data-page=end] .face { display:none } }

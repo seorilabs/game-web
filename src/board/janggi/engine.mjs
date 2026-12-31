@@ -1,4 +1,4 @@
-import {candidates,make,unmake,inCheck,copy,write,play,result,moves,HORSE,ELEPHANT,CHARIOT,SOLDIER,HAN,POINTS} from './rules.mjs'
+import {candidates,make,unmake,inCheck,copy,write,play,result,moves,points,HORSE,ELEPHANT,CHARIOT,SOLDIER,HAN,POINTS} from './rules.mjs'
 import {search,noise} from '../search.mjs'
 
 const WORTH=POINTS.map(n=>n*100)
@@ -63,7 +63,9 @@ function table(p){
 }
 
 export function think(state,level,{random=Math.random,limit=1400,now}={}){
-  const me=state.turn,ends=new Map(moves(state).map(text=>[text,result(play(state,text))]))
+  // Resting right after the other side ends the game on points. That waits until both sides are down to a few pieces.
+  const me=state.turn,early=state.rests&&points(state.p).some(n=>n>=30)
+  const ends=new Map(moves(state).filter(text=>!early||text!=='rest').map(text=>[text,result(play(state,text))]))
   const won=[...ends].find(([,end])=>end?.winner===me)
   if(won&&(level||random()<.7)) return won[0]
   const root=state.list.filter(move=>ends.get(write(move))===null)

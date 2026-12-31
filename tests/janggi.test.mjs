@@ -124,8 +124,10 @@ test('AC-5 janggi: hard takes a free chariot and does not give one away',()=>{
 })
 
 test('AC-5 janggi: the computer rests only when it helps, and takes a win on points',()=>{
-  // Ahead on points after the other side rests: resting too ends the game.
-  const ahead=play(load('4k4/9/9/p7p/9/9/P7P/9/9/R2K4R b'),'rest'); assert.equal(best2(ahead),'rest')
+  // Ahead on points after the other side rests: resting too ends the game, once both sides are down to a few pieces.
+  const ahead=play(load('4k4/9/9/p7p/9/9/P7P/9/9/R2K5 b'),'rest'); assert.equal(best2(ahead),'rest')
+  // Trying the button on the first move is not a loss.
+  for(const level of [0,1,2]) for(let i=0;i<5;i++) assert.notEqual(think(play(begin(),'rest'),level,{limit:60}),'rest')
   // Behind on points, resting would hand the other side the same win.
   assert.notEqual(best2(play(load('r2k4r/9/9/p7p/9/9/P7P/9/9/4K4 b'),'rest')),'rest')
   assert.notEqual(best2(begin()),'rest')

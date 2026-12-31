@@ -583,6 +583,16 @@ def janggi(browser, game):
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 3
     s.close()
+    # Resting on the first move only passes the turn, and the narrowest screen has room for all of it.
+    s = Player(browser, game, 'en', size=(320, 568)).go()
+    p = s.p
+    s.begin(1)
+    s.act('rest')
+    expect(p.locator('#foe .dots')).to_be_visible()
+    assert p.evaluate('document.documentElement.scrollHeight<=innerHeight')
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert s.moves()[0] == 'rest' and s.moves()[1] != 'rest'
+    s.close()
 
 
 def run(job):
