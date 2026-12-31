@@ -81,14 +81,16 @@ test('AC-3 chess: wrong moves are refused and the earlier position stays',()=>{
   assert.throws(()=>play(load('4k3/8/8/8/4r3/8/4B3/4K3 w - - 0 1'),'e2d3'),'pinned')
 })
 
-const best=(fen,level=2,more={})=>think(load(fen),level,{random:()=>.5,limit:300,...more})
+// Counts looks at the clock instead of time, so a busy machine gives the same answers.
+const ticks=limit=>{ let n=0; return {limit,now:()=>n++} }
+const best=(fen,level=2)=>think(load(fen),level,{random:()=>.5,...ticks(500)})
 test('AC-5 chess: hard finds mate in one and in two, and normal finds mate in one',()=>{
   for(const level of [1,2]){
     assert.equal(best('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',level),'d1d8')
     assert.equal(best('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',level),'h5f7')
   }
   let s=load('kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1')
-  s=play(s,think(s,2,{limit:600})); s=play(s,moves(s)[0]); s=play(s,think(s,2,{limit:600}))
+  s=play(s,think(s,2,ticks(1000))); s=play(s,moves(s)[0]); s=play(s,think(s,2,ticks(1000)))
   assert.equal(result(s)?.reason,'mate')
 })
 
@@ -101,14 +103,14 @@ test('AC-5 chess: hard stops a mate, takes a free queen and does not give one aw
 
 test('AC-5 chess: hard can finish a won ending',()=>{
   let s=load('8/8/8/4k3/8/8/8/3QK3 w - - 0 1')
-  for(let i=0;i<60&&!result(s);i++)s=play(s,think(s,2,{limit:60}))
+  for(let i=0;i<60&&!result(s);i++)s=play(s,think(s,2,ticks(200)))
   assert.equal(result(s)?.reason,'mate')
 })
 
 test('AC-5 chess: every level plays legal moves to the end of a game',()=>{
   for(const level of [0,1,2]){
     let s=start(),n=0
-    for(;n<400&&!result(s);n++)s=play(s,think(s,level,{limit:15}))
+    for(;n<400&&!result(s);n++)s=play(s,think(s,level,ticks(4)))
     assert.ok(result(s)||n===400)
   }
 })
