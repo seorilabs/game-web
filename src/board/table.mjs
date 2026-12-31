@@ -269,10 +269,14 @@ sheet.addEventListener('close',()=>{
   page=''
   if(lost()) home() // The button that opened it may be gone.
 })
-sheet.addEventListener('click',({target,clientX:x,clientY:y})=>{
+// Pressing outside the window closes it. A press that starts inside and is dragged out does not.
+const beyond=({target,clientX:x,clientY:y})=>{
   const {left,right,top,bottom}=sheet.getBoundingClientRect()
-  if(target===sheet&&(x<left||x>right||y<top||y>bottom)) sheet.close()
-})
+  return target===sheet&&(x<left||x>right||y<top||y>bottom)
+}
+let outside=false
+sheet.addEventListener('pointerdown',event=>{ outside=beyond(event) })
+sheet.addEventListener('click',event=>{ if(outside&&beyond(event)) sheet.close() })
 
 const ACTS={
   start:create,again:create,leave,undo,
