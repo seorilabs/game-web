@@ -42,7 +42,7 @@ def pages(browser, new):
             p.goto(ORIGIN+base)
             p.locator(f'a[href="play/{game}/"]').first.click()
             p.wait_for_url(ORIGIN+base+'play/'+game+'/')
-            p.locator('#mini-board, #board, #view svg').first.wait_for()
+            p.locator('#mini-board, #setup, #board, #view svg').first.wait_for()
             words = p.locator('body').inner_text().replace('한국어', '')
             assert '' == ''.join(HANGUL.findall(words)) if lang == 'en' else HANGUL.search(words), (lang, game, words)
             assert not re.search('undefined|null', words), (lang, game)
@@ -50,7 +50,7 @@ def pages(browser, new):
             assert not empty, (lang, game, empty)
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'), (lang, game)
             p.locator('.brand').click()
-            p.wait_for_url(re.compile('^'+re.escape(ORIGIN+base)+'(#games)?$'))
+            p.wait_for_url(re.compile('^'+re.escape(ORIGIN+base)+'(#games|#boards)?$'))
         p.close()
 
 

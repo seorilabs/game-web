@@ -1,0 +1,356 @@
+"""AC-1, AC-6 and AC-7 for the board games. python3 tests/board_browser.py [game ...]: every part runs in its own browser, a few at a time."""
+import json
+import os
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from playwright.sync_api import sync_playwright, expect
+
+ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
+SHOTS = os.getenv('QA_SHOTS')
+HANGUL = re.compile('[가-힣]')
+# moves: a game in progress. win: a whole game for two that the first side wins. name: what the pages call it.
+GAMES = {
+    'gomoku': {'name': ('오목', 'Gomoku'), 'stones': True, 'moves': 'h8 i9 h9 h10 i8 g8', 'win': 'h8 a1 i8 b1 j8 c1 k8 d1 l8'},
+}
+SIZES = [(320, 568, 16), (390, 844, 16), (768, 1024, 16), (1280, 800, 16), (844, 390, 16), (568, 320, 16), (390, 844, 24), (320, 568, 24)]
+
+
+class Player:
+    def __init__(self, browser, game, lang='ko', touch=False, size=(390, 844), context=None, **more):
+        self.game, self.touch, self.key = game, touch, 'seori:board:v1:'+game
+        self.url = ORIGIN+('/ko' if lang == 'ko' else '')+f'/play/{game}/'
+        self.context = context or browser.new_context(viewport={'width': size[0], 'height': size[1]}, has_touch=touch,
+                                                      locale='ko-KR' if lang == 'ko' else 'en-US', reduced_motion='reduce', **more)
+        self.p, self.errors = self.context.new_page(), []
+        self.p.set_default_timeout(8000)
+        self.p.on('pageerror', lambda e: self.errors.append(str(e)))
+
+    def go(self):
+        self.p.goto(self.url)
+        self.p.locator('#play:not([hidden]) #board, #choices [data-act=start]').first.wait_for()
+        return self
+
+    def saved(self):
+        return json.loads(self.p.evaluate('k=>localStorage.getItem(k)', self.key) or 'null')
+
+    def store(self, value):
+        self.p.evaluate('([k,v])=>localStorage.setItem(k,v)', [self.key, value if isinstance(value, str) else json.dumps(value)])
+
+    def press(self, selector):
+        spot = self.p.locator(selector)
+        spot.tap() if self.touch else spot.click()
+
+    def act(self, name):
+        self.press(f'#sheet [data-act={name}]' if self.p.locator('#sheet[open]').count() else f'[data-act={name}]:visible')
+
+    def begin(self, foe, side=0):
+        self.press(f'[data-set=foe][data-value="{foe}"]')
+        if foe != 3:
+            self.press(f'[data-set=side][data-value="{side}"]')
+        self.act('start')
+
+    def play(self, move):
+        if GAMES[self.game]['stones']:
+            self.press(f'[data-spot={move}]')
+            if self.touch:
+                self.act('place')
+
+    def moves(self):
+        game = self.saved()['game']
+        return game['moves'] if game else None
+
+    def my_turn(self):
+        expect(self.p.locator('#mine.on, #sheet[data-page=end][open]').first).to_be_visible()
+        return not self.p.locator('#sheet[open]').count()
+
+    def best(self):
+        # The strongest level, asked from the page, plays for the visitor.
+        return self.p.evaluate('''async([game,key])=>{
+          const [{think},rules,{replay}]=await Promise.all([import(`/src/board/${game}/engine.mjs`),import(`/src/board/${game}/rules.mjs`),import('/src/board/save.mjs')])
+          return think(replay(rules,JSON.parse(localStorage.getItem(key)).game),2,{limit:150})}''', [self.game, self.key])
+
+    def close(self):
+        assert not self.errors, self.errors
+        self.context.close()
+
+
+def fits(browser, game, size, lang):
+    w, h, px = size
+    s = Player(browser, game, lang, touch=w < 1000, size=(w, h))
+    p = s.p
+    p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
+    s.go()
+    name = GAMES[game]['name'][lang == 'en']
+    assert p.title().startswith(name+' - ')
+
+    def check(what, whole):
+        words = p.locator('body').inner_text().replace('한국어', '')
+        assert not HANGUL.search(words) if lang == 'en' else HANGUL.search(words), (what, words)
+        assert not re.search('undefined|null|NaN', words), (what, words)
+        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'), what
+        small = p.evaluate('''()=>[...document.querySelectorAll('button,a')].filter(e=>!e.dataset.spot&&!e.disabled&&e.checkVisibility()).map(e=>[e.outerHTML.slice(0,70),e.getBoundingClientRect()])
+          .filter(([,r])=>r.width<43.5||r.height<43.5).map(([e,r])=>e+r.width+'x'+r.height)''')
+        assert not small, (what, small)
+        cut = p.evaluate('''()=>[...document.querySelectorAll('.strip,.strip strong,.strip small,[data-act],[data-set],[data-set] strong,h1,h2,#hint')].filter(e=>e.checkVisibility()&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline').map(e=>e.outerHTML.slice(0,90))''')
+        assert not cut, (what, cut)
+        if whole:
+            out = p.evaluate('''()=>['.strip#foe','#board','.strip#mine','#hint','#acts'].filter(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top<-1||r.bottom>innerHeight+1||r.left<-1||r.right>innerWidth+1})''')
+            assert not out and p.evaluate('document.documentElement.scrollHeight<=innerHeight'), (what, out)
+        if SHOTS:
+            p.screenshot(path=f'{SHOTS}/{game}-{w}x{h}-{px}-{lang}-{what}.png')
+
+    check('setup', False)
+    # The largest text on the smallest phone scrolls. Everywhere else the whole table fits.
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()}})
+    s.go()
+    check('play', size != (320, 568, 24))
+    s.press('#menu')
+    check('menu', False)
+    p.keyboard.press('Escape')
+    s.act('resign')
+    s.act('give')
+    expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+    check('end', False)
+    s.close()
+
+
+def journey(browser, game, touch, lang):
+    # From the home page to a finished game against the computer, then again and back home.
+    s = Player(browser, game, lang, touch=touch)
+    p = s.p
+    p.goto(ORIGIN+('/ko/' if lang == 'ko' else '/'))
+    p.locator(f'#boards a[href="play/{game}/"]').scroll_into_view_if_needed()
+    s.press(f'#boards a[href="play/{game}/"]')
+    p.wait_for_url(s.url)
+    s.begin(0)
+    for turn in range(150):
+        if not s.my_turn():
+            break
+        if turn == 1:
+            before = s.moves()
+            s.act('undo')
+            assert s.moves() == before[:-2] and p.locator('#mine.on').count()
+        s.play(s.best())
+    expect(p.locator('#sheet-title')).to_have_text(re.compile('이겼어요!|You won!'))
+    saved = s.saved()
+    assert saved['game'] is None and saved['record'][0] == [1, 0, 0], saved
+    s.act('close')
+    expect(p.locator('#hint')).to_contain_text(re.compile('이겼어요!|You won!'))
+    s.act('again')
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert s.moves() == []
+    s.press('.brand')
+    p.wait_for_url(re.compile('/(ko/)?#boards$'))
+    s.close()
+
+
+def pair(browser, game):
+    # Two people on one device: one move back at a time, no record, and the winner is named by side.
+    s = Player(browser, game, 'en', touch=True).go()
+    s.begin(3)
+    win = GAMES[game]['win'].split()
+    for move in win[:3]:
+        s.play(move)
+    s.act('undo')
+    assert s.moves() == win[:2]
+    for move in win[2:]:
+        s.play(move)
+    expect(s.p.locator('#sheet-title')).to_have_text(re.compile('^(Black|White|Cho|Han) wins\\.$'))
+    assert s.saved()['record'] == [[0, 0, 0]]*3 and s.saved()['game'] is None
+    s.act('leave')
+    expect(s.p.locator('[data-act=start]')).to_be_visible()
+    s.close()
+
+
+def keys(browser, game):
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    s.press('[data-set=foe][data-value="3"]')
+    p.locator('[data-act=start]').focus()
+    p.keyboard.press('Enter')
+    columns = p.evaluate('i=>[...document.querySelectorAll("[data-spot]")].findIndex(e=>e.offsetTop>document.querySelector("[data-spot]").offsetTop)', 0)
+
+    def walk(to):
+        here, there = p.evaluate('''to=>{const all=[...document.querySelectorAll('[data-spot]')],on=all.find(e=>e.tabIndex===0);on.focus();return [all.indexOf(on),all.findIndex(e=>e.dataset.spot===to)]}''', to)
+        for key, n in (('ArrowRight', there % columns-here % columns), ('ArrowDown', there//columns-here//columns)):
+            for _ in range(abs(n)):
+                p.keyboard.press(key if n > 0 else {'ArrowRight': 'ArrowLeft', 'ArrowDown': 'ArrowUp'}[key])
+        assert p.evaluate('document.activeElement.dataset.spot') == to
+
+    for i, move in enumerate(GAMES[game]['win'].split()):
+        if GAMES[game]['stones']:
+            walk(move)
+            p.keyboard.press(('Enter', 'Space')[i % 2])
+        assert p.locator('[data-spot][tabindex="0"]').count() == 1
+    expect(p.locator('#sheet-title')).to_contain_text('이겼어요')
+    p.keyboard.press('Escape')
+    expect(p.locator('#sheet')).not_to_be_visible()
+    s.close()
+
+
+def thinking(browser, game):
+    # Taking back, leaving and resigning while the computer is still working never lets an old answer through.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    first = GAMES[game]['moves'].split()[0]
+    s.begin(2)
+    s.play(first)
+    expect(p.locator('#foe .dots')).to_be_visible()
+    s.act('undo')
+    assert s.moves() == []
+    p.wait_for_timeout(2500)
+    assert s.moves() == [] and p.locator('#mine.on').count()
+    s.play(first)
+    s.press('#menu')
+    s.act('fresh')
+    s.act('close')
+    expect(p.locator('#mine.on')).to_be_visible()
+    s.play(s.best())
+    s.press('#menu')
+    s.act('fresh')
+    s.act('leave')
+    p.wait_for_timeout(2500)
+    expect(p.locator('[data-act=start]')).to_be_visible()
+    s.begin(2, 1)
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert len(s.moves()) == 1 and p.locator('[data-act=undo]').is_disabled()
+    s.act('resign')
+    s.act('close')
+    s.act('resign')
+    s.act('give')
+    expect(p.locator('#sheet-title')).to_have_text('올빼미가 이겼어요.')
+    expect(p.locator('#hint')).to_contain_text('기권')
+    assert s.saved()['record'][2] == [0, 0, 1]
+    s.close()
+
+
+def returning(browser, game):
+    # The same position, turn and opponent after a reload, in either language, and the record is not counted twice.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    s.begin(1)
+    s.play(GAMES[game]['moves'].split()[0])
+    expect(p.locator('#mine.on')).to_be_visible()
+    moves, art = s.moves(), 'document.querySelector("#art").innerHTML'
+    p.reload()
+    expect(p.locator('#mine.on')).to_be_visible()
+    before = p.evaluate(art)
+    assert s.moves() == moves and '너구리' in p.locator('#foe').inner_text()
+    p.locator('#language').click()
+    p.wait_for_url(ORIGIN+f'/play/{game}/')
+    assert 'Raccoon' in p.locator('#foe').inner_text() and p.evaluate(art) == before and s.moves() == moves
+    s.press('#menu')
+    assert not HANGUL.search(p.locator('#sheet').inner_text().replace('한국어', ''))
+    p.keyboard.press('Escape')
+    # Reloading while the computer thinks asks it again.
+    s.store({**s.saved(), 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()[:5]}})
+    p.goto(ORIGIN+f'/play/{game}/')
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert len(s.moves()) == 6
+    # Another tab.
+    other = Player(browser, game, 'en', context=s.context).go()
+    for each in (s, other):
+        each.act('resign')
+        each.act('give')
+        expect(each.p.locator('#sheet[data-page=end]')).to_be_visible()
+    assert s.saved()['record'][2] == [0, 0, 2]
+    other.p.reload()
+    assert 'Hard0W 0D 2L' in other.p.locator('[data-set=foe][data-value="2"]').inner_text().replace('\n', '')
+    assert not other.errors
+    s.close()
+
+
+def trouble(browser, game):
+    s = Player(browser, game, 'ko').go()
+    for broken in ('{', '[]', json.dumps({'settings': 3, 'record': [[4, 1, 2], 'x'], 'game': {'foe': 1, 'side': 0, 'moves': ['zz']}})):
+        s.store(broken)
+        s.go()
+        expect(s.p.locator('[data-act=start]')).to_be_visible()
+    expect(s.p.locator('[data-set=foe][data-value="0"]')).to_contain_text('4승 1무 2패')
+    s.close()
+
+    for blocked in ("Object.defineProperty(window,'localStorage',{get(){throw Error('blocked')}})", "Storage.prototype.setItem=()=>{throw Error('full')}"):
+        s = Player(browser, game, 'ko')
+        s.p.add_init_script(blocked)
+        s.go()
+        s.begin(3)
+        for move in GAMES[game]['win'].split()[:2]:
+            s.play(move)
+        expect(s.p.locator('#notice')).to_have_text('지금 탭에서만 기록을 볼 수 있어요.')
+        assert s.p.evaluate('document.documentElement.scrollHeight<=innerHeight')
+        s.close()
+
+    # The search file cannot load, then it can. After that it goes silent.
+    s = Player(browser, game, 'ko')
+    p, mode = s.p, ['fail']
+    s.context.route('**/src/board/brain.mjs', lambda route: route.abort() if mode[0] == 'fail' else
+                    route.fulfill(content_type='text/javascript', body='onmessage=()=>{}') if mode[0] == 'silent' else route.continue_())
+    s.go()
+    s.begin(1)
+    s.play(GAMES[game]['moves'].split()[0])
+    expect(p.locator('#hint')).to_contain_text('컴퓨터가 답하지 못했어요')
+    assert len(s.moves()) == 1
+    mode[0] = 'work'
+    s.act('retry')
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert len(s.moves()) == 2
+    mode[0] = 'silent'
+    p.reload()
+    p.clock.install()
+    s.play(s.best())
+    p.clock.fast_forward(9000)
+    expect(p.locator('#foe .dots')).to_be_visible()
+    p.clock.fast_forward(1500)
+    expect(p.locator('[data-act=retry]')).to_be_visible()
+    s.act('undo')
+    assert len(s.moves()) == 2 and p.locator('#mine.on').count()
+    s.close()
+
+
+def settings(browser, game):
+    # Choices, sound and the visit statistics stay where they were put.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    s.press('[data-set=foe][data-value="2"]')
+    s.press('[data-set=side][data-value="1"]')
+    s.press('#menu')
+    s.act('sound')
+    assert p.evaluate('localStorage.getItem("seori:mini:sound")') == 'off'
+    s.act('close')
+    p.locator('#setup #stats-no').click()
+    p.reload()
+    for chosen in ('[data-set=foe][data-value="2"]', '[data-set=side][data-value="1"]'):
+        expect(p.locator(chosen)).to_have_attribute('aria-pressed', 'true')
+    s.act('start')
+    expect(p.locator('#mine.on')).to_be_visible()
+    s.press('#menu')
+    expect(p.locator('#sheet #stats-open')).to_be_visible()
+    expect(p.locator('#sheet [data-act=sound]')).to_have_text('소리 켜기')
+    s.close()
+
+
+def run(job):
+    engine, check, args = job
+    with sync_playwright() as w:
+        browser = getattr(w, engine).launch()
+        try:
+            check(browser, *args)
+        except Exception as error:
+            return f'{engine} {check.__name__} {args}: {type(error).__name__} {str(error)[:1500]}'
+        finally:
+            browser.close()
+    return None
+
+
+if __name__ == '__main__':
+    jobs = []
+    for engine in os.getenv('BROWSER', 'chromium,webkit').split(','):
+        for game in sys.argv[1:] or GAMES:
+            jobs += [(engine, fits, (game, size, lang)) for size in SIZES for lang in ('ko', 'en')]
+            jobs += [(engine, journey, (game, True, 'ko')), (engine, journey, (game, False, 'en'))]
+            jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings)]
+    with ThreadPoolExecutor(4) as pool:
+        failed = [line for line in pool.map(run, jobs) if line]
+    print('\n'.join(failed) or f'{len(jobs)} parts ok')
+    sys.exit(bool(failed))

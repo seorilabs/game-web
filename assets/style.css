@@ -105,8 +105,8 @@ textarea { font:inherit;color:var(--ink);width:100%;padding:10px;resize:vertical
 }
 
 /* Game shelf */
-#games { width:min(1100px,92%);margin:0 auto 56px;scroll-margin:20px }
-#games h2 { font-size:1.55rem;margin:0 }
+#boards,#games { width:min(1100px,92%);margin:0 auto 56px;scroll-margin:20px }
+:is(#boards,#games) h2 { font-size:1.55rem;margin:0 }
 .shelf { margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px }
 .shelf .mini-card { display:block;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--line);transition:transform .18s }
 .mini-card:hover { transform:translateY(-4px) }
@@ -122,13 +122,17 @@ textarea { font:inherit;color:var(--ink);width:100%;padding:10px;resize:vertical
   .home .primary { margin:20px 0 }
 }
 @media(max-width:760px) {
-  #games { max-width:480px }
+  #boards,#games { max-width:480px }
+  #boards { margin-bottom:38px }
+  #boards .shelf { grid-template-columns:1fr }
+  #boards .mini-card { display:grid;grid-template-columns:2fr 3fr;align-items:center }
+  #boards .mini-card img { height:100%;min-height:104px;aspect-ratio:auto }
   .shelf { grid-template-columns:repeat(2,minmax(0,1fr));gap:14px }
   .mini-card>div { padding:10px 12px 14px }
   .mini-card h3 { font-size:1.02rem }
   .mini-card p { font-size:.89rem }
   .mini-card img { aspect-ratio:1.4 }
-  #games .row { flex-wrap:wrap }
+  :is(#boards,#games) .row { flex-wrap:wrap }
   .skip { margin-bottom:0 }
   .home { gap:10px }
 }

@@ -28,6 +28,16 @@
 | [연잎 셈뛰기](https://game.seorilabs.com/play/tally-pads/) | 빛나는 연잎 누르기, 방향키나 W·A·S·D, 되돌리기(⌫) | 개구리가 선 연잎의 수만큼 위·아래·양옆으로 똑바로 뛰어 꽃 연잎에 딱 멈추기, 다섯 연못을 건너고 최소 횟수보다 적게 더 뛸수록 좋은 기록 |
 | [낙엽 더미](https://game.seorilabs.com/play/leaf-heap/) | 잎 누르기, 방향키로 고르고 Enter나 스페이스 | 붙어 있는 같은 잎 2장 이상을 눌러 쓸어 내기, n장이면 n×(n−1)점이라 한 번에 많이 쓸수록 좋고, 쓸 무리가 없으면 끝, 모두 쓸면 보너스 100점 |
 
+## 보드게임
+
+[보드게임](https://game.seorilabs.com/#boards)은 컴퓨터(쉬움, 보통, 어려움)나 옆 사람과 번갈아 두는 게임이다. 순서를 고르고 시작하며 무르기, 기권, 이어 하기가 된다. 하던 판과 상대별 승무패는 현재 브라우저의 `seori:board:v1:<게임>`에만 저장한다. 방향키로 칸을 옮기고 Enter나 스페이스로 둔다.
+
+| 주소 | 조작 | 규칙 |
+|---|---|---|
+| [오목](https://game.seorilabs.com/play/gomoku/) | 자리 누르기, 터치는 ‘두기’나 같은 자리를 다시 눌러 확정 | 15×15 판에서 다섯 개 이상을 먼저 이으면 이김, 금지 수 없음 |
+
+`src/board/`의 `table.mjs`가 화면과 입력, `save.mjs`가 저장, `brain.mjs`가 컴퓨터의 계산(Web Worker)을 맡는다. 게임마다 하위 폴더에 화면을 모르는 규칙 `rules.mjs`, 수를 고르는 `engine.mjs`, 그림과 말 `view.mjs`를 둔다. 저장한 판은 둔 수의 목록이고 열 때 규칙으로 다시 두어 확인하므로, 규칙을 바꾸면 하던 판이 버려질 수 있다. 규칙이나 엔진을 고치면 `node tests/board_match.mjs <게임>`으로 높은 단계가 바로 아래 단계를 65% 이상 이기고 2초 안에 두는지 확인한다.
+
 ## 데뷔 옷장
 
 [데뷔 옷장](https://game.seorilabs.com/ko/play/debut-closet/)에서는 솔로부터 5인조까지 여러 팀을 꾸민다. ‘내 작업실’에서 ‘새 인물 만들기’를 누르면 이전 팀을 남겨 두고 새 솔로가 데뷔한다. ‘인물’에서 멤버나 그룹 이름을 검색해 다른 팀에 복사하거나 솔로로 따로 꾸민다. 보관하는 그룹 수에는 따로 제한이 없고 브라우저의 저장 공간에 따라 달라진다. 옷장 40벌과 미션 스탬프는 모든 팀이 함께 쓴다.
@@ -64,7 +74,7 @@
 
 ## 방문 통계
 
-페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
+페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻는다. 보드게임은 상대를 고르는 화면과 대국 중 메뉴에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
 
 ## 개발과 검증
 
@@ -77,6 +87,7 @@ python3 -m http.server 17649 --bind 127.0.0.1 -d _build
 python3 tests/site_browser.py
 python3 tests/browser.py
 python3 tests/mini_browser.py
+python3 tests/board_browser.py
 python3 tests/closet_browser.py
 python3 tests/cats_browser.py
 python3 tests/lizard_browser.py
