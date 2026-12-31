@@ -41,7 +41,7 @@ npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
   --banner:js='/* three.js 0.188.0, MIT, https://threejs.org. License: three-license.txt */' --outfile=three.mjs
 ```
 
-글꼴은 도현체(SIL OFL 1.1)에서 게임에 나오는 글자만 담았다. 새 글자를 쓰면 `tests/foxfire.test.mjs`가 실패하므로, `fonttools`와 `brotli`가 있는 Python으로 `python3 scripts/foxfire_font.py DoHyeon-Regular.ttf`를 다시 실행한다.
+글꼴은 도현체(SIL OFL 1.1)에서 게임에 나오는 글자만 담았다. 새 글자를 쓰면 `tests/foxfire.test.mjs`가 실패하므로, `fonttools`와 `brotli`가 있는 Python으로 `python3 scripts/foxfire_font.py DoHyeon-Regular.ttf`를 다시 실행한다. 표지와 공유 그림은 게임의 모형을 세워 놓고 찍은 화면이라 `scripts/share.py`로 만들지 않는다.
 
 ## 데뷔 옷장
 
