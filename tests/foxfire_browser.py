@@ -47,9 +47,9 @@ DRIVE = """async ({careful,greedy,hearts})=>{
 # One finger, all in one go: how fast this computer happens to be must not change the gesture.
 SWIPE = """([id,...moves])=>{ const v=document.getElementById('view'); for(const [type,x,y] of moves)
   v.dispatchEvent(new PointerEvent('pointer'+type,{pointerId:id,clientX:195+x,clientY:400+y,bubbles:true})) }"""
-# The same while walking, and what it asked for: a turn at once at an opening, or one kept for the next opening.
+# The same while walking, and what the game heard: a turn at once at an opening, one kept for the next opening, or a glance at the wall.
 # The maze is a new one each time, so a bend the fox has just taken by itself is put out of mind first.
-ASK = "a=>{ const s=board.look().s,was=s.dir; s.bent=s.wait=null; ("+SWIPE+")(a); return s.wait?.by??((s.dir-was+5)%4-1) }"
+ASK = "a=>{ const s=board.look().s; s.bent=s.wait=null; s.events.length=0; ("+SWIPE+")(a); return s.wait?.by??s.events.at(-1)?.by }"
 
 
 def save(**more):
@@ -198,19 +198,16 @@ def steer(lab):
     p.mouse.down()
     p.wait_for_timeout(100)
     p.evaluate(SWIPE, [9, ['down', 0, 0], ['move', 60, 2], ['up', 60, 2]])
-    p.wait_for_timeout(80)
-    assert p.evaluate('board.look().s.walking') == 1
+    p.wait_for_function('board.look().s.walking===1', timeout=4000)
     p.mouse.up()
     p.wait_for_timeout(80)
     # Two thumbs on the picture itself: one holds, the other swipes.
     p.evaluate(SWIPE, [11, ['down', -100, 200]])
     p.wait_for_timeout(220)
     assert p.evaluate(ASK, [12, ['down', 60, 100], ['move', 130, 102], ['up', 130, 102]]) == 1
-    p.wait_for_timeout(60)
-    assert p.evaluate('board.look().s.walking') == 1
+    p.wait_for_function('board.look().s.walking===1', timeout=4000)
     p.evaluate(SWIPE, [11, ['up', -100, 200]])
-    p.wait_for_timeout(80)
-    assert p.evaluate('board.look().s.walking') == 0
+    p.wait_for_function('board.look().s.walking===0', timeout=4000)
     # The buttons do the same, and a hold on the middle one walks. A bend just taken by itself does not count twice, so let that pass.
     p.wait_for_function('!board.look().s.bent||board.look().s.time-board.look().s.bent.at>.9')
     for by in (1, -1, 2):
@@ -222,11 +219,10 @@ def steer(lab):
     t = spot(p)['time']
     p.mouse.move(box['x']+30, box['y']+30)
     p.mouse.down()
-    p.wait_for_timeout(300)
-    assert p.evaluate('board.look().s.walking') == 1
+    p.wait_for_function('board.look().s.walking===1', timeout=4000)
     p.mouse.up()
-    p.wait_for_timeout(80)
-    assert p.evaluate('board.look().s.walking') == 0 and spot(p)['time'] > t
+    p.wait_for_function('board.look().s.walking===0', timeout=4000)
+    assert spot(p)['time'] > t
     p.context.close()
 
     # The hall bends left soon after the start. A left button pressed late, just after the fox took the bend itself, must not send it back.
@@ -259,8 +255,7 @@ def steer(lab):
         p.keyboard.press(key)
         p.wait_for_function('d=>board.look().s.dir===d', arg=(a['dir']+by) % 4, timeout=4000)
     p.keyboard.down('ArrowUp')
-    p.wait_for_timeout(500)
-    assert p.evaluate('board.look().s.walking') == 1
+    p.wait_for_function('board.look().s.walking===1', timeout=4000)
     # The pause stops everything, and a key still held does not walk on afterwards.
     p.keyboard.press('p')
     expect(p.locator('dialog')).to_be_visible()
@@ -277,12 +272,17 @@ def steer(lab):
     expect(p.locator('#large')).to_be_visible()
     p.keyboard.press('m')
     expect(p.locator('dialog')).to_be_hidden()
+    # Escape pauses too, and does not close what it has just opened.
+    p.keyboard.press('Escape')
+    p.wait_for_timeout(300)
+    expect(p.locator('#head')).to_have_text('잠시 멈췄어요')
+    p.keyboard.press('Escape')
+    expect(p.locator('dialog')).to_be_hidden()
     # Either of two keys holds the walk.
     p.keyboard.down('ArrowUp')
     p.keyboard.down('w')
     p.keyboard.up('w')
-    p.wait_for_timeout(80)
-    assert p.evaluate('board.look().s.walking') == 1
+    p.wait_for_function('board.look().s.walking===1', timeout=4000)
     p.keyboard.up('ArrowUp')
     # A change of language says the words on the screen again.
     p.keyboard.press('p')
@@ -296,8 +296,7 @@ def steer(lab):
     p.keyboard.down('ArrowUp')
     p.wait_for_timeout(100)
     p.evaluate("dispatchEvent(new Event('blur'))")
-    p.wait_for_timeout(80)
-    assert p.evaluate('board.look().s.walking') == 0
+    p.wait_for_function('board.look().s.walking===0', timeout=4000)
     p.keyboard.up('ArrowUp')
     # Hiding the tab pauses.
     p.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
@@ -352,7 +351,7 @@ def floors(lab):
     expect(p.locator('#floor')).to_have_text('지하 2층')
     expect(p.locator('#gems')).to_contain_text('0/3')
     now = kept(p)
-    assert now['run'] == {'seed': 11, 'floor': 2, 'hearts': end['hearts'], 'score': end['score']} and now['deepest'] == 2 and now['best'] == end['score'], now
+    assert now['run'] == {'seed': 11, 'floor': 2, 'hearts': end['hearts'], 'score': end['score']} and now['deepest'] == 2 and now['best'] == 0, now
     p.wait_for_timeout(1300)
     lab.shot(p, 'second-floor')
     p.context.close()
@@ -395,6 +394,15 @@ def lost(lab):
     fits(p, '#sheet .main', '#sheet a')
     p.wait_for_timeout(700)
     lab.shot(p, 'lost')
+    # The map key right after the last hit opens nothing, and the result still shows the fox.
+    p.locator('[data-do=again]').click()
+    p.evaluate("Object.assign(board.look().s,{hearts:1,safe:0}); board.look().s.phase='ready'")
+    p.evaluate('''async()=>{ const s=board.look().s; s.traps.length=0; s.traps.push({kind:'spikes',cells:[Math.round(s.z)*s.maze.size+Math.round(s.x)],dir:1,side:1,clock:2.4,state:'warn'})
+      s.phase='running'; dispatchEvent(new KeyboardEvent('keydown',{code:'KeyX'})); while(s.phase!=='lost') await new Promise(requestAnimationFrame)
+      dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM'})) }''')
+    assert p.locator('#large').count() == 0
+    expect(p.locator('dialog.end')).to_be_visible()
+    p.wait_for_function('board.look().fox')
     p.locator('#sheet a').click()
     p.wait_for_url(BASE+'/ko/#games')
     p.context.close()

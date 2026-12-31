@@ -96,7 +96,7 @@ export function glow(color,size,opacity=.8){
 export function flame(size){
   tongue??=picture((x,y)=>{
     const up=Math.min(1,Math.max(0,(y-.05)/.86)),wide=.3*Math.sin(Math.PI*up**.55)**.9,inner=Math.max(0,1-(Math.abs(x-.5)/(wide+1e-6))**2)
-    return [...slope(inner*(1-up*.72),[[0,[255,70,8]],[.35,[255,132,20]],[.66,[255,206,62]],[.95,[255,246,207]]]),255*slope(inner,[[0,0],[.25,.14],[.6,.7],[.9,1]])]
+    return [...slope(inner*(1-up*.72),[[0,[255,70,8]],[.35,[255,132,20]],[.66,[255,206,62]],[.95,[255,246,207]]]),255*slope(inner,[[0,0],[.2,.2],[.5,.8],[.75,1]])]
   })
   const s=shine(tongue,'#ffffff',1,{toneMapped:false})
   s.center.set(.5,.08)

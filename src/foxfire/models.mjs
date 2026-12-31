@@ -61,6 +61,20 @@ export function face(){
   Object.assign(g.userData,{eyes,halos})
   return fuse(g)
 }
+// A rough lump of rock: no two faces alike, so its rolling shows.
+export function boulder(){
+  const g=new T.IcosahedronGeometry(.74,2),p=g.attributes.position,tint=[]
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.05*Math.sin(x*6.1+1.3)*Math.sin(y*5.3+.4)+.045*Math.sin(z*7.7+x*3.1)+.03*Math.sin(y*11+z*4.7+2)
+    p.setXYZ(i,x*k*.97,y*k*.97,z*k*.97)
+    // One shade for the three corners of a face, darker in patches.
+    const f=i-i%3,a=p.getX(f)*4+p.getY(f)*3,b=.78+.16*Math.sin(a*2.3+p.getZ(f)*5)+.14*Math.sin(f*12.9)
+    tint.push(b,b*.97,b*.93)
+  }
+  g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  g.computeVertexNormals()
+  return part(g,new T.MeshStandardMaterial({color:'#8d8781',roughness:1,flatShading:true,vertexColors:true}),0,.74,0)
+}
 export const dart=()=>quiet(group(part(new T.CylinderGeometry(.018,.018,.42,6),mat('#c9a26a'),0,0,0,Math.PI/2),
   part(new T.ConeGeometry(.045,.13,8),mat('#ffd9c9',{metalness:.5,roughness:.3,emissive:'#ff4a22',emissiveIntensity:.9}),0,0,.26,Math.PI/2),
   part(block(.12,.01,.1,.003),mat('#d8383f'),0,0,-.18),part(block(.01,.12,.1,.003),mat('#d8383f'),0,0,-.18)))

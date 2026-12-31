@@ -33,6 +33,8 @@ const walking=()=>{ const way=[...held.values()]; return way.includes(1)?1:way.l
 function seed(){ return crypto.getRandomValues(new Uint32Array(1))[0]>>>1 }
 function begin(run){
   wake()
+  // A run given up for a new one still counts for the record.
+  if(!run&&data.run) data.best=Math.max(data.best,data.run.score)
   s=start(run??{seed:seed()})
   data.run={seed:s.seed,floor:s.floor,hearts:s.hearts,score:s.score}
   store.keep(data)
@@ -61,7 +63,7 @@ const lessons={
   spikes:()=>t('가시 바닥이에요. 가시가 내려간 틈에 지나가세요.','Spikes ahead. Cross while they are down.'),
   crumble:()=>t('금 간 바닥이에요. 멈추지 말고 건너세요.','Cracked floor ahead. Keep walking and do not stop on it.'),
   darts:()=>t('석상의 눈이 빛나면 화살이 나와요. 멎은 틈에 지나가세요.','Darts fly when the statue’s eyes glow. Cross while it rests.'),
-  boulder:()=>t('붉은 홈을 따라 바위가 굴러요. 옆길로 피하면서 가세요.','A boulder rolls along the red rails. Duck into a side hall.')
+  boulder:()=>t('붉은 띠를 따라 바위가 굴러요. 옆길로 피하면서 가세요.','A boulder rolls along the red rails. Duck into a side hall.')
 }
 function notice(){
   // The trap in the next two cells ahead, if there is one the fox has not met.
@@ -88,12 +90,15 @@ function listen(e){
   if(e.type==='hurt'){
     flash('hurt')
     if(navigator.vibrate&&!data.calm) navigator.vibrate(90)
-    if(s.hearts) tell(e.by==='crumble'?()=>t('바닥이 무너졌어요! 멈추지 말고 건너세요.','The floor gave way! Do not stop on it.'):lessons[e.by],4)
+    if(s.hearts) tell(e.by==='crumble'?()=>t('바닥이 무너졌어요! 멈추지 말고 건너세요.','The floor gave way! Do not stop on it.'):e.by==='boulder'?()=>t('바위에 부딪혀 물러났어요. 옆길로 피하면서 가세요.','The boulder knocked you back. Duck into a side hall.'):lessons[e.by],4)
   }
+  // The boulder can throw the fox a few cells: a moment of dark says so.
+  if(e.type==='back'&&e.by==='boulder') flash('knock')
+  if(e.type==='corner') teach('corner',()=>t('모퉁이 너머에 함정이 있어요. 돌아서 살펴보세요.','A trap waits around this corner. Turn and look first.'))
   if(e.type==='leave'){ flash('leave'); tell(()=>s.floor===FLOORS?t('여우불 왕관이에요!','The Foxfire Crown!'):t('아래층으로 내려가요.','Down to the next floor.'),3) }
   if(e.type==='floor'){
     data.run={seed:s.seed,floor:s.floor,hearts:s.hearts,score:s.score}
-    store.keep({deepest:Math.max(data.deepest,s.floor),best:Math.max(data.best,s.score)})
+    store.keep({deepest:Math.max(data.deepest,s.floor)})
     scene.load(s)
     flash('enter')
     tell(()=>t(`지하 ${s.floor}층이에요. `,`Floor ${s.floor}. `)+goal())
@@ -112,7 +117,7 @@ function finish(e){
   store.keep({run:null,best:ended.best,deepest:Math.max(data.deepest,ended.won?FLOORS+1:s.floor)})
   held.clear()
   quiet()
-  setTimeout(()=>{ screen='end'; hall(); flash('enter'); paint(); show('end') },ended.won?500:1100)
+  setTimeout(()=>{ screen='end'; hall(); flash('enter'); paint(); show('end'); loop() },ended.won?500:1100)
 }
 
 function paint(){
@@ -145,7 +150,7 @@ function paint(){
   if(dialogOpen) fill(dialogOpen)
 }
 function status(){
-  const near=sides(s),now=[s.hearts,s.score,s.gems.filter(Boolean).length,s.floor,s.key,here(s),s.dir,s.known.size,near.left,near.right,near.front,s.wait?.by,s.opened.filter(Boolean).length].join()
+  const near=sides(s),now=[s.hearts,s.score,s.gems.filter(Boolean).length,s.floor,s.key,here(s),s.dir,s.known.size,near.left,near.right,near.front,near.back,s.wait?.by,s.opened.filter(Boolean).length].join()
   if(now===shown) return
   shown=now
   el('hearts').innerHTML=Array.from({length:HEARTS},(_,i)=>icon(art.heart,i<s.hearts?'':'class="gone"')).join('')
@@ -157,6 +162,7 @@ function status(){
   // A turn asked for early stays lit until the fox reaches the opening.
   for(const by of [-1,1]) document.querySelector(`[data-turn="${by}"]`).classList.toggle('asked',s.wait?.by===by)
   document.querySelector('[data-turn="1"]').classList.toggle('open',near.right)
+  document.querySelector('[data-turn="2"]').classList.toggle('open',near.back)
   el('go').classList.toggle('open',near.front)
   chart(el('chart'),s)
 }
@@ -222,8 +228,10 @@ document.addEventListener('click',e=>{
   if(b&&!(dialogOpen==='end'&&performance.now()-openedAt<600)) act(b.dataset.do)
 })
 dialog.addEventListener('cancel',e=>{ e.preventDefault(); if(dialogOpen!=='end') close() })
-el('pause').onclick=()=>show('pause')
-el('map').onclick=()=>show('map')
+// Once a run is over only its result opens.
+const stop=name=>{ if(playing()&&['ready','running'].includes(s.phase)) show(name) }
+el('pause').onclick=()=>stop('pause')
+el('map').onclick=()=>stop('map')
 
 const playing=()=>screen==='play'&&!dialogOpen&&s&&!dead
 const spin=by=>{ if(playing()) turn(s,by) }
@@ -268,12 +276,13 @@ addEventListener('keydown',e=>{
   const onGo=e.target===go&&(e.code==='Enter'||e.code==='Space')
   if(keys[e.code]||onGo){ held.set(e.code,keys[e.code]??1); e.preventDefault() }
   else if(turns[e.code]){ if(!e.repeat) spin(turns[e.code]); e.preventDefault() }
-  else if(!e.repeat&&(e.code==='KeyP'||e.code==='Escape')) show('pause')
-  else if(!e.repeat&&e.code==='KeyM') show('map')
+  // Kept from the browser, or the Escape that opens the pause would close it again.
+  else if(!e.repeat&&(e.code==='KeyP'||e.code==='Escape')){ e.preventDefault(); stop('pause') }
+  else if(!e.repeat&&e.code==='KeyM') stop('map')
 })
 addEventListener('keyup',e=>held.delete(e.code))
 addEventListener('blur',()=>held.clear())
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&playing()&&s.phase!=='won'&&s.phase!=='lost') show('pause') })
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop('pause') })
 
 // The fox stands in whatever height the words leave free.
 function pose(){

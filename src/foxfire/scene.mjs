@@ -72,7 +72,7 @@ export function view(canvas,{calm=()=>false}={}){
   hero.getObjectByName('head').add(prize)
 
   let floor,maze,tiles,heaps,look,items=[],torches=[],traps=[],seen=new Set(),from=new T.Vector3(1e9,0,0)
-  let yaw=0,shake=0,drop=0,stride=0,room=6,ratio=weak?.35:Math.min(devicePixelRatio,2),slow=0,frames=0,clock=0,wide=false,jump=false,behind=0
+  let yaw=0,shake=0,drop=0,stride=0,room=6,ratio=weak?.35:Math.min(devicePixelRatio,2),slow=0,frames=0,clock=0,wide=false,jump=false,behind=0,glance=0
   const spot=new T.Object3D(),tint=new T.Color(),pick=list=>list[Math.floor(r()*list.length)],shade=(c,k)=>tint.set(c).multiplyScalar(k).clone()
   const at=g=>(g-1)/2*P,span=g=>g%2?HALL:WALL
   const passage=(gx,gz)=>{
@@ -240,7 +240,7 @@ export function view(canvas,{calm=()=>false}={}){
         traps[k]=Object.assign(put(g,i,{d,kind:'trap'}),{face:o,line,beam,flights})
       }
       if(t.kind==='boulder'){
-        const o=part(new T.IcosahedronGeometry(.74,2),new T.MeshStandardMaterial({color:'#6f6764',roughness:.95,map,bumpMap:map,bumpScale:5,flatShading:true}),0,.74,0)
+        const o=M.boulder()
         traps[k]={o,kind:'boulder',x:x*P,z:z*P}
         floor.add(o)
       }
@@ -291,6 +291,7 @@ export function view(canvas,{calm=()=>false}={}){
     if(e.type==='hurt') shake=.32
     if(e.type==='fell') drop=1
     if(e.type==='back'&&e.by==='boulder') jump=true // never through the stone
+    if(e.type==='wall') glance=-e.by*.22
   }
 
   function lick(f,size,wave=0){ f.scale.set(size*(.94+Math.sin(clock*13+wave)*.07),size*(1+Math.sin(clock*17+wave)*.1+Math.sin(clock*7.3+wave)*.06),1); f.material.rotation=Math.sin(clock*6+wave)*.06 }
@@ -369,10 +370,11 @@ export function view(canvas,{calm=()=>false}={}){
   function draw(s,dt,{show=null}={}){
     clock+=dt
     const still=calm(),p=camera.position,goal=turned(maze.facing+s.turns)
-    yaw+=(goal-yaw)*(still?1:1-Math.exp(-dt*11))
+    yaw+=(goal-yaw)*(still||jump?1:1-Math.exp(-dt*11))
+    glance*=Math.exp(-dt*8)
     // Before a wall the eye hangs back, still inside the same cell, so the floor and the sides stay in view.
     const i=here(s),q=cell(maze,i),[dx,dz]=dirs[s.dir],shut=!show&&!s.away&&!open(maze,i,s.dir)&&!(i===maze.door&&s.dir===maze.gate&&s.gate>0)
-    const lean=shut?P*.24*Math.min(1,Math.max(0,((s.x-q.x)*dx+(s.z-q.z)*dz+.5)/.4)):0
+    const lean=shut?P*(open(maze,i,(s.dir+2)%4)?.34:.24)*Math.min(1,Math.max(0,((s.x-q.x)*dx+(s.z-q.z)*dz+.5)/.4)):0
     behind+=(lean-behind)*(1-Math.exp(-dt*9))
     const tx=s.x*P+Math.sin(yaw)*behind,tz=s.z*P+Math.cos(yaw)*behind
     if(jump||Math.hypot(tx-p.x,tz-p.z)>P*1.6) p.set(tx,EYE,tz)
@@ -394,7 +396,7 @@ export function view(canvas,{calm=()=>false}={}){
       camera.setViewOffset(1,h,wide?-.2:0,tall?(sits-(show.top+show.bottom)/2)*h:0,1,h)
     }
     else camera.clearViewOffset()
-    camera.rotation.set((tall?-.135:-.15)+(Math.random()-.5)*rattle,yaw+(Math.random()-.5)*rattle+(show&&!still?Math.sin(clock*.35)*.05:0),0,'YXZ')
+    camera.rotation.set((tall?-.135:-.15)+(Math.random()-.5)*rattle,yaw+(still?0:glance)+(Math.random()-.5)*rattle+(show&&!still?Math.sin(clock*.35)*.05:0),0,'YXZ')
     const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=-fz,rz=fx
     lamp.position.set(p.x+rx*.34+fx*.12,p.y-.12,p.z+rz*.34+fz*.12)
     lamp.target.position.set(p.x+fx*6,.55,p.z+fz*6)
