@@ -14,6 +14,7 @@ HANGUL = re.compile('[가-힣]')
 # moves: a game in progress. win: a whole game for two that the first side wins. name: what the pages call it.
 GAMES = {
     'gomoku': {'name': ('오목', 'Gomoku'), 'stones': True, 'moves': 'h8 i9 h9 h10 i8 g8', 'win': 'h8 a1 i8 b1 j8 c1 k8 d1 l8'},
+    'chess': {'name': ('체스', 'Chess'), 'stones': False, 'moves': 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5', 'win': 'f2f3 e7e5 g2g4 d8h4'},
 }
 SIZES = [(320, 568, 16), (390, 844, 16), (768, 1024, 16), (1280, 800, 16), (844, 390, 16), (568, 320, 16), (390, 844, 24), (320, 568, 24)]
 
@@ -45,14 +46,14 @@ class Player:
             self.p.touchscreen.tap(x, at) if self.touch else self.p.mouse.click(x, at)
             self.p.wait_for_timeout(100)
 
-    def twice(self, selector, times=2):
+    def twice(self, selector):
         # Quick presses in one place, whatever is there by the second.
         box = self.p.locator(selector).last.bounding_box()
-        for _ in range(times):
+        for _ in range(2):
             at = box['x']+box['width']/2, box['y']+box['height']/2
             self.p.touchscreen.tap(*at) if self.touch else self.p.mouse.click(*at)
-            self.p.wait_for_timeout(150)
-        self.p.wait_for_timeout(450)
+            self.p.wait_for_timeout(80)
+        self.p.wait_for_timeout(520)
 
     def saved(self):
         return json.loads(self.p.evaluate('k=>localStorage.getItem(k)', self.key) or 'null')
@@ -81,6 +82,12 @@ class Player:
             self.press(f'[data-spot={move}]')
             if self.touch:
                 self.act('place')
+            return
+        self.press(f'[data-spot={move[:2]}]')
+        expect(self.p.locator(f'[data-spot={move[2:4]}]')).to_have_class('free')
+        self.press(f'[data-spot={move[2:4]}]')
+        if move[4:]:
+            self.press(f'[data-move={move}]')
 
     def moves(self):
         game = self.saved()['game']
@@ -242,6 +249,10 @@ def keys(browser, game):
         if GAMES[game]['stones']:
             walk(move)
             p.keyboard.press(('Enter', 'Space')[i % 2])
+        else:
+            for spot in (move[:2], move[2:4]):
+                walk(spot)
+                p.keyboard.press(('Enter', 'Space')[i % 2])
         assert p.locator('[data-spot][tabindex="0"]').count() == 1
     expect(p.locator('#sheet-title')).to_contain_text('이겼어요')
     p.keyboard.press('Escape')
@@ -437,8 +448,20 @@ def senses(browser, game):
                 s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {'setup': [3, 3]} if game == 'janggi' else {}, 'moves': GAMES[game]['moves'].split()[:moves]}})
                 s.go()
                 assert s.p.locator('#foe .dots').count() == 2 - moves
-                tops.append(s.p.evaluate('document.querySelector("#board").getBoundingClientRect().top'))
-            assert abs(tops[0] - tops[1]) < .5, (lang, w, px, foe, tops)
+                tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            # A hint of two lines does not move it either: here the end of the game, below the computer giving no answer.
+            s.act('resign')
+            s.act('give')
+            s.act('close')
+            tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            assert max(tops) - min(tops) < .5, (lang, w, px, foe, tops)
+        s.context.unroute('**/src/board/brain.mjs')
+        s.context.route('**/src/board/brain.mjs', lambda route: route.abort())
+        s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {'setup': [3, 3]} if game == 'janggi' else {}, 'moves': GAMES[game]['moves'].split()[:1]}})
+        s.go()
+        s.p.locator('#acts [data-act=retry]').wait_for()
+        tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+        assert abs(tops[-1] - tops[0]) < .5, (lang, w, px, 'stuck', tops)
         s.close()
     s = Player(browser, game, 'ko', size=(568, 320)).go()
     p = s.p
@@ -487,7 +510,7 @@ def senses(browser, game):
     assert p.locator('#art :is(.drop,.slide)').count() == 1
     expect(p.locator('#mine.on')).to_be_visible()
     for button in ('[data-act=resign]', '#menu'):
-        s.twice(button, 3)
+        s.twice(button)
         expect(p.locator('#sheet')).to_be_visible()
         # Dragging from inside the window to outside it, or back in, is not pressing outside.
         for start, stop in ((None, (5, 795)), ((5, 795), None)):
@@ -698,6 +721,98 @@ def gomoku(browser, game):
     s.close()
 
 
+# Fourteen pieces taken by White and twelve by Black. After the last move Black is to think.
+PROMOTE = 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()  # Next, b7 takes a8.
+TAKEN = ('b1c3 c7c6 h2h3 b7b5 c3b5 c6b5 e2e4 e7e5 g1e2 g8f6 h3h4 f6e4 b2b3 e4f2 a2a4 f2h1 a4b5 d8h4 g2g3 h1g3 a1a7 g3e2 e1e2 a8a7 '
+         'c2c3 h4b4 c3b4 f8b4 b5b6 b4d2 b6a7 d2c1 d1c1 d7d6 a7b8b f7f5 b8d6 e5e4 c1c8 e8f7 c8f5 f7e8 f5e4 e8d7 e4h7 d7d6 h7g7').split()
+
+
+def crowded(browser, game):
+    # However many pieces were taken, each player's strip stays one row high and nothing runs over anything else.
+    look = """()=>{const tall=e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)
+      return {over:[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth],bad:['#foe','#mine'].flatMap(id=>{
+        const strip=document.querySelector(id),box=strip.getBoundingClientRect(),kids=[...strip.children].map(e=>e.getBoundingClientRect()),pile=[...strip.querySelectorAll('.pile svg')].map(e=>e.getBoundingClientRect()),taken=strip.querySelector('.taken')?.getBoundingClientRect()
+        if(!taken) return []
+        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)+.5))&&id+' pile',pile.length&&(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)-Math.max(...pile.map(k=>k.right))>9*parseFloat(getComputedStyle(document.documentElement).fontSize)/16&&id+' gap'].filter(Boolean)})}}"""
+    for lang in ('ko', 'en'):
+        for w, h, px in ((320, 568, 16), (320, 568, 24), (340, 740, 24), (360, 740, 24), (360, 740, 16), (390, 844, 16), (390, 844, 24), (412, 915, 16), (568, 320, 16), (640, 400, 24), (844, 390, 16), (768, 1024, 16), (1280, 800, 16)):
+            s = Player(browser, game, lang, size=(w, h))
+            s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
+            s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))  # The computer stays thinking.
+            s.go()
+            large = px == 24 and w < 390  # There the page may scroll down.
+            for foe in (0, 1, 2) if large else (1,):
+                for moves in ('e2e4 d7d5 g1f3 d5e4'.split(), 'e2e4 d7d5 e4d5'.split(), TAKEN[:12], TAKEN[:30], TAKEN[:46], TAKEN[:47]):
+                    s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {}, 'moves': moves}})
+                    s.go()
+                    seen = s.p.evaluate(look)
+                    assert (large or seen['over'][0] <= 0) and seen['over'][1] == 0 and not seen['bad'], (lang, w, h, px, foe, len(moves), seen)
+            # All four choices of a promotion are whole, two by two where there is room.
+            s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': PROMOTE}})
+            s.go()
+            s.press('[data-spot=b7]')
+            s.press('[data-spot=a8]')
+            cut, rows = s.p.evaluate('''()=>{const box=document.querySelector('#sheet').getBoundingClientRect(),all=[...document.querySelectorAll('#sheet [data-move]')],at=all.map(e=>e.getBoundingClientRect())
+              return [all.filter((e,i)=>at[i].left<box.left+8||at[i].right>box.right-8||e.scrollWidth>e.clientWidth+1).length,new Set(at.map(r=>r.top)).size]}''')
+            assert not cut and rows in ((2, 4) if px == 24 else (2,)), (lang, w, h, px, cut, rows)
+            s.close()
+
+
+def chess(browser, game):
+    crowded(browser, game)
+    # Picking, changing and dropping a piece, the turned board, castling, promotion, check and what was taken.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    s.begin(3)
+    for spot, free in (('e2', 2), ('g1', 2), ('g1', 0), ('e7', 0), ('a1', 0)):
+        p.wait_for_timeout(650)
+        s.press(f'[data-spot={spot}]')
+        assert p.locator('#cells .free').count() == free, spot
+    expect(p.locator('#hint')).to_have_text('이 말은 지금 움직일 수 없어요.')
+    p.keyboard.press('Escape')
+    expect(p.locator('#hint')).to_have_text('옮길 말을 누르세요.')
+    p.locator('[data-spot=e2]').dblclick()
+    assert p.locator('#cells .free').count() == 2
+    p.keyboard.press('Escape')
+    for move in 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1'.split():
+        s.play(move)
+    assert [p.locator(f'[data-spot={at}]').get_attribute('aria-label') for at in ('f1', 'g1', 'h1')] == ['f1, 백 룩', 'g1, 백 킹, 마지막 수', 'h1, 빈칸']
+    expect(p.locator('#news')).to_contain_text('킹 e1에서 g1, 캐슬링')
+    s.act('undo')
+    assert p.locator('[data-spot=h1]').get_attribute('aria-label') == 'h1, 백 룩'
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': PROMOTE}})
+    s.go()
+    expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +5')
+    s.press('[data-spot=b7]')
+    p.locator('[data-spot=a8]').dblclick(delay=20)
+    p.wait_for_timeout(300)
+    s.act('close')
+    assert s.moves()[-1] == 'b8c6'
+    s.press('[data-spot=b7]')
+    p.wait_for_timeout(650)
+    s.play('b7a8n')
+    expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트, 마지막 수')
+    assert p.evaluate('document.activeElement.matches("#cells button")')
+    s.play('d8a8')
+    for move in 'e2e4 e7e6 d1h5 a8b8'.split():
+        s.play(move)
+    s.play('h5f7')
+    expect(p.locator('#hint')).to_have_text('체크예요! 킹을 지키세요.')
+    assert '체크' in p.locator('#news').inner_text()
+    s.press('#menu')
+    s.act('fresh')
+    s.act('leave')
+    # Playing Black, the board is turned around and Black sits at the bottom.
+    s.begin(0, 1)
+    expect(p.locator('#mine.on')).to_be_visible()
+    top, low = (p.locator(f'[data-spot={at}]').bounding_box() for at in ('h1', 'a8'))
+    assert top['x'] < low['x'] and top['y'] < low['y']
+    s.play(s.best())
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert len(s.moves()) == 3
+    s.close()
+
+
 def run(job):
     engine, check, args = job
     with sync_playwright() as w:
@@ -718,7 +833,7 @@ if __name__ == '__main__':
             jobs += [(engine, fits, (game, size, lang)) for size in SIZES for lang in ('ko', 'en')]
             jobs += [(engine, journey, (game, True, 'ko')), (engine, journey, (game, False, 'en'))]
             jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings, senses)]
-            jobs += [(engine, only, (game,)) for only in (gomoku,) if only.__name__ == game]
+            jobs += [(engine, only, (game,)) for only in (gomoku, chess) if only.__name__ == game]
     with ThreadPoolExecutor(4) as pool:
         failed = [line for line in pool.map(run, jobs) if line]
     print('\n'.join(failed) or f'{len(jobs)} parts ok')

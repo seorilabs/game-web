@@ -33,7 +33,7 @@ main { flex:1;display:flex;flex-direction:column }
 
 /* The board is as wide as the screen allows once everything else has its room. */
 #play { flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.4rem }
-body { --room:15.7rem;--more:0rem;--least:17rem;--wide:min(100vw - 12px,(100svh - var(--room) - var(--more))*var(--ratio),760px);--board:max(var(--wide),min(var(--least),100vw - 4px)) }
+body { --room:16.8rem;--more:0rem;--least:17rem;--wide:min(100vw - 12px,(100svh - var(--room) - var(--more))*var(--ratio),760px);--board:max(var(--wide),min(var(--least),100vw - 4px)) }
 body.blocked { --more:3.2rem;--least:272px }
 #board,.wood { background:var(--maple);border:solid #5a321a;border-width:7px 6px;box-shadow:0 0 0 1px #2a1508,inset 0 0 0 1.5px #c79a49,0 9px 18px #000a }
 #board { position:relative;width:var(--board);touch-action:manipulation;user-select:none;-webkit-user-select:none }
@@ -47,6 +47,11 @@ body.keys #cells button:focus { outline:3px solid #14322e;outline-offset:-1px;bo
 .guide { stroke:#8a2f22;stroke-width:1.6;stroke-dasharray:3 4;opacity:.75;fill:none }
 .ghost { opacity:.62 }
 .ring { fill:none;stroke:#8a2f22;stroke-width:2.4 }
+.man { filter:drop-shadow(0 2px 1.5px #1a0c0299);--light:#fbf3df;--dark:#33210f }
+.man.dark { --light:#e7cf9f;--dark:#22160d }
+.chess text { font:700 9px system-ui,sans-serif }
+.slide { animation:slide .2s ease-out }
+@keyframes slide { from { transform:translate(var(--dx),var(--dy)) } }
 .row { stroke:#b23a2c;stroke-width:4;stroke-linecap:round;opacity:.85;fill:none }
 .drop { animation:drop .18s ease-out }
 @keyframes drop { from { transform:translateY(-7px);opacity:.3 } }
@@ -58,13 +63,27 @@ body.keys #cells button:focus { outline:3px solid #14322e;outline-offset:-1px;bo
 @container (max-width:15.5rem) { .strip:has(.dots) .level { position:absolute;clip-path:inset(50%) } }
 @container (max-width:12rem) { .strip:has(.dots) .side { position:absolute;clip-path:inset(50%) } }
 small { font-size:.82rem;font-weight:500;color:var(--soft) }
+/* Dark pieces need a light spot of the board behind them. */
+.taken { display:flex;align-items:center;background:var(--maple);border-radius:7px;padding:1px .4rem;gap:.3rem;min-width:0;box-shadow:0 0 0 1px var(--edge);color:#35200c;font-weight:800;font-size:.85rem }
+/* Taken pieces overlap, the same kind more, and close up further when room is short. The strip never grows. */
+.pile { display:flex;min-width:1.2rem }
+.pile i { flex:0 1 auto;width:.75rem;min-width:0 }
+.pile .again { width:.4rem }
+.pile i:last-child { flex:none;width:1.2rem }
+.pile svg { display:block;width:1.2rem }
+.taken b { flex:none }
+.strip:has(.taken) div { flex:none;white-space:nowrap }
+@container (max-width:25rem) { .strip:has(.taken):has(.dots) .level { position:absolute;clip-path:inset(50%) } }
+@container (max-width:20.5rem) { .strip:has(.taken) :is(.level,.side:not(:last-child)) { position:absolute;clip-path:inset(50%) } }
+@container (max-width:16.5rem) { .again { display:none }.strip:has(.taken) .face { width:1.8rem }.taken { margin:0 -.25rem } }
+@container (max-width:12rem) { .strip:has(.taken) .face { display:none } }
 .chip { width:1.9rem;flex:none;background:var(--maple);border-radius:7px;padding:2px;box-shadow:0 0 0 1px var(--edge) }
 i { font-style:normal }
 /* The dots keep their full width all the time, so the line never wraps halfway through. */
 .dots { white-space:nowrap }
 .dots::after { content:"…";animation:wait 1.2s steps(3) infinite;display:inline-block;width:1em }
 @keyframes wait { from { clip-path:inset(0 80% 0 0) } }
-#hint { font-size:.9rem;line-height:1.35;color:#e8d5ae;text-align:center;text-wrap:balance;padding:0 .7rem;min-height:1.3rem }
+#hint { font-size:.9rem;line-height:1.35;color:#e8d5ae;text-align:center;text-wrap:balance;padding:0 .7rem;min-height:2.43rem } /* Always two lines, so a longer hint does not move the board. */
 #acts { display:flex;flex-wrap:wrap;gap:7px;width:min(100% - 20px,34rem);container-type:inline-size }
 @container (max-width:17rem) { #acts svg { display:none } } /* Three words fit on one line without pictures. */
 [data-act],.picks button { flex:1;display:flex;align-items:center;justify-content:center;gap:.35rem;min-height:max(44px,2.8rem);padding:.2rem .4rem;border-radius:9px;background:linear-gradient(#4b311b,#2f1d0f);box-shadow:inset 0 1px #8a653a,0 0 0 1px #150a04;line-height:1.2;overflow-wrap:normal }
@@ -93,6 +112,8 @@ i { font-style:normal }
 .go button { min-height:3.1rem;font-size:1.05rem }
 
 #sheet { user-select:none;-webkit-user-select:none;width:min(24rem,100% - 24px);max-height:calc(100svh - 24px);overflow:auto;margin:auto;padding:1.1rem;border:0;border-radius:14px;color:var(--ink);background:#23150b;box-shadow:inset 0 0 0 1.5px #b98a45,0 18px 50px #000c }
+#sheet[data-page=promote] .picks { grid-template-columns:repeat(auto-fit,minmax(7.2rem,1fr)) }
+#sheet[data-page=promote] .picks span { text-transform:capitalize }
 #sheet::backdrop { background:#0009 }
 #page { display:flex;flex-direction:column;gap:.7rem }
 #page h2 { font-size:1.3rem;line-height:1.3 }
@@ -138,10 +159,9 @@ i { font-style:normal }
   #sheet[data-page=end] :is(h2,p,.main) { flex:1 1 100% }
   #sheet[data-page=end] [data-act]:not(.main) { flex:1 1 40% }
 }
-@media (max-aspect-ratio:11/10) and (max-height:640px) { /* Two lines for the hint, and narrower strips to pay for them. */
+@media (max-aspect-ratio:11/10) and (max-height:640px) { /* Narrower strips leave more for the board. */
   body { --room:16.3rem }
   .playing .strip { min-height:2.6rem }.playing .strip .face { width:2.1rem }
-  .playing #hint { min-height:2.43rem }
 }
 @media (max-height:420px) { #sheet[data-page=end] .face { display:none } }
 @media (min-aspect-ratio:11/10) and (min-width:540px) and (max-height:480px) {
