@@ -2,8 +2,11 @@
 export const GRIP=[['헐거워요','Loose'],['보통이에요','Snug'],['빡빡해요','Tight']]
 export const grip=(b,t)=>t(...GRIP[b.grip])
 // The gauge speaks about the tower as it stands or, once a block is chosen, about pulling that block.
-export function steady(danger,about,t){
-  const k=danger<.4?0:danger<.75?1:2
+// A worse level shows at once. A better one waits until it is clearly better, so the word does not flicker
+// while the tower moves.
+const LEVEL=[.4,.75]
+export const level=(danger,was=0)=>{ const k=danger<LEVEL[0]?0:danger<LEVEL[1]?1:2;return k<was&&danger>LEVEL[was-1]-.12?was:k }
+export function steady(k,about,t){
   return about?t(...[['빼도 괜찮아요','Safe to pull'],['빼면 흔들려요','Pull with care'],['빼면 위험해요','Risky to pull']][k])
     :t(...[['튼튼해요','Steady'],['조심하세요','Careful'],['위험해요','Risky']][k])
 }

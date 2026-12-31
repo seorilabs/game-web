@@ -10,7 +10,7 @@ const board=el('board'),canvas=board.firstChild,free=el('free'),foot=el('foot'),
 const draw=view(canvas),score=records('wobble-timber'),sound=sounds()
 const calm=matchMedia('(prefers-reduced-motion: reduce)')
 // How a round looks from outside the rules: who plays, which block is chosen and where the camera is.
-let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,late=false,record=false,shown='',named='',close=null,frame=0,last=0,owed=0,cam
+let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,went=0,pace=0,late=false,record=false,shown='',named='',close=null,frame=0,last=0,owed=0,cam
 // The tower seen over a corner, so both kinds of ends and all three places on top show side by side.
 const CORNER=.86,VIEW={yaw:CORNER,pitch:.27,zoom:1,high:4,x:0,z:0,wide:4.7}
 const want={...VIEW,tall:7.2},now={...want}
@@ -127,17 +127,21 @@ function changed(before){
   if(T.phase==='over') finish()
   render()
 }
-// The Pull out button and Enter draw the block at an even speed with an ordinary, slightly shaky hand. Half the way
-// takes almost a second, so there is time to stop.
+// The Pull out button and Enter draw the block at an even speed with an ordinary, slightly shaky hand. The way to the
+// middle takes almost a second, also for a block that already sticks out, so there is time to stop.
+const PULL=.026,TIME=54
 function pullOn(){
   if(T.phase!=='pull'){ auto=0;return }
   auto++
-  R.drag(T,auto*.026,.11*Math.sin(auto*.17)+.05*Math.sin(auto*.41))
+  went+=R.past(T)?PULL:pace
+  R.drag(T,went,.11*Math.sin(auto*.17)+.05*Math.sin(auto*.41))
 }
 function pull(){
   if(T.phase==='pull'){ if(!R.past(T)){ auto=0;R.release(T);render();wake() }return }
   if(!chosen||!R.grab(T,chosen,facing(chosen))) return
   auto=1
+  went=0
+  pace=Math.min(PULL,Math.max(.002,(R.MIDDLE-T.hold.far)/TIME))
   render()
   wake()
 }
@@ -258,16 +262,19 @@ function render(){
   gauge()
   report()
 }
-let gauged=''
+let gauged='',level=0,subject=null
 function gauge(){
   if(!players) return
-  const danger=chosen?R.danger(T,chosen,facing(chosen)):R.danger(T),word=say.steady(danger,T.phase==='pull'||!!chosen,t),key=word+Math.round(danger*40)
+  const about=chosen??T.held,danger=chosen&&!T.held?R.danger(T,chosen,facing(chosen)):R.danger(T)
+  level=say.level(danger,T.awake&&about===subject?level:0)
+  subject=about
+  const word=say.steady(level,T.phase==='pull'||!!chosen,t),key=word+Math.round(danger*40)
   if(key===gauged) return
   gauged=key
   const [label,bar]=el('gauge').children
   if(label.textContent!==word) label.textContent=word
   bar.style.setProperty('--full',Math.round(Math.max(.04,danger)*100)+'%')
-  el('gauge').className=danger<.4?'':danger<.75?'warn':'risk'
+  el('gauge').className=['','warn','risk'][level]
 }
 // What the round looks like, for tests and for anyone reading the page without seeing it.
 function report(){

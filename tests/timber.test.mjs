@@ -218,6 +218,26 @@ test('timber AC-2 the gauge counts how a tight block drags the tower over a narr
   assert.equal(pull(R,loose,a,hand),'carry');assert.equal(pull(R,tight,b,hand),'fall')
 })
 
+test('timber AC-3 the word of the gauge rises at once and does not flicker on the edge',async()=>{
+  const {level}=await import('../src/timber/words.mjs')
+  let was=0
+  const said=[.1,.41,.39,.42,.35,.27,.41,.76,.74,.77,.7,.62,.1,.9,.3].map(d=>was=level(d,was))
+  assert.deepEqual(said,[0,1,1,1,1,0,1,2,2,2,2,1,0,2,0])
+})
+
+test('timber AC-2 the hand lifts the block alone, not the light floor that lies on it',async()=>{
+  const R=await rules(),hand={speed:1.56,side:i=>.11*Math.sin(i*.17)+.05*Math.sin(i*.41)}
+  for(const seed of [7,43]){
+    const T=R.create(dice(seed))
+    for(const [level,slot] of [[3,0],[5,1],[7,2]]) assert.equal(move(R,T,at(T,level,1),slot,hand),'pick')
+    // Floor 13 is complete, so nothing but its three blocks lies on floor 12.
+    const b=at(T,11,1)
+    Object.assign(b,{grip:2,friction:.4})
+    assert.ok(R.danger(T,b)<.4)
+    assert.equal(pull(R,T,b,hand),'carry');assert.equal(run(R,T,60),'carry')
+  }
+})
+
 test('timber AC-3 the page can tell when a pull no longer stops',async()=>{
   const R=await rules(),T=R.create(dice()),b=at(T,5,1)
   assert.equal(R.past(T),false);R.grab(T,b,1)

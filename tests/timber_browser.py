@@ -313,17 +313,26 @@ def warned(new):
     s.wait_for_function('document.querySelector("#board").dataset.awake==="false"')
     assert (state(s)['phase'], state(s)['moved']) == ('pick', '1')
 
+    # The block already sticks out, and there is still time to stop it once more.
+    again = s.evaluate('''()=>new Promise(done=>{const b=document.querySelector('#board'),press=key=>b.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true})),t=performance.now()
+      press('Enter');setTimeout(()=>press('Escape'),500);setTimeout(()=>done(b.dataset.phase+' '+document.querySelector('[data-do=pull]').disabled),560)})''')
+    assert again == 'pick false', again
+    assert until(s, 'pick', 'over')['phase'] == 'pick'
+    s.wait_for_function('document.querySelector("#board").dataset.awake==="false"')
+
     # A screen reader hears the block and its risk together.
     news = s.locator('[aria-live=polite][aria-atomic=true]')
     assert 'Floor 6' in news.inner_text() and gauge(s) in news.inner_text(), news.inner_text()
 
     # Past the middle the hand finishes the pull, and the button no longer offers to stop it.
     floor(s, 2, 1)
+    s.evaluate('''()=>{window.words=[];new MutationObserver(()=>words.push(document.querySelector('#gauge span').innerText)).observe(document.querySelector('#gauge span'),{childList:true,characterData:true,subtree:true})}''')
     seen = s.evaluate('''()=>new Promise(done=>{const b=document.querySelector('#board'),seen=[];b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
       ;(function look(){const p=document.querySelector('[data-do=pull]');if(b.dataset.phase!=='pull') return done(seen)
         const now=[p.disabled,document.querySelector('#hint').innerText].join('|');if(seen.at(-1)!==now) seen.push(now);requestAnimationFrame(look)})()})''')
     assert [x.split('.')[0] for x in seen] == ['false|Pull straight and slowly', 'true|More than halfway out'], seen
     assert until(s, 'carry')['phase'] == 'carry'
+    assert len(s.evaluate('words')) <= 4, s.evaluate('words')
     assert 'free place' in s.locator('#hint').inner_text()
 
     # Pulled from close up, the block and its places are on the screen; the closer view comes back afterwards.

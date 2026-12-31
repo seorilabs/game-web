@@ -5,7 +5,7 @@ export const HALF=[.495,.3,1.5],RISE=.6,START=12
 // Loose, ordinary and tight blocks. How hard one is to pull also depends on the weight above it.
 const FRICTION=[.12,.24,.4],GRIP=[.35,.75]
 // The tower rests once no block has gone farther than this in half a second.
-const CALM=.012,WAIT=30,LONG=480,FALL=.36,FORCE=2600
+const CALM=.012,WAIT=30,LONG=480,FALL=.36,FORCE=2600,LIFT=40
 
 const crossed=level=>level%2*Math.PI/2
 export function create(random=Math.random){
@@ -51,7 +51,7 @@ export function drag(T,along,across){
 const pulled=T=>{ const {from,out}=T.hold,p=T.held.p;return (p[0]-from[0])*out[0]+(p[2]-from[2])*out[1] }
 // Past the middle the block would tip out by itself, so the hand finishes the pull. A finger that flicks counts where it
 // got to, not the block that lags behind it; stopping by button counts the block alone.
-const MIDDLE=1.4
+export const MIDDLE=1.4
 export const past=T=>T.phase==='pull'&&(T.hold.go||pulled(T)>MIDDLE)
 export function release(T,flick=false){
   if(T.phase!=='pull'||T.hold.go) return
@@ -70,9 +70,10 @@ function hand(S,i,h){
     const v=Math.max(-7,Math.min(7,(want[k]-p[k]-S[i+6+k])*16))-S[i+k]
     S[i+k]+=Math.max(-most,Math.min(most,v))
   }
-  // Fingers carry the block's own weight and keep it from turning.
+  // Fingers carry little more than the block's own weight (gravity is 36), or they would lift the blocks on it off
+  // their other supports and take them along. They also keep the block from turning.
   const lift=Math.max(-3,Math.min(3,(from[1]-p[1]-S[i+7])*16))-S[i+1]
-  S[i+1]+=Math.max(-90*h,Math.min(90*h,lift))
+  S[i+1]+=Math.max(-LIFT*h,Math.min(LIFT*h,lift))
   for(let k=3;k<6;k++) S[i+k]*=.88
 }
 
