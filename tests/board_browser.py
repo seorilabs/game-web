@@ -359,7 +359,7 @@ def chess(browser, game):
     assert p.locator('[data-spot=h1]').get_attribute('aria-label') == 'h1, 백 룩'
     s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()}})
     s.go()
-    expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +4')
+    expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +5')
     s.play('b7a8n')
     expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트')
     s.play('d8a8')
