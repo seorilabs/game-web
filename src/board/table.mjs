@@ -217,10 +217,10 @@ function table(){
   el('board').setAttribute('aria-label',t('판. 방향키로 움직여요.','Board. Use the arrow keys.'))
   el('board').dataset.turn=mine()?state.turn:''
   el('art').innerHTML=view.draw(state,rest)
-  const text=round.moves.at(-1),shut=picked&&view.blocked?.(state,picked)||[],last=text&&(stones?text:view.split(text)[1])
+  const text=round.moves.at(-1),barred=picked&&view.blocked?.(state,picked)||[],last=text&&(stones?text:view.split(text)[1])
   for(const cell of cells){
     const at=cell.dataset.spot
-    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here'),shut.includes(at)&&t('둘 수 없어요','cannot move here'),at===last&&t('마지막 수','last move')].filter(Boolean).join(', '))
+    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here'),barred.includes(at)&&t('둘 수 없어요','cannot move here'),at===last&&t('마지막 수','last move')].filter(Boolean).join(', '))
     cell.className=free.has(at)?'free':''
   }
   el('hint').innerHTML=stuck?trouble()

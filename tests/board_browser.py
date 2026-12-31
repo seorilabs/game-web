@@ -818,19 +818,10 @@ def janggi(browser, game):
     s.go()
     s.press('[data-spot=a9]')
     expect(p.locator('#hint')).to_contain_text('같은 국면이 세 번째')
-    assert not p.locator('[data-spot=a10].free').count() and label('a10').endswith('둘 수 없어요')
+    assert not p.locator('[data-spot=a10].free').count() and '둘 수 없어요' in p.locator('[data-spot=a10]').get_attribute('aria-label')
     s.press('[data-spot=a10]')
     expect(p.locator('#hint')).to_contain_text('같은 국면이 세 번째')
     p.keyboard.press('Escape')
-    # In check with the kings face to face, both have to be answered, and the hint says so. The score is never split over two lines.
-    for w in (360, 375, 390):
-        p.set_viewport_size({'width': w, 'height': 844})
-        s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {'setup': [2, 2]}, 'moves': FACING}})
-        s.go()
-        expect(p.locator('#hint')).to_contain_text('장군이고 빅장이에요')
-        s.play('d3d2')
-        expect(p.locator('#sheet-title')).to_have_text('한이 이겼어요.')
-        assert p.evaluate('[...document.querySelectorAll(".whole")].map(e=>e.getClientRects().length)') == [1]*4
     # Playing Han, the board is turned around.
     s.press('#menu')
     s.act('fresh')
@@ -842,6 +833,15 @@ def janggi(browser, game):
     s.play(s.best())
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 3
+    # In check with the kings face to face, both have to be answered, and the hint says so. The score is never split over two lines.
+    for w in (360, 375, 390):
+        p.set_viewport_size({'width': w, 'height': 844})
+        s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {'setup': [2, 2]}, 'moves': FACING}})
+        s.go()
+        expect(p.locator('#hint')).to_contain_text('장군이고 빅장이에요')
+        s.play('d3d2')
+        expect(p.locator('#sheet-title')).to_have_text('한이 이겼어요.')
+        assert p.evaluate('[...document.querySelectorAll(".whole")].map(e=>e.getClientRects().length)') == [1]*4
     s.close()
     # Large text on a narrow screen never breaks a name in two.
     for lang in ('ko', 'en'):
