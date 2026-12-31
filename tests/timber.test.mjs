@@ -182,11 +182,42 @@ test('timber AC-2 a block left half out or set on top does not cry wolf',async()
   assert.equal(V.moved,1);assert.ok(R.danger(V)<.2,'one block on the side of the roof '+R.danger(V))
 })
 
+test('timber AC-3 stopping by button counts the block, not the hand ahead of it',async()=>{
+  const R=await rules(),T=R.create(dice()),b=at(T,5,1),from=[...b.p]
+  assert.ok(R.grab(T,b,1))
+  let i=0
+  while(Math.hypot(b.p[0]-from[0],b.p[2]-from[2])<1.2){ R.drag(T,++i*.05,0);R.tick(T) }
+  R.release(T)
+  assert.equal(T.phase,'pick');run(R,T,400,()=>!T.awake)
+  assert.equal(T.phase,'pick');assert.ok(Math.hypot(b.p[0]-from[0],b.p[2]-from[2])<1.5)
+})
+
+test('timber AC-2 the gauge can tell before a pull what a block would do',async()=>{
+  const R=await rules(),T=R.create(dice());move(R,T,at(T,5,0),1)
+  assert.equal(T.phase,'pick')
+  assert.ok(R.danger(T)<.4,'standing');assert.ok(R.danger(T,at(T,5,1))>.9,'the last middle block');assert.ok(R.danger(T,at(T,2,1))<.4,'a safe one')
+})
+
+test('timber AC-2 fallen blocks come to rest instead of freezing in the air',async()=>{
+  const R=await rules()
+  for(const [seed,level] of [[7,6],[21,3],[33,8]]){
+    const T=R.create(dice(seed));move(R,T,at(T,level,1),1);if(T.phase==='pick') move(R,T,at(T,level,0))
+    run(R,T,400,()=>T.phase==='over');assert.equal(T.phase,'over')
+    run(R,T,1200,()=>!T.awake);assert.equal(T.awake,false)
+    // Everything rests on the table or on something right below it.
+    for(const b of T.blocks){
+      const low=b.p[1]-[0,1,2].reduce((h,k)=>h+Math.abs(b.R[3+k])*R.HALF[k],0)
+      assert.ok(low<.1||T.blocks.some(o=>o!==b&&o.p[1]<b.p[1]+.8&&Math.hypot(...o.p.map((v,k)=>v-b.p[k]))<3.1),`seed ${seed} block ${b.id} hangs at ${low.toFixed(2)}`)
+      assert.ok(Math.hypot(...b.v)<.6,`seed ${seed} block ${b.id} still moves ${Math.hypot(...b.v).toFixed(2)}`)
+    }
+  }
+})
+
 test('timber AC-3 a quick flick past half its length still takes the block out',async()=>{
   const R=await rules(),T=R.create(dice()),b=at(T,6,1)
   R.grab(T,b,1)
   for(let i=1;i<=6;i++){ R.drag(T,i*.4,0);R.tick(T) }
-  R.release(T)
+  R.release(T,true)
   assert.equal(run(R,T,200,()=>T.phase!=='pull'),'carry')
 })
 

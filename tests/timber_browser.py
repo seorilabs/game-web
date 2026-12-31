@@ -49,6 +49,27 @@ def layout(p, note):
       return r.width<43.5||r.height<43.5||r.left<0||r.right>innerWidth+.5||r.top<-.5||r.bottom>innerHeight+.5||!b.matches('.brand')&&b.scrollWidth>b.clientWidth+1})
       .map(b=>[b.textContent,JSON.stringify(b.getBoundingClientRect())])''')
     assert not bad, (note, bad)
+    split = p.evaluate('''[...document.querySelectorAll('#hud small,#hud b')].filter(e=>e.offsetWidth&&(e.offsetHeight>parseFloat(getComputedStyle(e).fontSize)*1.7||e.scrollWidth>e.parentElement.clientWidth)).map(e=>e.textContent)''')
+    assert not split, (note, split)
+
+
+def floor(p, level, slot=None):
+    """Walks to a block with the arrows: up or down to its floor, then along it."""
+    p.keyboard.press('ArrowUp')
+    for key in ['ArrowLeft']*3+['ArrowRight']*3:
+        for _ in range(20):
+            at, side = map(int, state(p)['picked'].split(':'))
+            if at == level:
+                break
+            p.keyboard.press('ArrowUp' if at < level else 'ArrowDown')
+        if at == level and slot in (None, side):
+            return state(p)['picked']
+        p.keyboard.press(key)
+    raise AssertionError((level, slot, state(p)))
+
+
+def gauge(p):
+    return p.locator('#gauge span').inner_text()
 
 
 def pull(p):
@@ -61,9 +82,8 @@ def topple(p):
     # Taking one floor down to a single side block always brings the tower down.
     p.locator('#board').focus()
     seen = []
-    for _ in range(3):
-        p.keyboard.press('ArrowUp')
-        seen.append(state(p)['picked'])
+    for slot in (0, 1):
+        seen.append(floor(p, 5, slot))
         if pull(p)['phase'] == 'over':
             return
         # Checked and pressed at once: a tower that falls meanwhile opens the result, where Enter starts a new round.
@@ -252,10 +272,7 @@ def hands(new):
     q = new(**PHONE)
     q.goto(ORIGIN+PAGE)
     q.locator('[data-do=solo]').tap()
-    q.keyboard.press('ArrowUp'); q.keyboard.press('ArrowRight'); q.keyboard.press('ArrowLeft')
-    if state(q)['picked'] != '5:1':
-        q.keyboard.press('ArrowRight')
-    assert state(q)['picked'] == '5:1'
+    floor(q, 5, 1)
     for go in range(6):
         x, y = map(int, state(q)['at'].split(','))
         q.mouse.move(x-6, y); q.mouse.down()
@@ -273,6 +290,40 @@ def hands(new):
     q.mouse.move(x, y); q.mouse.down(); q.mouse.move(x-130, y+120, steps=8); q.mouse.up()
     turned(q, yaw)
     assert state(q)['phase'] == 'carry'
+
+
+def warned(new):
+    # The gauge speaks about a block before it is touched, and stopping in time by key leaves the tower standing.
+    s = new(viewport={'width': 1280, 'height': 720})
+    s.goto(ORIGIN+PAGE)
+    s.locator('[data-do=solo]').click()
+    assert gauge(s) == 'Steady'
+    floor(s, 5, 0); assert pull(s)['phase'] == 'carry'
+    s.keyboard.press('Enter'); until(s, 'pick')
+    assert gauge(s) == 'Steady'
+    floor(s, 2, 1)
+    assert gauge(s) == 'Safe to pull'
+    floor(s, 5, 1)
+    assert gauge(s) == 'Risky to pull'
+    # Timed inside the page, so a busy computer does not press late.
+    s.evaluate('''()=>{const b=document.querySelector('#board'),press=key=>b.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}))
+      press('Enter');setTimeout(()=>press('Escape'),500)}''')
+    s.wait_for_timeout(700)
+    assert until(s, 'pick', 'over')['phase'] == 'pick'
+    s.wait_for_function('document.querySelector("#board").dataset.awake==="false"')
+    assert (state(s)['phase'], state(s)['moved']) == ('pick', '1')
+
+    # Pulled from close up, the block and its places are on the screen; the closer view comes back afterwards.
+    z = new(**PHONE)
+    z.goto(ORIGIN+PAGE)
+    z.locator('[data-do=solo]').tap()
+    floor(z, 7); z.locator('[data-do=near]').tap(); z.wait_for_timeout(500)
+    z.keyboard.press('ArrowRight'); z.keyboard.press('Enter'); until(z, 'carry')
+    z.wait_for_timeout(900)
+    tops = [int(a.split(':')[2]) for a in state(z)['places'].split()]
+    assert min(tops) > 120, tops
+    z.locator('[data-slot]:enabled').first.tap()
+    assert until(z, 'pick')['zoom'] == '1.8'
 
     # After a button, the arrows bring Enter back to the block.
     d = new(viewport={'width': 1280, 'height': 720})
@@ -298,6 +349,8 @@ def fall(new):
     p.wait_for_timeout(600)
     p.locator('[data-do=look]').tap()
     expect(p.locator('dialog')).to_be_hidden()
+    # The last blocks come to rest behind the result.
+    p.wait_for_function('document.querySelector("#board").dataset.awake==="false"')
     p.wait_for_timeout(1200)
     capture(p, 'fallen')
     p.locator('[data-do=result]').tap()
@@ -328,7 +381,7 @@ def duo(new):
     expect(p.locator('.who')).to_have_text('지금1번 차례')
     topple(p)
     # The second player took the block that brought it down, so the first one wins. No solo record.
-    expect(p.locator('dialog')).to_contain_text('1번이 이겼어요!')
+    expect(p.locator('dialog .big')).to_have_text('1번이 이겼어요!')
     expect(p.locator('dialog')).to_contain_text('2번이 무너뜨렸어요')
     assert p.evaluate('k=>localStorage.getItem(k)', KEY) is None
     capture(p, 'duo')
@@ -380,6 +433,7 @@ def edges(new):
     p.add_init_script('const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return k==="webgl2"?null:g.call(this,k,...a)}')
     p.goto(ORIGIN+PAGE)
     expect(p.locator('#notice')).to_contain_text('WebGL 2')
+    expect(p.locator('[data-do=solo]')).to_be_disabled()
 
     # A phone may take the drawing away for a while.
     p = new(**PHONE)
@@ -420,7 +474,7 @@ def edges(new):
     assert p.evaluate("performance.getEntriesByType('resource').every(r=>r.name.startsWith(location.origin))")
 
 
-PARTS = {'first': first, 'touch': touch, 'keyboard': keyboard, 'hands': hands, 'fall': fall, 'duo': duo, 'screens': screens, 'edges': edges}
+PARTS = {'first': first, 'touch': touch, 'keyboard': keyboard, 'hands': hands, 'warned': warned, 'fall': fall, 'duo': duo, 'screens': screens, 'edges': edges}
 
 
 def run(pw, engine, part):

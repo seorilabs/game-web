@@ -49,12 +49,12 @@ export function drag(T,along,across){
   T.hold.across=Math.max(-.45,Math.min(.45,across))
 }
 const pulled=T=>{ const {from,out}=T.hold,p=T.held.p;return (p[0]-from[0])*out[0]+(p[2]-from[2])*out[1] }
-// Past the middle the block would tip out by itself, so the hand finishes the pull. A quick flick counts where the
-// finger got to, not the block that lags behind it.
-export function release(T){
+// Past the middle the block would tip out by itself, so the hand finishes the pull. A finger that flicks counts where it
+// got to, not the block that lags behind it; stopping by button counts the block alone.
+export function release(T,flick=false){
   if(T.phase!=='pull'||T.hold.go) return
   const far=pulled(T)
-  if(Math.max(far,Math.min(T.hold.along,far+1.2))>1.4){ T.hold.go=true;T.hold.across=0;return }
+  if((flick?Math.max(far,Math.min(T.hold.along,far+1.2)):far)>1.4){ T.hold.go=true;T.hold.across=0;return }
   T.held.out=far*T.hold.s
   T.last=T.held
   T.held=T.hold=null
@@ -116,10 +116,11 @@ function carry(T){
 }
 
 // How close the weight above each floor comes to the edge of what holds it: 0 is safe, 1 falls.
-// A block being pulled counts as gone already, so the hand feels what its gap will do before it is too late.
-export function danger(T){
+// The block in the hand counts as gone already. So does one that is only looked at, given as gone: that tells what its
+// gap would do before anyone touches it.
+export function danger(T,gone=T.held){
   if(T.phase==='fall'||T.phase==='over') return 1
-  const all=T.blocks.filter(b=>b!==T.held),roof=finished(T)
+  const all=T.blocks.filter(b=>b!==gone),roof=finished(T)
   let x=0,z=0,m=0,least=1.5
   for(let l=top(T);l>=0;l--){
     const level=all.filter(b=>b.level===l)
@@ -157,14 +158,23 @@ export function tick(T){
   if(hold?.go) hold.along=Math.min(3.8,Math.max(hold.along,pulled(T))+.06)
   const bodies=inHand(T)?T.blocks.filter(b=>b!==T.held):T.blocks
   // A tower that only leans on a lower floor would look unfinished, so a falling one is slippery.
-  step(bodies,{...T.phase==='fall'?{damp:0,rub:.12}:{},held:T.phase==='pull'?held:null,hand:T.phase==='pull'?hand.bind(T):null,knocks:T.knocks})
+  step(bodies,{...T.phase==='fall'?{damp:0,rub:.12}:T.phase==='over'?{damp:12}:{},held:T.phase==='pull'?held:null,hand:T.phase==='pull'?hand.bind(T):null,knocks:T.knocks})
   // Far enough out, the block is in the hand even if it still brushes a neighbour.
   if(T.phase==='pull'&&pulled(T)>(held.free?2.7:3.3)){
     T.phase='carry'
     T.aim=[1,0,2].find(k=>slots(T)[k].free)
     T.still=T.time=0
   }
-  if(T.phase==='fall'){ if(T.time>140){ T.phase='over';T.awake=false;T.fell=T.blocks.filter(b=>b.p[1]<b.rest-FALL).length } return true }
+  if(T.phase==='fall'){
+    if(T.time>140){ T.phase='over';T.still=T.time=0;T.fell=T.blocks.filter(b=>b.p[1]<b.rest-FALL).length }
+    return true
+  }
+  // The round is decided, but the last blocks still find their place.
+  if(T.phase==='over'){
+    T.still=T.blocks.every(b=>Math.hypot(...b.v)<.12&&Math.hypot(...b.w)<.12)?T.still+1:0
+    if(T.still>20||T.time>600) T.awake=false
+    return T.awake
+  }
   const lost=bodies.filter(b=>b!==held&&b.p[1]<b.rest-FALL)
   // The block just pulled may tip out after the hand lets go. It is caught, not lost.
   if(T.phase==='pick'&&lost.length===1&&lost[0]===T.last){

@@ -10,7 +10,7 @@ const board=el('board'),canvas=board.firstChild,free=el('free'),foot=el('foot'),
 const draw=view(canvas),score=records('wobble-timber'),sound=sounds()
 const calm=matchMedia('(prefers-reduced-motion: reduce)')
 // How a round looks from outside the rules: who plays, which block is chosen and where the camera is.
-let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,record=false,shown='',named='',frame=0,last=0,owed=0,cam
+let T=R.create(),players=0,turn=0,chosen=null,why=false,auto=0,record=false,shown='',named='',close=null,frame=0,last=0,owed=0,cam
 // The tower seen over a corner, so both kinds of ends and all three places on top show side by side.
 const CORNER=.86,VIEW={yaw:CORNER,pitch:.27,zoom:1,high:4,x:0,z:0,wide:4.7}
 const want={...VIEW,tall:7.2},now={...want}
@@ -38,8 +38,9 @@ function size(){
   wake()
 }
 function aimCamera(){
-  const down=!alive()
-  if(down) frameAll()
+  const {width,height}=board.getBoundingClientRect(),r=free.getBoundingClientRect(),down=!alive()
+  const place={width,height,free:{x:r.left,y:r.top,width:r.width,height:Math.max(120,r.height)}}
+  if(down) frameAll(place)
   else want.tall=Math.max(7.2,R.floors(T)*R.RISE+(T.phase==='carry'||T.phase==='settle'?.9:0))
   const ease=calm.matches?1:down?.05:.16
   let moving=false
@@ -48,18 +49,21 @@ function aimCamera(){
     if(Math.abs(d)<.002) now[k]=want[k]
     else { now[k]+=d*ease;moving=true }
   }
-  const {width,height}=board.getBoundingClientRect(),r=free.getBoundingClientRect()
-  cam=camera({width,height,free:{x:r.left,y:r.top,width:r.width,height:Math.max(120,r.height)},...now})
+  cam=camera({...place,...now})
   return moving
 }
 // Steps back until the fallen blocks fit; one that rolled far away may stay outside.
-function frameAll(){
-  const n=T.blocks.length,far=[]
-  let x=0,z=0,high=0
-  for(const b of T.blocks){ x+=b.p[0]/n;z+=b.p[2]/n;high=Math.max(high,b.p[1]) }
-  for(const b of T.blocks) far.push(Math.hypot(b.p[0]-x,b.p[2]-z))
-  far.sort((a,b)=>a-b)
-  Object.assign(want,{x,z,zoom:1,tall:Math.max(3,high+.3),wide:Math.max(4.7,Math.min(14,far[Math.floor(n*.94)]*2+3.2))})
+function frameAll(place){
+  const n=T.blocks.length
+  let x=0,z=0,high=3
+  for(const b of T.blocks){ x+=b.p[0]/n;z+=b.p[2]/n;high=Math.max(high,b.p[1]+.3) }
+  Object.assign(want,{x,z,zoom:1,tall:high,wide:VIEW.wide})
+  const {left,right,top,bottom}=free.getBoundingClientRect()
+  for(;want.wide<30;want.wide*=1.1){
+    const c=camera({...place,...want})
+    const out=T.blocks.filter(b=>{ const [px,py,w]=c.project(b.p),m=c.unitAt(w)*1.4;return px-m<left||px+m>right||py-m*.6<top||py+m*.6>bottom })
+    if(out.length<2) return
+  }
 }
 function paint(){
   const aimed=T.phase==='carry',ghosts=[]
@@ -76,7 +80,7 @@ function advance(time){
   owed=Math.min(4,owed+Math.max(0,time-last)*.06)
   last=time
   let moving=false
-  if(!document.hidden&&!dialog.open||T.phase==='fall'){
+  if(!document.hidden&&!dialog.open||!alive()){
     // A fast screen has frames without a step; they say nothing about whether the round rests.
     moving=owed<1
     for(;owed>=1;owed--){
@@ -106,20 +110,28 @@ function changed(before){
     auto=0
     chosen=grip=null
     sound.lift()
+    // The places are on top, so a closer view waits until the block is down.
+    close=want.zoom>1?{zoom:want.zoom,high:want.high}:null
+    want.zoom=1
     // Seen face on, the three places hide behind each other, so the view goes to the nearest corner.
     const row=R.slots(T).map(s=>cam.project(s.p)[0])
     if(Math.abs(row[0]-row[2])<scale()*1.1) want.yaw=CORNER+Math.round((want.yaw-CORNER)/(Math.PI/2))*Math.PI/2
   }
-  if(T.phase==='pick'&&before==='settle'){ sound.place();if(players>1) turn=1-turn }
+  if(T.phase==='pick'&&before==='settle'){
+    Object.assign(want,close)
+    sound.place()
+    if(players>1) turn=1-turn
+  }
   if(T.phase==='fall'){ auto=0;chosen=grip=null;sound.crash() }
   if(T.phase==='over') finish()
   render()
 }
-// The Pull out button and Enter draw the block at an even speed with an ordinary, slightly shaky hand.
+// The Pull out button and Enter draw the block at an even speed with an ordinary, slightly shaky hand. Half the way
+// takes almost a second, so there is time to stop.
 function pullOn(){
   if(T.phase!=='pull'){ auto=0;return }
   auto++
-  R.drag(T,auto*.05,.11*Math.sin(auto*.17)+.05*Math.sin(auto*.41))
+  R.drag(T,auto*.026,.11*Math.sin(auto*.17)+.05*Math.sin(auto*.41))
 }
 function pull(){
   if(T.phase==='pull'){ auto=0;R.release(T);render();wake();return }
@@ -150,6 +162,7 @@ function begin(n){
   auto=0
   Object.assign(want,VIEW)
   now.yaw=want.yaw
+  close=null
   setup.hidden=true
   if(dialog.open) dialog.close()
   render()
@@ -196,6 +209,7 @@ function fill(){
     dialog.innerHTML=`<h2 id="title">${t('메뉴','Menu')}</h2><ul>
       <li>${t('빼낸 블록 말고 다른 블록이 하나라도 떨어지면 끝나요.','The round ends when any block falls, except the one in your hand.')}</li>
       <li>${t('블록을 누르면 헐거운지 알 수 있어요. 빡빡한 블록은 탑을 함께 끌고 나와요.','Choose a block to feel it. Tight ones drag the tower along.')}</li>
+      <li>${t('아래 막대는 고른 블록을 빼면 탑이 얼마나 위험해지는지 알려 줘요.','The bar shows how risky the tower gets without the block you chose.')}</li>
       <li>${t('빈 곳을 끌면 탑이 돌고, 두 손가락이나 휠로 가까이 봐요.','Drag the background to turn the tower. Pinch or scroll to look closer.')}</li>
       <li>${t('키보드: 방향키로 고르고 Enter로 빼고 올려요. Esc는 멈추기, Q와 E는 돌리기, +와 -는 확대예요.','Keyboard: arrows choose, Enter pulls and places, Esc stops, Q and E turn, + and - zoom.')}</li></ul>`+
       button('sound',sound.on?t('소리 끄기','Turn sound off'):t('소리 켜기','Turn sound on'))+
@@ -246,7 +260,7 @@ function render(){
 let gauged=''
 function gauge(){
   if(!players) return
-  const danger=R.danger(T),word=say.steady(danger,t),key=word+Math.round(danger*40)
+  const about=chosen??T.held,danger=R.danger(T,about),word=say.steady(danger,T.phase==='pull'||!!chosen,t),key=word+Math.round(danger*40)
   if(key===gauged) return
   gauged=key
   const [label,bar]=el('gauge').children
@@ -276,8 +290,8 @@ function hit(x,y,reach=16){
   for(const b of T.blocks){ const p=cam.project(tip(b)),d=Math.hypot(p[0]-x,p[1]-y);if(d<near){ near=d;best=b } }
   return best
 }
-function release(){
-  if(T.phase==='pull'&&!auto) R.release(T)
+function release(flick){
+  if(T.phase==='pull'&&!auto) R.release(T,flick)
   grip=null
 }
 board.addEventListener('pointerdown',e=>{
@@ -380,7 +394,7 @@ function drop(e){
   if(!grip||grip.id!==e.pointerId) return
   const {mode,far,clear}=grip
   if(e.type==='pointerup'&&mode==='put'&&T.phase==='carry') put(T.aim)
-  release()
+  release(true)
   if(clear&&!far) choose(null)
   render()
   wake()
@@ -398,7 +412,12 @@ board.addEventListener('contextmenu',e=>e.preventDefault())
 function walk(dx,dy){
   const open=T.blocks.filter(b=>!R.reason(T,b))
   if(!open.length) return
-  if(!chosen){ choose(open.filter(b=>b.level===Math.min(5,Math.max(...open.map(o=>o.level))))[0]);return }
+  // Start in the middle of the tower, on a floor that nobody has touched if there is one.
+  if(!chosen){
+    const cost=b=>Math.abs(b.level-5)+(T.blocks.filter(o=>o.level===b.level).length<3?99:0)
+    choose(open.sort((a,b)=>cost(a)-cost(b)||a.slot-b.slot)[0])
+    return
+  }
   if(dy){
     for(let l=chosen.level+dy;l>=0&&l<R.floors(T);l+=dy){
       const row=open.filter(b=>b.level===l)
@@ -455,6 +474,7 @@ document.addEventListener('click',e=>{
   else DO[b.dataset.do]()
 })
 el('menu').onclick=()=>open('menu')
+if(!draw) for(const b of setup.querySelectorAll('[data-do]')) b.disabled=true
 canvas.addEventListener('redraw',wake)
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ auto=0;fingers.clear();pinch=null;release() } render();wake() })
 new ResizeObserver(size).observe(board)

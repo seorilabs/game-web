@@ -85,7 +85,7 @@ function mesh(size,r){
 // Where the camera stands so the tower fills the free part of the screen. All sizes are in CSS pixels.
 export function camera({width,height,free,yaw,pitch,zoom,high,tall,wide,x,z}){
   const focal=height/2/Math.tan(FOV/2),scale=Math.min(free.height/(tall+1.4+wide*.47*Math.sin(pitch)),free.width/wide)*zoom,far=focal/scale
-  const to=[x,zoom>1?high:tall/2+.15,z]
+  const close=Math.min(1,(zoom-1)*2),to=[x,high*close+(tall/2+.15)*(1-close),z]
   const eye=[x+far*Math.cos(pitch)*Math.sin(yaw),to[1]+far*Math.sin(pitch),z+far*Math.cos(pitch)*Math.cos(yaw)]
   const k=1/Math.tan(FOV/2),sx=(free.x+free.width/2-width/2)*2/width,sy=(free.y+free.height/2-height/2)*2/height
   const eyes=times([k*height/width,0,0,0,0,k,0,0,-sx,sy,-121/119,-1,0,0,-240/119,0],look(eye,to))
@@ -99,7 +99,9 @@ export function camera({width,height,free,yaw,pitch,zoom,high,tall,wide,x,z}){
     const a=((px*2/width-1)-sx)*width/height/k,b=((1-py*2/height)+sy)/k
     return unit([0,1,2].map(i=>side[i]*a+above[i]*b-back[i]))
   }
-  return {eye,eyes,project,ray}
+  // How many pixels one unit takes at a distance that project gave.
+  const unitAt=w=>focal/w
+  return {eye,eyes,project,ray,unitAt}
 }
 // The distance along a ray to a block, or Infinity.
 export function strike(eye,ray,b){
