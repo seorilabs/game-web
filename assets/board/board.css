@@ -91,11 +91,11 @@ i { font-style:normal }
 .dots { white-space:nowrap }
 .dots::after { content:"…";animation:wait 1.2s steps(3) infinite;display:inline-block;width:1em }
 @keyframes wait { from { clip-path:inset(0 80% 0 0) } }
-#hint { font-size:.9rem;line-height:1.35;color:#e8d5ae;text-align:center;text-wrap:balance;padding:0 .7rem;min-height:2.43rem } /* Always two lines, so a longer hint does not move the board. */
+#hint { font-size:min(.9rem,5.2vw);line-height:1.35;color:#e8d5ae;text-align:center;text-wrap:balance;padding:0 .7rem;min-height:2.43rem } /* Always two lines, so a longer hint does not move the board. */
 #acts { display:flex;flex-wrap:wrap;gap:7px;width:min(100% - 20px,34rem);container-type:inline-size }
 @container (max-width:17rem) { #acts svg { display:none } } /* Three words fit on one line without pictures. */
 [data-act],.picks button { flex:1;display:flex;align-items:center;justify-content:center;gap:.35rem;min-height:max(44px,2.8rem);padding:.2rem .4rem;border-radius:9px;background:linear-gradient(#4b311b,#2f1d0f);box-shadow:inset 0 1px #8a653a,0 0 0 1px #150a04;line-height:1.2;overflow-wrap:normal }
-#acts button { flex:1 0 auto }
+#acts button { flex:1 0 auto;font-size:min(1rem,5.6vw) }
 [data-act].main { background:linear-gradient(#f6e3b0,#d8b368);color:#35200c;box-shadow:inset 0 1px #fff6d9,0 3px #7d5a26;font-weight:800 }
 [data-act]:active:not(:disabled) { translate:0 1px }
 [data-act]:disabled { opacity:.45;cursor:default }
@@ -174,7 +174,7 @@ i { font-style:normal }
   .playing .strip strong { font-size:min(1rem,3svh) }
   .playing .strip small { font-size:min(.82rem,2.5svh) }
   .playing #hint { font-size:min(.9rem,2.8svh,5.2vw);min-height:min(2.43rem,7.6svh) }
-  .playing #acts [data-act] { min-height:max(44px,min(2.8rem,7.5svh));font-size:min(1rem,5.6vw) }
+  .playing #acts [data-act] { min-height:max(44px,min(2.8rem,7.5svh)) }
   .playing #play { gap:min(.4rem,1svh) }
 }
 /* A low screen has no room for the picture. Opponents, order and Start come first. */
@@ -192,8 +192,9 @@ i { font-style:normal }
   #sheet[data-page=end] [data-act]:not(.main) { flex:1 1 40% }
 }
 @media (max-aspect-ratio:11/10) and (max-height:640px) { /* Narrower strips leave more for the board. */
-  body { --room:16.3rem }
-  .playing .strip { min-height:min(2.6rem,8svh) }.playing .strip .face { width:min(2.1rem,6.6svh) }
+  body.playing { --room:min(16.3rem,47.5svh) }
+  .playing .strip { min-height:2.6rem }.playing .strip .face { width:2.1rem }
+  @media (min-width:340px) { .playing .strip { min-height:min(2.6rem,8svh) }.playing .strip .face { width:min(2.1rem,6.6svh) } }
   .playing[data-game=janggi] .strip { width:calc(100% - 20px);gap:.4rem;padding-inline:.45rem }.playing .points b { font-size:1.1rem } /* Its board is narrow. As wide as the buttons, the words stay on one line. */
 }
 @media (max-height:420px) { #sheet[data-page=end] { padding-block:.5rem }#sheet[data-page=end] #page { row-gap:.3rem }#sheet[data-page=end] .face { display:none } }
