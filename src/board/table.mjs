@@ -99,10 +99,10 @@ function move(text){
   if(!end) save.keep(round)
   const said=`${who(before.turn)}: ${view.say(before,text,state)}`
   knock()
-  render()
+  thinking=waiting()
+  if(end) finish(said+'.')
+  else{ render(); tell(said) }
   fresh=false
-  if(end) return finish(said+'.')
-  tell(said)
   next()
 }
 const tell=text=>{ el('news').textContent=text } // For screen readers.
@@ -120,11 +120,12 @@ function finish(said=''){
 }
 
 // The computer's turn. An answer to a position that has changed since is thrown away.
+const waiting=()=>!end&&alone()&&state.turn!==round.side
 function next(){
-  if(end||!alone()||state.turn===round.side) return
+  if(!waiting()) return
   const turn=++asked,from=performance.now()
-  thinking=true; stuck=false
-  render()
+  stuck=false
+  if(!thinking){ thinking=true; render() } // After a move it is drawn already. Drawing it again would stop the piece on its way.
   try{
     worker??=new Worker(new URL('brain.mjs',import.meta.url),{type:'module'})
     worker.onmessage=({data})=>{
@@ -180,14 +181,15 @@ function grab(at){
   if(options.length) return open('promote')
   picked=at!==picked&&view.own(state,at)?at:''
   render()
+  if(picked) tell(el('hint').textContent)
 }
 
 function strip(side){
   const foe=round.foe,me=alone()?side===round.side:side===0
   const animal=me?'duck':alone()?FOES[foe][0]:'friend',on=!end&&state.turn===side
-  const words=[alone()?me?view.side(side):`${FOES[foe][2]()} · ${view.side(side)}`:'']
-  if(on) words.push(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')
-  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.filter(Boolean).join(' · ')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side,setting)}</span>`]
+  const words=[['level',alone()&&!me&&FOES[foe][2]()],['side',alone()&&view.side(side)],
+    ['now',on&&(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')]].filter(([,word])=>word)
+  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.map(([name,word],i)=>`<span class="${name}">${word}${i<words.length-1?' · ':''}</span>`).join('')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side,setting)}</span>`]
 }
 
 function render(){
@@ -256,13 +258,14 @@ ${view.menu?.({pick})??''}
 <p><a href="/assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
   quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p id="sheet-text">${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
   resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p id="sheet-text">${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
-  promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>`,
+  promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>${button('close',t('취소','Cancel'))}`,
   end:()=>`${face(!alone()?'pair':end.winner===round.side?'duck':FOES[round.foe][0])}<h2 id="sheet-title">${verdict()}</h2>
 <p id="sheet-text">${reason()}</p>
 ${alone()?`<p id="sheet-record" class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
 ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',t('상대 바꾸기','Change opponent'))}${button('close',t('판 보기','View board'))}`
 }
-const sheet=el('sheet')
+const sheet=el('sheet'),lost=()=>document.activeElement===document.body||!document.activeElement.offsetParent
+let opened=0
 const shut=()=>{ page=''; if(sheet.open) sheet.close() }
 function open(name){
   const focus=sheet.open&&document.activeElement?.dataset.act,top=page===name?sheet.scrollTop:0
@@ -272,18 +275,19 @@ function open(name){
   // The visit statistics choice sits under the opponents, and in the menu while a game is on.
   if(name==='menu'&&round) el('privacy').append(box)
   el('privacy').hidden=name!=='menu'||!round
-  if(!sheet.open) sheet.showModal()
+  if(!sheet.open){ sheet.showModal(); opened=performance.now() }
   if(!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
   sheet.scrollTop=top
 }
 sheet.addEventListener('close',()=>{
   if(sheet.open) return
   page=''
-  if(document.activeElement===document.body) home() // The button that opened it may be gone.
+  if(lost()) home() // The button that opened it may be gone.
 })
 sheet.addEventListener('click',({target,clientX:x,clientY:y})=>{
   const {left,right,top,bottom}=sheet.getBoundingClientRect()
-  if(target===sheet&&(x<left||x>right||y<top||y>bottom)) sheet.close()
+  // The second half of a double press on the button that opened it lands outside too.
+  if(target===sheet&&performance.now()-opened>500&&(x<left||x>right||y<top||y>bottom)) sheet.close()
 })
 
 const ACTS={
@@ -310,7 +314,7 @@ document.addEventListener('click',({target,detail})=>{
   if(act!=='sound'&&(act!=='fresh'||end)) shut()
   text?move(text):ACTS[act]()
   // The button just pressed may be gone. Keep the keyboard on the board or on the chosen opponent.
-  if(!sheet.open&&(document.activeElement===document.body||!document.activeElement.offsetParent)) home()
+  if(!sheet.open&&lost()) home()
 })
 
 const spotlight=()=>cells.find(cell=>cell.tabIndex===0)

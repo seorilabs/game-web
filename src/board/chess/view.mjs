@@ -36,7 +36,7 @@ function draw(state,{picked,free,fresh,flip}={}){
   }
   for(const at of picked?free:[]){
     const [x,y]=xy(at)
-    art+=state.at(at)?`<circle cx="${x}" cy="${y}" r="19.5" fill="none" stroke="#b23a2c" stroke-width="4"/>`:`<circle cx="${x}" cy="${y}" r="7" fill="#2b1708" stroke="#fff8" stroke-width="1.2" opacity=".68"/>`
+    art+=state.at(at)?`<circle cx="${x}" cy="${y}" r="19.5" fill="none" stroke="#b23a2c" stroke-width="4"/>`:`<circle cx="${x}" cy="${y}" r="7" fill="#2b1708cc" stroke="#fff3c9" stroke-width="1.8"/>`
   }
   return `<g class="chess">${art}</g>`
 }
@@ -51,14 +51,14 @@ export default {
   label:(state,at)=>{ const letter=state.at(at); return letter?`${side(sideOf(letter))} ${kind(letter)}`:t('빈칸','empty') },
   say:(before,text,after)=>{
     const [from,to]=[text.slice(0,2),text.slice(2,4)],name=kind(before.at(from))
-    return [t(`${name} ${from}에서 ${to}`,`${name} ${from} to ${to}`),after.taken.length>before.taken.length&&t(`${kind(after.taken.at(-1))} 잡음`,`takes the ${kind(after.taken.at(-1))}`),
+    return [t(`${name} ${from}에서 ${to}`,`${name} ${from} to ${to}`),name===kind('k')&&Math.abs(FILES.indexOf(from[0])-FILES.indexOf(to[0]))>1&&t('캐슬링','castles'),after.taken.length>before.taken.length&&t(`${kind(after.taken.at(-1))} 잡음`,`takes the ${kind(after.taken.at(-1))}`),
       text[4]&&t(`${kind(text[4])} 승격`,`becomes a ${kind(text[4])}`),after.check&&t('체크','check')].filter(Boolean).join(', ')
   },
   // What this side has taken, and how far ahead that puts it.
   extra(state,side){
-    const mine=state.taken.filter(letter=>sideOf(letter)!==side).sort((a,b)=>WORTH[b.toLowerCase()]-WORTH[a.toLowerCase()])
+    const mine=state.taken.filter(letter=>sideOf(letter)!==side).sort((a,b)=>'qrbnp'.indexOf(a.toLowerCase())-'qrbnp'.indexOf(b.toLowerCase()))
     const total=n=>spots.reduce((sum,at)=>{ const letter=state.at(at); return sum+(letter&&sideOf(letter)===n?WORTH[letter.toLowerCase()]:0) },0),lead=total(side)-total(1-side)
-    return mine.length||lead>0?`<span class="taken" role="img" aria-label="${t('잡은 말','Taken')}: ${mine.map(kind).join(', ')||t('없음','none')}${lead>0?`, +${lead}`:''}">${mine.map(picture).join('')}${lead>0?`<b>+${lead}</b>`:''}</span>`:''
+    return mine.length||lead>0?`<span class="taken" role="img" aria-label="${t('잡은 말','Taken')}: ${mine.map(kind).join(', ')||t('없음','none')}${lead>0?`, +${lead}`:''}">${mine.length?`<span class="pile">${mine.map((letter,i)=>`<i${letter===mine[i+1]?' class="again"':''}>${picture(letter)}</i>`).join('')}</span>`:''}${lead>0?`<b>+${lead}</b>`:''}</span>`:''
   },
   promoted:(text,turn)=>`${picture(turn?text[4]:text[4].toUpperCase())}<span>${kind(text[4])}</span>`,
   hint:({state,picked,free})=>picked?free.size?t(`${object(kind(state.at(picked)))} 옮길 곳을 누르세요.`,`Choose where the ${kind(state.at(picked))} goes.`):t('이 말은 지금 움직일 수 없어요.','This piece cannot move now.')
@@ -69,7 +69,7 @@ export default {
     t('룩은 가로와 세로, 비숍은 대각선, 퀸은 여덟 방향으로 끝까지 가요. 킹은 한 칸씩 가요.','Rooks move in straight lines, bishops diagonally, queens both ways. Kings move one square.'),
     t('나이트는 두 칸 가고 옆으로 한 칸 꺾어요. 다른 말을 뛰어넘어요.','Knights go two squares and one to the side, jumping over pieces.'),
     t('폰은 앞으로 한 칸(처음에는 두 칸까지) 가고 대각선 앞을 잡아요. 끝까지 가면 다른 말로 바뀌어요.','Pawns go one square forward, or two at first, and capture diagonally. At the far end they become another piece.'),
-    t('킹과 룩이 안 움직였고 사이가 비었으면 킹을 두 칸 옮겨 캐슬링해요.','Castle by moving the king two squares toward a rook, if neither has moved and the way is clear and safe.'),
+    t('킹과 룩이 안 움직였고 사이가 비었으면 킹을 두 칸 옮겨 캐슬링해요. 체크를 받고 있거나 킹이 지나는 칸이 공격받으면 못 해요.','Castle by moving the king two squares toward a rook, if neither has moved and the way is clear. Not while in check, or across an attacked square.'),
     t('옆으로 두 칸 지나온 폰은 바로 다음 수에만 지나간 칸에서 잡을 수 있어요(앙파상).','A pawn that just moved two squares past yours can be taken on the square it skipped, on the very next move (en passant).'),
     t('둘 수가 없거나, 같은 국면이 세 번 나오거나, 50수 동안 변화가 없거나, 이길 말이 없으면 무승부예요.','No legal move, the same position three times, fifty quiet moves, or too few pieces to win is a draw.')],
   css:'.man{--light:#fbf3df;--dark:#33210f}.man.dark{--light:#e7cf9f;--dark:#22160d}text{font:700 9px sans-serif}'
