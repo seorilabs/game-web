@@ -1,5 +1,5 @@
 // What happens in the maze, sixty steps a second. Lengths are in cells: the next cell is one away.
-import {FLOORS,beside,build,cell,dirs,open} from './maze.mjs'
+import {FLOORS,beside,build,cell,dirs,exits,open} from './maze.mjs'
 
 export const STEP=1/60
 export const HEARTS=3
@@ -10,6 +10,7 @@ export const spike={rest:1.7,warn:.7,up:.9}
 export const dart={rest:1.6,warn:.8,fire:1.1}
 export const crumble={shake:1,gone:3}
 export const boulder={speed:1.3,wait:1.6,size:.29}
+export const LEAVE=1.4 // the walk down the stairs
 const SAFE=1.8 // no second hit this soon after the first
 const total=o=>Object.values(o).reduce((a,b)=>a+b)
 
@@ -80,6 +81,18 @@ function walk(s,sign){
   s.moved=left
 }
 
+// Where the hall only bends, the fox follows it. It still stops at every fork, at dead ends, and before a trap around the corner.
+function bend(s){
+  const i=here(s),p=cell(s.maze,i),[dx,dz]=dirs[s.dir]
+  if(s.walking<=0||s.wait||ahead(s,i,s.dir)||(s.x-p.x)*dx+(s.z-p.z)*dz<0||s.x-p.x&&s.z-p.z) return
+  const ways=exits(s.maze,i).filter(d=>d!==(s.dir+2)%4)
+  if(ways.length!==1||s.traps.some(t=>t.cells.includes(i)||t.cells.includes(beside(s.maze,i,ways[0])))) return
+  const by=(ways[0]-s.dir+4)%4===1?1:-1
+  s.dir=ways[0]
+  s.turns+=by
+  s.events.push({type:'turn',by})
+}
+
 function traps(s){
   for(const t of s.traps){
     const p=cell(s.maze,t.cells[0]),near=Math.max(Math.abs(s.x-p.x),Math.abs(s.z-p.z)),was=t.state
@@ -89,7 +102,11 @@ function traps(s){
       t.state=t.clock<o.rest?'rest':t.clock<o.rest+o.warn?'warn':'on'
       // Spikes fill the plate. Darts cross the hall in one narrow line.
       const [dx]=dirs[t.dir],along=Math.abs(dx?s.x-p.x:s.z-p.z)
-      if(t.state==='on'&&(t.kind==='spikes'?near<.33:near<.5&&along<.17)) hurt(s,t.kind)
+      if(t.state==='on'&&(t.kind==='spikes'?near<.33:near<.5&&along<.17)&&hurt(s,t.kind)&&s.hearts){
+        // Whoever is hit steps back to firm ground, and is not hit again while catching their breath.
+        Object.assign(s,{...cell(s.maze,s.last),wait:null})
+        s.events.push({type:'back'})
+      }
     }
     if(t.kind==='crumble'){
       if(t.state==='rest'&&near<HALF){ t.state='shake'; t.clock=0 }
@@ -160,7 +177,7 @@ export function step(s,walking=0){
     s.away+=STEP
     s.x+=dx*WALK*STEP*.6
     s.z+=dz*WALK*STEP*.6
-    if(s.away<1) return
+    if(s.away<LEAVE) return
     if(s.floor===FLOORS){
       gain(s,'crown',1000)
       gain(s,'spare',s.hearts*200)
@@ -176,6 +193,7 @@ export function step(s,walking=0){
     const [dx,dz]=dirs[s.dir],p=cell(s.maze,s.wait.cell)
     if((s.x-p.x)*dx+(s.z-p.z)*dz>=-.06){ const {by}=s.wait; s.dir=(s.dir+by+4)%4; s.turns+=by; s.wait=null; s.events.push({type:'turn',by}) }
   }
+  bend(s)
   const i=here(s),p=cell(s.maze,i)
   if(i===s.maze.door&&s.gate>=1){
     const [dx,dz]=dirs[s.maze.gate]

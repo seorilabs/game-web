@@ -95,3 +95,21 @@ test('foxfire: the font holds every letter the game shows',()=>{
   const held=new Set([...read('assets/foxfire/game.css').match(/RANGE\*\/(.*?)\/\*END/)[1].matchAll(/U\+([0-9A-F]{4})\b/g)].map(m=>String.fromCodePoint(parseInt(m[1],16))))
   assert.deepEqual([...shown].filter(c=>!held.has(c)),[],'run scripts/foxfire_font.py')
 })
+
+test('foxfire AC-3: whoever is hit by spikes lands back on firm ground and can stand there',()=>{
+  const s=hall({traps:[{kind:'spikes',cells:[2],dir:1,side:1,phase:0}]})
+  Object.assign(s,{x:1.4,last:1}); s.traps[0].clock=spike.rest+spike.warn; until(s,s=>s.hearts<HEARTS,1)
+  assert.deepEqual([s.x,s.z,s.hearts],[1,0,2])
+  run(s,12); assert.equal(s.hearts,2)
+})
+
+test('foxfire AC-4: the fox follows a plain bend, and stops at a fork, a dead end and a bend with a trap behind it',()=>{
+  // East along the top, then the hall bends south and ends.
+  const bent=more=>{ const f={size:5,ways:Array(25).fill(0),start:0,facing:1,door:24,gate:1,key:23,chests:[],traps:[],gems:[],coins:[],torches:[],n:1,seed:1,...more}
+    f.ways[0]=2; f.ways[1]=8|2; f.ways[2]=8|4; f.ways[7]=1|4; f.ways[12]=1; const s=start({seed:1}); return Object.assign(s,{maze:f,x:0,z:0,dir:1,turns:0,last:0,seen:new Set(),known:new Set(),gems:[],coins:[],opened:[],traps:f.traps.map(t=>({...t,clock:0,state:'rest',place:0,going:1}))}) }
+  const s=run(bent(),6,1)
+  assert.deepEqual([s.dir,s.x,Math.round(s.z)],[2,2,2])
+  const t=run(bent({traps:[{kind:'spikes',cells:[7],dir:2,side:1,phase:0}]}),4,1)
+  assert.deepEqual([t.dir,Math.round(t.x),t.z],[1,2,0])
+  const u=hall(); run(u,2.4,1); assert.equal(u.dir,1)
+})

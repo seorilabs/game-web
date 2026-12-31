@@ -21,12 +21,14 @@ const art={
   left:`<path d="M20 20v-6a5 5 0 0 0-5-5H5M10 4 5 9l5 5" ${line}/>`,
   right:`<path d="M4 20v-6a5 5 0 0 1 5-5h10M14 4l5 5-5 5" ${line}/>`,
   go:`<path d="M12 21V4M5 11l7-7 7 7" ${line}/>`,
+  map:`<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 4v14M15 6v14" ${line}/>`,
   back:`<path d="M6 4v9a5.5 5.5 0 0 0 11 0V6M13 10l4-4.5L21 10" ${line}/>`
 }
 
 let scene,s=null,screen='title',before=0,rest=0,said='',saidAt=0,stride=0,shown='',dialogOpen='',dead=false
-const held=new Set()
-const walking=()=>held.has('go')?1:held.has('back')?-1:0
+// What is pressed, by where: letting go of a finger must not stop a walk that a button or key still holds.
+const held=new Map()
+const walking=()=>{ const way=[...held.values()]; return way.includes(1)?1:way.length?-1:0 }
 
 function seed(){ return crypto.getRandomValues(new Uint32Array(1))[0]>>>1 }
 function begin(run){
@@ -43,6 +45,7 @@ function begin(run){
   paint()
   if(touch.matches) teach('walk',t('화면을 누르고 있으면 걸어요. 옆으로 밀면 돌아요.','Hold the screen to walk. Swipe sideways to turn.'))
   else teach('walk',t('↑ 키를 누르고 있으면 걸어요. ← →로 돌아요.','Hold ↑ to walk. Turn with ← and →.'))
+  if(!said) tell(goal())
   canvas.focus({preventScroll:true})
   loop()
 }
@@ -84,7 +87,7 @@ function listen(e){
     if(navigator.vibrate&&!data.calm) navigator.vibrate(90)
     if(s.hearts) tell(e.by==='crumble'?t('바닥이 무너졌어요! 멈추지 말고 건너세요.','The floor gave way! Do not stop on it.'):lessons[e.by](),4)
   }
-  if(e.type==='leave') flash('leave')
+  if(e.type==='leave'){ flash('leave'); tell(s.floor===FLOORS?t('여우불 왕관이에요!','The Foxfire Crown!'):t('아래층으로 내려가요.','Down to the next floor.'),3) }
   if(e.type==='floor'){
     data.run={seed:s.seed,floor:s.floor,hearts:s.hearts,score:s.score}
     store.keep({deepest:Math.max(data.deepest,s.floor),best:Math.max(data.best,s.score)})
@@ -127,7 +130,7 @@ function paint(){
   el('start').innerHTML=dead?'':(run?`<button type="button" class="main" data-do="resume" ${wait}>${t(`지하 ${run.floor}층부터 이어 하기`,`Continue from floor ${run.floor}`)}</button><button type="button" data-do="new" ${wait}>${t('처음부터','Start over')}</button>`
     :`<button type="button" class="main" data-do="new" ${wait}>${t('탐험 시작','Enter the maze')}</button>`)+(data.best?`<p class="best">${t('최고 기록','Best')} ${data.best.toLocaleString('en-US')}</p>`:'')
   el('how').innerHTML=(touch.matches?[[art.go,t('누르고 있으면 걷기','Hold to walk')],[art.right,t('옆으로 밀면 돌기','Swipe to turn')],[art.back,t('아래로 밀면 뒤돌기','Swipe down to turn back')]]
-    :[[art.go,t('↑ 걷기','↑ Walk')],[art.right,t('← → 돌기','← → Turn')],[art.back,t('X 뒤돌기','X Turn back')]]).map(([d,x])=>`<li>${icon(d)}<span>${x}</span></li>`).join('')
+    :[[art.go,t('↑ 걷기','↑ Walk')],[art.right,t('← → 돌기','← → Turn')],[art.back,t('X 뒤돌기','X Turn back')],[art.map,t('M 지도','M Map')],[art.pause,t('P 멈춤','P Pause')]]).map(([d,x])=>`<li>${icon(d)}<span>${x}</span></li>`).join('')
   const why={blocked:t('저장할 수 없어서 이 창에서만 이어 할 수 있어요.','Saving is blocked, so this run lasts only in this tab.'),damaged:t('저장된 기록을 읽을 수 없어 새로 시작해요.','The saved run could not be read, so this is a fresh start.')}[store.problem]
   if(!dead){ el('notice').hidden=!why; el('notice').textContent=why??'' }
   if(s&&!hud.hidden){ shown=''; status() }
@@ -159,7 +162,7 @@ function fill(name){
     ${row('sound',sounding()?t('소리 켬','Sound on'):t('소리 끔','Sound off'))}${row('calm',data.calm?t('화면 흔들림 끔','Camera motion off'):t('화면 흔들림 켬','Camera motion on'))}
     ${row('language',t('English','한국어'))}${row('leave',t('나가기','Leave'))}<p>${t('이 층의 처음부터 이어 할 수 있어요.','You can continue from the start of this floor.')}</p>`
   if(name==='map') html=`<h2 id="head">${t(`지하 ${s.floor}층 지도`,`Map of floor ${s.floor}`)}</h2><canvas id="large" width="600" height="600" role="img" aria-label="${t('지나온 길의 지도','Map of the halls you have seen')}"></canvas>
-    <p class="legend"><i style="--c:#ff4a2e"></i>${t('함정','Trap')}<i style="--c:#ffcf4a"></i>${t('상자','Chest')}<i style="--c:#5fe4ff"></i>${t('보석','Gem')}<i style="--c:#f2e3c4"></i>${t('문','Door')}</p><button type="button" class="main" data-do="close">${t('계속하기','Resume')}</button>`
+    <p class="legend"><span><i style="--c:#ff4a2e"></i>${t('함정','Trap')}</span><span><i style="--c:#ffcf4a"></i>${t('상자','Chest')}</span><span><i style="--c:#5fe4ff"></i>${t('보석','Gem')}</span><span><i style="--c:#f2e3c4"></i>${t('문','Door')}</span></p><button type="button" class="main" data-do="close">${t('계속하기','Resume')}</button>`
   if(name==='end'){
     const why={spikes:t('가시에 찔렸어요','The spikes got you'),darts:t('화살에 맞았어요','A dart got you'),crumble:t('무너진 바닥으로 떨어졌어요','You fell through the floor'),boulder:t('바위에 부딪혔어요','The boulder got you')}[ended.by]
     html=`<h2 id="head">${ended.won?t('여우불 왕관을 찾았어요!','You found the Foxfire Crown!'):t(`지하 ${ended.floor}층에서 끝났어요`,`The run ends on floor ${ended.floor}`)}</h2>
@@ -191,7 +194,11 @@ function close(){
   canvas.focus({preventScroll:true})
   loop()
 }
+let sure=false
 function act(id){
+  // Starting over throws a saved run away, so it takes a second press.
+  if(id==='new'&&data.run&&!sure){ sure=true; el('start').querySelector('[data-do=new]').textContent=t('저장된 판이 사라져요. 처음부터 할까요?','Your saved run will be lost. Start over?'); return }
+  sure=false
   if(id==='new'||id==='again'){ if(dialog.open) dialog.close(); dialogOpen=''; begin() }
   if(id==='resume') begin(data.run)
   if(id==='close') close()
@@ -216,7 +223,7 @@ const spin=by=>{ if(playing()) turn(s,by) }
 let finger=null
 canvas.addEventListener('pointerdown',e=>{
   if(!playing()||finger||e.button) return
-  finger={id:e.pointerId,x:e.clientX,y:e.clientY,spent:0,lastX:e.clientX,lastY:e.clientY,last:e.timeStamp,wait:setTimeout(()=>held.add('go'),130)}
+  finger={id:e.pointerId,x:e.clientX,y:e.clientY,spent:0,lastX:e.clientX,lastY:e.clientY,last:e.timeStamp,wait:setTimeout(()=>held.set('finger',1),130)}
   try{ canvas.setPointerCapture(e.pointerId) }catch{ /* A finger already lifted cannot be followed. */ }
 })
 canvas.addEventListener('pointermove',e=>{
@@ -231,29 +238,29 @@ canvas.addEventListener('pointermove',e=>{
   if(Math.abs(dx)>34&&Math.abs(dx)>Math.abs(dy)*1.2){ spin(dx>0?1:-1); Object.assign(f,{x,y,spent:dx>0?1:-1}) }
   else if(!f.spent&&dy>58&&dy>Math.abs(dx)*1.2){ spin(2); Object.assign(f,{x,y,spent:2}) }
 })
-const lift=e=>{ if(finger?.id===e.pointerId){ clearTimeout(finger.wait); finger=null; held.delete('go') } }
+const lift=e=>{ if(finger?.id===e.pointerId){ clearTimeout(finger.wait); finger=null; held.delete('finger') } }
 for(const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type,lift)
 canvas.addEventListener('contextmenu',e=>e.preventDefault())
 const go=el('go')
-go.addEventListener('pointerdown',e=>{ if(e.button) return; held.add('go'); try{ go.setPointerCapture(e.pointerId) }catch{ /* As above. */ } })
-for(const type of ['pointerup','pointercancel','lostpointercapture']) go.addEventListener(type,()=>held.delete('go'))
+go.addEventListener('pointerdown',e=>{ if(e.button) return; held.set('button',1); try{ go.setPointerCapture(e.pointerId) }catch{ /* As above. */ } })
+for(const type of ['pointerup','pointercancel','lostpointercapture']) go.addEventListener(type,()=>held.delete('button'))
 go.addEventListener('contextmenu',e=>e.preventDefault())
 for(const b of document.querySelectorAll('[data-turn]')){
   b.addEventListener('pointerdown',e=>{ if(!e.button) spin(+b.dataset.turn) })
   // A click without a pointer comes from the keyboard or a screen reader.
   b.addEventListener('click',e=>{ if(!e.detail) spin(+b.dataset.turn) })
 }
-const keys={ArrowUp:'go',KeyW:'go',ArrowDown:'back',KeyS:'back'},turns={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,KeyX:2}
+const keys={ArrowUp:1,KeyW:1,ArrowDown:-1,KeyS:-1},turns={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,KeyX:2}
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||screen!=='play') return
   if(dialogOpen){ if(!e.repeat&&((e.code==='KeyP'&&dialogOpen==='pause')||(e.code==='KeyM'&&dialogOpen==='map'))) close(); return }
   const onGo=e.target===go&&(e.code==='Enter'||e.code==='Space')
-  if(keys[e.code]||onGo){ held.add(onGo?'go':keys[e.code]); e.preventDefault() }
+  if(keys[e.code]||onGo){ held.set(e.code,keys[e.code]??1); e.preventDefault() }
   else if(turns[e.code]){ if(!e.repeat) spin(turns[e.code]); e.preventDefault() }
   else if(!e.repeat&&(e.code==='KeyP'||e.code==='Escape')) show('pause')
   else if(!e.repeat&&e.code==='KeyM') show('map')
 })
-addEventListener('keyup',e=>{ if(keys[e.code]) held.delete(keys[e.code]); if(e.target===go) held.delete('go') })
+addEventListener('keyup',e=>held.delete(e.code))
 addEventListener('blur',()=>held.clear())
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&playing()&&s.phase!=='won'&&s.phase!=='lost') show('pause') })
 

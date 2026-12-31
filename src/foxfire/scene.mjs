@@ -7,11 +7,11 @@ import * as M from './models.mjs'
 
 const P=2.62,HALL=1.9,WALL=.72,TALL=2.6,EYE=1.36,SIGHT=17 // one cell, a hall, a wall, its height, the eye, the end of the dark
 const looks=[
-  {wall:['#77604f','#87705d','#665143'],floor:['#51463f','#5b4f48','#463c37'],moss:'#4c6b3a',dark:'#060405'},
-  {wall:['#5f6856','#707a64','#51594a'],floor:['#454a40','#4f5549','#3b4037'],moss:'#4f8a3a',dark:'#040605'},
-  {wall:['#5a6684','#6a7797','#4c5771'],floor:['#434a5c','#4d556a','#394050'],moss:'#3d7a68',dark:'#04050a'},
-  {wall:['#96794f','#a88a5e','#806642'],floor:['#66563f','#726148','#584935'],moss:'#7a7a35',dark:'#080503'},
-  {wall:['#66507a','#77608c','#554266'],floor:['#4a3f58','#554866','#3f364c'],moss:'#3f7f7a',dark:'#070409'}]
+  {wall:['#6d645e','#7b716a','#5c544f'],floor:['#4b4643','#55504c','#413c3a'],moss:'#4c6b3a',dark:'#060405',sky:'#8a7a9a'},
+  {wall:['#4f6b48','#5e7d54','#425a3d'],floor:['#3d4a38','#475642','#343f30'],moss:'#4f9a34',dark:'#030604',sky:'#6fae7a'},
+  {wall:['#4a68a8','#5a7abc','#3d588f'],floor:['#38466a','#42527a','#2f3b5a'],moss:'#2f8a78',dark:'#03050c',sky:'#5f8cf0'},
+  {wall:['#b89a5c','#cbae70','#a0844a'],floor:['#7d6a42','#8b774c','#6b5a37'],moss:'#8a8a34',dark:'#080603',sky:'#c8b47a'},
+  {wall:['#5d4cac','#6d5cbe','#4c3e92'],floor:['#40366e','#4b407e','#352c5c'],moss:'#3f9088',dark:'#07040c',sky:'#a06cf0'}]
 const GEMS=['#0fa6dc','#d81f74','#1fb85a'],turned=d=>-d*Math.PI/2
 
 // A computer that draws without a graphics chip gets a small, plain picture: slow, but it can be played.
@@ -20,6 +20,13 @@ function plain(){
   const soft=!probe||/swiftshader|llvmpipe|software|basic render/i.test(who?probe.getParameter(who.UNMASKED_RENDERER_WEBGL):'')
   probe?.getExtension('WEBGL_lose_context')?.loseContext()
   return soft
+}
+// An ivy leaf: five points around a stalk, folded a little along the middle.
+function ivy(){
+  const g=new T.CircleGeometry(.075,20),p=g.attributes.position,reach=[1.25,.95,.7,.78,1.05,.8,.62,.66,.82,.6,.42,.6,.82,.66,.62,.8,1.05,.78,.7,.95]
+  for(let i=1;i<p.count;i++){ const k=reach[(i-1)%20],x=p.getX(i)*k,y=p.getY(i)*k; p.setXYZ(i,y,-x,Math.abs(y)*.35) }
+  g.computeVertexNormals()
+  return g
 }
 export function view(canvas,{calm=()=>false}={}){
   const weak=plain(),gl=new T.WebGLRenderer({canvas,antialias:!weak,powerPreference:'high-performance'})
@@ -32,7 +39,7 @@ export function view(canvas,{calm=()=>false}={}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(70,1,.05,40)
   scene.fog=new T.Fog('#000',3.5,SIGHT)
   scene.background=new T.Color('#000')
-  const sky=new T.HemisphereLight('#8a7a9a','#1a1210',.42),lamp=new T.SpotLight('#ff9d4d',24,17,1.12,.75,1.1),near=new T.PointLight('#ff9140',2.4,5,1.5)
+  const sky=new T.HemisphereLight('#8a7a9a','#1a1210',.6),lamp=new T.SpotLight('#ff9d4d',24,17,1.12,.75,1.1),near=new T.PointLight('#ff9140',2.4,5,1.5)
   lamp.castShadow=!weak
   lamp.shadow.mapSize.set(1024,1024)
   lamp.shadow.bias=-.0015
@@ -130,7 +137,7 @@ export function view(canvas,{calm=()=>false}={}){
         const s=r()<.5?-1:1,o=(r()-.5)*1.3,far=.5+r()*.45
         for(let i=0;i<34;i++){
           const down=Math.pow(i/34,1.2)
-          place(gx,gz,'leaf',()=>{ const g=new T.CircleGeometry(.07,5); g.scale(.8,1.2,1); return g },x+(along?o+(r()-.5)*.5*(1-down*.7):s*(WALL/2+.04)),TALL-.02-down*TALL*far,z+(along?s*(WALL/2+.04):o+(r()-.5)*.5*(1-down*.7)),along?(s<0?Math.PI:0)+(r()-.5):s*Math.PI/2+(r()-.5),moss(1),.7+r()*.7,(r()-.5)*.8,(r()-.5)*2)
+          place(gx,gz,'leaf',()=>{ return ivy() },x+(along?o+(r()-.5)*.5*(1-down*.7):s*(WALL/2+.04)),TALL-.02-down*TALL*far,z+(along?s*(WALL/2+.04):o+(r()-.5)*.5*(1-down*.7)),along?(s<0?Math.PI:0)+(r()-.5):s*Math.PI/2+(r()-.5),moss(1),.7+r()*.7,(r()-.5)*.8,(r()-.5)*2)
         }
       }
     }
@@ -189,8 +196,9 @@ export function view(canvas,{calm=()=>false}={}){
     put(M.key(),maze.key,{y:.95,kind:'key'})
     maze.gems.forEach((i,k)=>put(M.gem(GEMS[k%3]),i,{y:.95,kind:'gem',k}))
     maze.chests.forEach((c,k)=>put(M.chest(),c.cell,{d:c.dir,far:.44,kind:'chest',k,lift:0}))
-    const last=maze.n===looks.length,door=put(M.gate(last?'#ffe2a0':'#a8fff0',bricks),maze.door,{d:maze.gate,far:HALL/2+.2,kind:'gate'})
-    if(last){ const c=M.crown(); c.position.set(0,1.15,-.05); c.name='crown'; c.visible=false; door.o.add(c) }
+    const last=maze.n===looks.length,door=put(M.gate(stone(map,{color:look.wall[1]}),stone(map,{color:look.wall[2]}),last),maze.door,{d:maze.gate,far:HALL/2+.2,kind:'gate'}),[ox,oz]=dirs[maze.gate]
+    // Foxfire shines up the stairs once the door begins to move.
+    torches.push({o:door.o,deep:true,x:door.o.position.x+ox*3,z:door.o.position.z+oz*3,wave:0})
     maze.torches.forEach(t=>{ const o=put(M.torch(),t.cell,{d:t.dir,far:HALL/2-.03,y:1.5,kind:'torch'}),[dx,dz]=dirs[t.dir]; torches.push({...o,x:o.o.position.x-dx*.42,z:o.o.position.z-dz*.42,wave:r()*9}) })
     maze.ways.forEach((_,i)=>{
       if(special.has(i)) return
@@ -245,6 +253,7 @@ export function view(canvas,{calm=()=>false}={}){
     tiles=Array.from({length:(maze.size*2+1)**2},()=>[])
     Object.assign(scene.fog,{color:new T.Color(look.dark)})
     scene.background.set(look.dark)
+    sky.color.set(look.sky)
     floor=new T.Group()
     heaps={}
     items=[]
@@ -299,10 +308,8 @@ export function view(canvas,{calm=()=>false}={}){
       if(i.kind==='gate'){
         o.visible=i.shown
         const up=s.gate*s.gate*(3-2*s.gate),c=o.getObjectByName('crown')
-        o.getObjectByName('slab').position.y=up*2.35
-        o.getObjectByName('shine').visible=s.gate>.02
-        o.getObjectByName('shine').material.opacity=up*.5
-        if(c){ c.visible=s.gate>.02&&s.phase!=='won'; c.rotation.y=spin*.6 }
+        o.getObjectByName('slab').position.y=-up*2.3
+        if(c) c.rotation.y=spin*.4
       }
     }
     s.traps.forEach((t,k)=>{
@@ -311,7 +318,7 @@ export function view(canvas,{calm=()=>false}={}){
         const set=o.getObjectByName('set'),goal=t.state==='on'?0:t.state==='warn'?-.55:-.74
         set.position.y+=(goal-set.position.y)*Math.min(1,dt*(t.state==='on'?34:14))
         set.position.x=t.state==='warn'?Math.sin(clock*70)*.008:0
-        o.userData.rim.emissiveIntensity=t.state==='warn'?1.1+Math.sin(clock*24)*.6:t.state==='on'?1:.18
+        o.userData.rim.emissiveIntensity=t.state==='warn'?1.3+Math.sin(clock*24)*.7:t.state==='on'?1.6:.04
       }
       if(t.kind==='crumble') o.children.slice(0,4).forEach(p=>{
         const {x,z,a,b}=p.userData,fall=t.state==='gone'?Math.min(1,t.clock*1.5):0,rise=t.state==='gone'?Math.max(0,(t.clock-crumble.gone+.5)*2):0
@@ -340,13 +347,13 @@ export function view(canvas,{calm=()=>false}={}){
       }
     })
     // The four nearest fires light the walls. Each fades out before another takes its place.
-    const by=torches.map(t=>({t,far:Math.hypot(t.x-camera.position.x,t.z-camera.position.z)})).filter(n=>n.t.o.visible).sort((a,b)=>a.far-b.far),cut=Math.min(15,by[fires.length]?.far??15)
+    const by=torches.map(t=>({t,far:Math.hypot(t.x-camera.position.x,t.z-camera.position.z)})).filter(n=>n.t.o.visible&&(!n.t.deep||s.gate>.02)).sort((a,b)=>a.far-b.far),cut=Math.min(15,by[fires.length]?.far??15)
     fires.forEach((l,n)=>{
       const b=by[n]
       l.intensity=b?10*Math.min(1,Math.max(0,(cut-b.far)/2.5))*(1+Math.sin(clock*9+b.t.wave)*.07+Math.sin(clock*23+b.t.wave*2)*.05):0
-      if(b) l.position.set(b.t.x,1.95,b.t.z)
+      if(b){ l.position.set(b.t.x,b.t.deep?1.2:1.95,b.t.z); l.color.set(b.t.deep?'#4fe8cf':'#ff8a3a') }
     })
-    for(const {t} of by.slice(0,10)) lick(t.o.getObjectByName('flame').children[0],.62,t.wave)
+    for(const {t} of by.slice(0,10)) if(!t.deep) lick(t.o.getObjectByName('flame').children[0],.62,t.wave)
     for(const s2 of sparks) if(s2.userData.life>0){
       s2.userData.life-=dt
       s2.userData.v.y-=4.5*dt
@@ -368,7 +375,9 @@ export function view(canvas,{calm=()=>false}={}){
     shake=Math.max(0,shake-dt)
     drop=Math.max(0,drop-dt*2.2)
     const bob=still?0:Math.sin(stride*3.9),rattle=still?0:shake*.1
-    p.y=EYE+bob*.028-drop*drop*.7+(show&&!still?Math.sin(clock*.9)*.015:0)
+    // Past the door each step goes down one stair.
+    const deep=s.away&&maze.n<looks.length?Math.max(0,Math.hypot(p.x-cell(maze,maze.door).x*P,p.z-cell(maze,maze.door).z*P)-1.5)*.4:0
+    p.y=EYE-deep+bob*.028-drop*drop*.7+(show&&!still?Math.sin(clock*.9)*.015:0)
     const tall=!wide
     const gap=show?Math.max(.2,show.bottom-show.top):1,far=tall?Math.min(3.7,Math.max(2.3,.86/gap)):2.5
     if(show){
@@ -405,8 +414,9 @@ export function view(canvas,{calm=()=>false}={}){
       const head=hero.getObjectByName('head')
       head.rotation.set(show.sad?.32:0,0,Math.sin(clock*.8)*.05)
       prize.visible=Boolean(show.crown)
+      head.traverse(o=>{ if(o.name==='eye') o.scale.y=show.sad?.45:1.35 })
     }
-    reveal(p.x,p.z)
+    if(!s.away) reveal(p.x,p.z) // on the stairs nothing new comes into view
     animate(s,dt)
     gl.info.reset()
     gl.clear()

@@ -10,7 +10,7 @@ export function chest(){
   const lid=named('lid',fuse(group(part(half(.29,.8),dark,0,0,.28,0,0,Math.PI/2),part(half(.31,.1),trim,-.34,0,.28,0,0,Math.PI/2),part(half(.31,.1),trim,.34,0,.28,0,0,Math.PI/2),part(block(.17,.21,.07,.02),trim,0,.01,.585))))
   lid.position.set(0,.44,-.28)
   // The light and coins inside show only once the lid is up.
-  const inside=named('inside',group(...Array.from({length:12},(_,i)=>part(new T.CylinderGeometry(.09,.09,.025,14),trim,Math.sin(i*2.4)*.27,.4+i%3*.025,Math.cos(i*1.7)*.15,1.2+Math.sin(i)*.4,i)),glow('#ffc24a',1.9,.8)))
+  const inside=named('inside',group(...Array.from({length:12},(_,i)=>part(new T.CylinderGeometry(.09,.09,.025,14),trim,Math.sin(i*2.4)*.27,.4+i%3*.025,Math.cos(i*1.7)*.15,1.2+Math.sin(i)*.4,i)),glow('#ffb03a',1.6,.45)))
   inside.children.at(-1).position.y=.62
   inside.visible=false
   fuse(inside)
@@ -29,12 +29,15 @@ export function key(){
     part(block(.13,.05,.05,.01),m,.07,-.22,0),part(block(.1,.05,.05,.01),m,.06,-.13,0),glow('#ffc94a',1.7,.5)))
 }
 export function crown(){
-  const m=Object.assign(gold(),{side:T.DoubleSide}),points=Array.from({length:6},(_,i)=>i*Math.PI/3)
-  return group(part(new T.CylinderGeometry(.34,.3,.2,24,1,true),m),...points.map(a=>part(new T.ConeGeometry(.09,.26,4),m,Math.cos(a)*.32,.2,Math.sin(a)*.32)),
-    ...points.map(a=>part(new T.SphereGeometry(.05,10,8),mat('#4ff0d8',{emissive:'#4ff0d8',emissiveIntensity:1.1}),Math.cos(a)*.33,.36,Math.sin(a)*.33)),glow('#7ff5e6',2.3,.6))
+  // One band of gold whose upper edge rises to eight points, a stone on each.
+  const m=Object.assign(gold(),{side:T.DoubleSide,flatShading:true}),shape=new T.CylinderGeometry(.35,.3,.18,16,1,true),at=shape.attributes.position,tips=[]
+  for(let i=0;i<17;i++) if(i%2===0){ at.setXYZ(i,at.getX(i)*1.1,at.getY(i)+.2,at.getZ(i)*1.1); if(i<16) tips.push([at.getX(i),at.getY(i)+.02,at.getZ(i)]) }
+  shape.computeVertexNormals()
+  const stone=mat('#17b89c',{emissive:'#17b89c',emissiveIntensity:.8})
+  return fuse(quiet(group(part(shape,m),part(new T.TorusGeometry(.303,.026,8,32),m,0,-.085,0,Math.PI/2),...tips.map(p=>part(new T.SphereGeometry(.042,10,8),stone,...p)),glow('#4fe8cf',1.7,.4))))
 }
 export function spikes(size=1.72){
-  const plate=mat('#35323b',{metalness:.35,roughness:.6}),steel=mat('#dfe6ee',{metalness:.7,roughness:.26}),rim=mat('#c4402a',{roughness:.55,emissive:'#ff3a1a',emissiveIntensity:.15})
+  const plate=mat('#35323b',{metalness:.35,roughness:.6}),steel=mat('#dfe6ee',{metalness:.7,roughness:.26}),rim=mat('#4a1a10',{roughness:.6,emissive:'#ff1e08',emissiveIntensity:.04})
   const set=named('set',new T.Group()),holes=new T.Group(),black=new T.MeshBasicMaterial({color:'#060408'})
   for(let i=0;i<4;i++) for(let j=0;j<4;j++){
     const x=(i-1.5)*size/4.4,z=(j-1.5)*size/4.4
@@ -84,16 +87,27 @@ export function pot(r){
   g.scale.set(s,s,s)
   return g
 }
-// The door slab slides up. Behind it waits the light of the next floor.
-export function gate(color,stone){
-  const frame=mat('#7d6a5c'),trim=gold(),slab=named('slab',group(part(block(1.5,2.15,.26,.05),stone,0,1.08,0)))
-  for(const y of [.35,1.08,1.81]) slab.add(part(block(1.52,.12,.3,.03),trim,0,y,0))
-  slab.add(part(new T.CylinderGeometry(.24,.24,.32,24),trim,0,1.08,.01,Math.PI/2),part(new T.CylinderGeometry(.055,.055,.345,12),new T.MeshBasicMaterial({color:'#120904'}),0,1.12,.01,Math.PI/2),part(block(.055,.17,.35,.005),new T.MeshBasicMaterial({color:'#120904'}),0,1.03,.01))
-  const light=named('light',part(new T.PlaneGeometry(1.6,2.3),new T.MeshBasicMaterial({color,fog:false}),0,1.1,-.24)),shine=glow(color,4.6,.55)
-  shine.position.set(0,1.1,.2)
-  shine.name='shine'
-  shine.visible=false
-  return fuse(group(light,slab,shine,part(block(.26,2.4,.8,.05),frame,-.86,1.2,0),part(block(.26,2.4,.8,.05),frame,.86,1.2,0),part(block(2,.36,.84,.06),frame,0,2.38,0),part(block(1.95,2.6,.1,.02),stone,0,1.3,-.34)))
+// The slab sinks into the ground. Behind it stairs lead down to a foxfire glow, or on the last floor, a small room holds the crown.
+export function gate(rock,dark,last){
+  const trim=gold(),hole=new T.MeshBasicMaterial({color:'#120904'}),slab=named('slab',fuse(group(part(block(1.5,2.15,.26,.05),rock,0,1.08,0),...[.35,1.08,1.81].map(y=>part(block(1.52,.12,.3,.03),trim,0,y,0)),
+    part(new T.CylinderGeometry(.24,.24,.32,24),trim,0,1.08,.01,Math.PI/2),part(new T.CylinderGeometry(.055,.055,.345,12),hole,0,1.12,.01,Math.PI/2),part(block(.055,.17,.35,.005),hole,0,1.03,.01))))
+  const beyond=new T.Group(),down=last?0:.17
+  for(let y=last?0:-6;y<7;y++) for(let k=0;k<5;k++){
+    const z=-.75-k*.92-(y%2?.3:0)
+    for(const s of [-1,1]) beyond.add(part(block(.3,.36,.9,.026),dark,s*1.09,.19+y*.375,z))
+    if(k<3) beyond.add(part(block(.8,.36,.3,.026),dark,(k-1)*.81+(y%2?.2:-.1),.19+y*.375,-5))
+  }
+  for(let i=0;i<11;i++) beyond.add(part(block(1.9,.4,.43,.03),dark,0,-.2-down*(i+1),-.52-i*.42))
+  beyond.add(part(block(2.4,.3,4.8,.03),dark,0,2.55,-2.7))
+  const light=glow('#4fe8cf',last?3:4.4,.5)
+  light.position.set(0,last?1.3:-.9,-4.3)
+  const g=group(slab,light,...fuse(quiet(beyond)).children,part(block(.26,2.4,.8,.05),rock,-.86,1.2,0),part(block(.26,2.4,.8,.05),rock,.86,1.2,0),part(block(2,.36,.84,.06),rock,0,2.38,0))
+  if(last){
+    const prize=named('crown',crown())
+    prize.position.set(0,1.28,-3.5)
+    g.add(prize,part(new T.CylinderGeometry(.26,.34,1,8),rock,0,.5,-3.5),part(new T.CylinderGeometry(.36,.32,.1,8),trim,0,1.02,-3.5))
+  }
+  return fuse(g)
 }
 export function lantern(){
   const brass=mat('#c08a32',{metalness:.55,roughness:.36}),dark=mat('#6b4518',{metalness:.5,roughness:.45})
@@ -124,7 +138,7 @@ export function fox(){
     const ear=group(scaled(part(new T.ConeGeometry(.115,.29,4),fur,0,.1,0,0,Math.PI/4),1,1,.62),scaled(part(new T.ConeGeometry(.06,.13,4),dark,0,.185,0,0,Math.PI/4),1,1,.7),scaled(part(new T.ConeGeometry(.07,.19,4),cream,0,.07,.036,0,Math.PI/4),1,1,.4))
     ear.position.set(s*.185,.2,-.02)
     ear.rotation.set(-.12,s*.12,s*-.26)
-    head.add(scaled(part(ball(.155),cream,s*.135,-.075,.15),1,.85,.95),ear,scaled(part(ball(.036,12,10),ink,s*.115,.035,.268),.85,1.35,.6),part(ball(.011,8,6),new T.MeshBasicMaterial({color:'#fff'}),s*.115+.012,.058,.29))
+    head.add(scaled(part(ball(.155),cream,s*.135,-.075,.15),1,.85,.95),ear,named('eye',scaled(part(ball(.036,12,10),ink,s*.115,.035,.268),.85,1.35,.6)),part(ball(.011,8,6),new T.MeshBasicMaterial({color:'#fff'}),s*.115+.012,.058,.29))
   }
   head.add(scaled(part(new T.ConeGeometry(.105,.22,16),cream,0,-.075,.31,Math.PI/2),1.1,1,.85),part(ball(.036,12,10),ink,0,-.055,.415))
   g.add(head)

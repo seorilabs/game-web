@@ -23,6 +23,7 @@ DRIVE = """async ({careful,greedy,hearts})=>{
   const key=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,bubbles:true})),on=()=>['ready','running'].includes(s.phase)&&s.floor===floor&&s.hearts>=hearts
   const face=async d=>{ await frame(); const by=(d-s.dir+4)%4; if(by){ key('keydown',by===1?'ArrowRight':by===3?'ArrowLeft':'KeyX'); await frame() } }
   const walk=async(d,until)=>{ await face(d); key('keydown','ArrowUp'); while(on()&&!until()&&performance.now()<end) await frame(); key('keyup','ArrowUp'); await frame() }
+  key('keydown','ArrowUp'); await frame(); await frame(); key('keyup','ArrowUp') // the traps start with the first step
   while(on()&&performance.now()<end){
     if(s.away){ await frame(); continue }
     const i=here(s),goal=goals(s,greedy),k=s.maze.chests.findIndex((c,k)=>c.cell===i&&!s.opened[k])
@@ -130,6 +131,9 @@ def screens(lab):
             # The longest line the game ever says still fits.
             p.evaluate("t=>{ el=document.getElementById('tell'); el.textContent=t; el.className='on' }", '금 간 바닥이에요. 멈추지 말고 건너세요.' if tongue == 'ko' else 'Darts fly when the statue’s eyes glow. Cross while it rests.')
             fits(p, '.bar .chip', '#floor', '#map', '#tell', '#pad button')
+            # Nothing but the pad stands before the next cell of floor.
+            tell, pad = p.locator('#tell').bounding_box(), p.locator('#pad').bounding_box()
+            assert tell['y']+tell['height'] < h*.45 and (pad['y'] > h*.8 or w > h), (tell, pad)
             p.wait_for_timeout(250)
             lab.shot(p, f'play-{size}-{tongue}')
             for name, button in (('pause', '#pause'), ('map', '#map')):
@@ -178,12 +182,26 @@ def steer(lab):
     p.wait_for_timeout(250)
     a = spot(p)
     p.evaluate(SWIPE, [1, *(['move', -15*k, k] for k in range(1, 10))])
-    p.wait_for_timeout(700)
-    assert p.evaluate('board.look().s.walking') == 1 and spot(p)['dir'] == (a['dir']+3) % 4, (a, spot(p))
+    p.wait_for_timeout(40)
+    # It turns at once at an opening, or keeps the turn for the next one.
+    asked = 'board.look().s.wait?.by??((board.look().s.dir-%d+5)%%4-1)'
+    assert p.evaluate('board.look().s.walking') == 1 and p.evaluate(asked % a['dir']) == -1, (a, spot(p))
+    p.wait_for_timeout(200)
+    b = spot(p)
     p.evaluate(SWIPE, [1, *(['move', -135+14*k, 9] for k in range(1, 6))])
+    p.wait_for_timeout(40)
+    assert p.evaluate(asked % b['dir']) == 1, 'a second swipe in the same hold turns back'
     p.mouse.up()
-    p.wait_for_timeout(60)
-    assert spot(p)['dir'] == a['dir'], 'a second swipe in the same hold turns back'
+    # Two fingers: a swipe beside the held button turns, and lifting it leaves the button's walk alone.
+    box = p.locator('#go').bounding_box()
+    p.mouse.move(box['x']+30, box['y']+30)
+    p.mouse.down()
+    p.wait_for_timeout(100)
+    p.evaluate(SWIPE, [9, ['down', 0, 0], ['move', 60, 2], ['up', 60, 2]])
+    p.wait_for_timeout(80)
+    assert p.evaluate('board.look().s.walking') == 1
+    p.mouse.up()
+    p.wait_for_timeout(80)
     # The buttons do the same, and a hold on the middle one walks.
     for by in (1, -1, 2):
         a = spot(p)
@@ -233,6 +251,13 @@ def steer(lab):
     expect(p.locator('#large')).to_be_visible()
     p.keyboard.press('m')
     expect(p.locator('dialog')).to_be_hidden()
+    # Either of two keys holds the walk.
+    p.keyboard.down('ArrowUp')
+    p.keyboard.down('w')
+    p.keyboard.up('w')
+    p.wait_for_timeout(80)
+    assert p.evaluate('board.look().s.walking') == 1
+    p.keyboard.up('ArrowUp')
     # Leaving the window lets go of every key.
     p.keyboard.down('ArrowUp')
     p.wait_for_timeout(100)
@@ -259,6 +284,10 @@ def steer(lab):
     run = kept(p)['run']
     p.reload()
     p.locator('#board[data-ready]').wait_for()
+    # Starting over asks once before it throws the run away.
+    p.locator('[data-do=new]').click()
+    expect(p.locator('[data-do=new]')).to_have_text('Your saved run will be lost. Start over?')
+    assert kept(p)['run'] == run
     begin(p, 'resume')
     assert p.evaluate('board.look().s.seed') == run['seed'] and kept(p)['calm'] is True
     p.context.close()
@@ -290,7 +319,7 @@ def floors(lab):
 
 
 def crown(lab):
-    p = lab.page(1280, 720, run_at(38, 5, 3, 2000, best=100), touch=False)
+    p = lab.page(1280, 720, run_at(37, 5, 3, 2000, best=100), touch=False)
     ready(p)
     begin(p, 'resume')
     end = p.evaluate(DRIVE, {'careful': True, 'greedy': False, 'hearts': 1})

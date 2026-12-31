@@ -91,7 +91,11 @@ function furnish(f,n,r){
   f.facing=exits(f,f.start)[0]
   const near=steps(f,f.start),free=()=>ends.filter(i=>!used.has(i))
   const best=(list,score)=>list.reduce((a,b)=>score(b)>score(a)?b:a)
-  f.door=take(best(free(),i=>near[i]))
+  // The door is in the outer wall, so no hall runs behind it and the stairs beyond have room.
+  const outer=free().filter(i=>beside(f,i,back(exits(f,i)[0]))<0)
+  if(!outer.length) return
+  f.door=take(best(outer,i=>near[i]))
+  if(near[f.door]<f.size) return
   const gate=steps(f,f.door)
   f.key=take(best(free(),i=>Math.min(near[i],gate[i]*1.3)))
   if(gate[f.key]<f.size-1||near[f.key]<3) return
