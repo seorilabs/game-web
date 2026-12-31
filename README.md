@@ -67,7 +67,7 @@ npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
 
 [흔들 나무탑](https://game.seorilabs.com/ko/play/wobble-timber/)에서는 12층 나무탑에서 블록을 하나씩 빼 맨 위에 올린다. 혼자서는 무너질 때까지 옮긴 개수로 최고 기록에 도전하고, 둘이서는 한 기기로 번갈아 하다가 무너뜨린 사람이 진다. 블록을 누르면 헐거운지 알 수 있고, 끝을 잡고 끌거나 ‘빼기’를 눌러 뺀다. 빈 곳을 끌면 탑이 돌고 두 손가락이나 휠로 가까이 본다. 키보드는 방향키, Enter, Q, E를 쓴다. WebGL 2가 필요하다.
 
-규칙은 `src/timber/tower.mjs`, 상자 물리는 `src/timber/solid.mjs`, 그리기는 `src/timber/view.mjs`에 있다. 마찰이나 흔들림을 바꾸면 `node tests/timber_sim.mjs casual 9 200`처럼 손 떨림이 다른 세 사람(`careful`, `casual`, `reckless`)의 결과를 다시 잰다.
+규칙은 `src/timber/tower.mjs`, 상자 물리는 `src/timber/solid.mjs`, 그리기는 `src/timber/view.mjs`에 있다. 마찰이나 흔들림을 바꾸면 `node tests/timber_sim.mjs casual 9 200`으로 옮긴 개수를 다시 잰다. 한 번에 한 사람만 재므로 손 떨림이 다른 `careful`, `casual`, `reckless`를 각각 실행한다. 뒤의 두 숫자는 판 수와 첫 판의 난수 씨앗이다.
 
 ## 언어별 주소와 검색
 
