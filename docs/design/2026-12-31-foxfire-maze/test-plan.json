@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "level": "L3",
-  "baseline": "b649fa4372493c43605e95d583d1e78c3ff7bc0c",
+  "baseline": "152b211abd938121610e39749db80237cb44ef6a",
   "changedFeatures": ["foxfire-maze", "home"],
   "environments": ["dev"],
   "redesign": true,
