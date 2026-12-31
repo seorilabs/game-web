@@ -409,14 +409,17 @@ function buildDeckLayout() {
 
 // Continuous hold helper for move & angle buttons
 const heldButtons = new Set()
+const HOLD_INITIAL_DELAY = -0.135 // 180ms before repeat (0.135 + 0.045) guarantees exact 1-step taps
+let holdTimer = 0
 function bindHoldButton(btn, id, onTap) {
   if (!btn) return
   btn.onpointerdown = e => {
-    if (!isHumanTurn()) return
+    if (!isHumanTurn() || ui.charging) return
     e.preventDefault()
     sound.unlock()
     btn.setPointerCapture?.(e.pointerId)
     heldButtons.add(id)
+    holdTimer = HOLD_INITIAL_DELAY
     onTap()
   }
   const end = () => heldButtons.delete(id)
@@ -1091,7 +1094,6 @@ window.addEventListener('blur', () => {
 
 // Keyboard controls (Classic Fortress!)
 const keysDown = new Set()
-let holdTimer = 0
 window.addEventListener('keydown', e => {
   if (ui.screen !== 'battle') return
   const k = e.key
@@ -1134,7 +1136,7 @@ window.addEventListener('keydown', e => {
     keysDown.add(lk)
     if (isFresh && !ui.charging) {
       focusActiveTank()
-      holdTimer = -0.09
+      holdTimer = HOLD_INITIAL_DELAY
       let changed = false
       if (lk === 'arrowleft' || lk === 'a') {
         if (moveActiveTank(match, -1, 2.5)) { sound.move(); changed = true }
@@ -1177,22 +1179,27 @@ window.addEventListener('resize', handleResize)
 // Main animation loop
 let lastTs = performance.now()
 let acc = 0
+let simTime = 0
 
 function loop(ts) {
   const dt = Math.min(0.05, (ts - lastTs) / 1000)
   lastTs = ts
 
-  if (ui.statusTimer > 0) {
-    ui.statusTimer -= dt
-    if (ui.statusTimer <= 0) {
-      ui.statusFn = null
-      el('banner-status').textContent = ''
+  if (!ui.paused) {
+    simTime += dt
+    if (ui.statusTimer > 0) {
+      ui.statusTimer -= dt
+      if (ui.statusTimer <= 0) {
+        ui.statusFn = null
+        el('banner-status').textContent = ''
+      }
     }
   }
 
   if (ui.screen === 'battle' && !ui.paused) {
     // Continuous keyboard / hold-button movement & angle stepping
-    if (isHumanTurn() && !ui.charging) {
+    const anyHeld = keysDown.size > 0 || heldButtons.size > 0
+    if (isHumanTurn() && !ui.charging && anyHeld) {
       holdTimer += dt
       if (holdTimer >= 0.045) {
         holdTimer = 0
@@ -1217,6 +1224,8 @@ function loop(ts) {
         if (acted) focusActiveTank()
         if (changed) updateHud()
       }
+    } else if (!anyHeld) {
+      holdTimer = 0
     }
 
     // Power gauge smooth oscillation while charging
@@ -1243,12 +1252,12 @@ function loop(ts) {
     showGuide: saved.guide,
     lang,
     words: WORDS,
-    tSec: ts / 1000,
+    tSec: simTime,
     isBackdrop: ui.screen !== 'battle',
     reducedMotion: saved.reducedMotion,
   })
   if (ui.screen === 'battle') {
-    renderer.renderMinimap(miniCanvas, match, ts / 1000)
+    renderer.renderMinimap(miniCanvas, match, simTime)
     updateJumpPills()
   }
   requestAnimationFrame(loop)

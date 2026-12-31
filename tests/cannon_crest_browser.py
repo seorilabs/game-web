@@ -433,9 +433,33 @@ def test_camera_pan_minimap_and_jump_pills(browser):
         min_expect = 835 if mode_name == 'desktop-pan' else 1080
         assert cam_scout_mini >= min_expect, f'{mode_name}: Scout -> minimap click truncated cam.x={cam_scout_mini} (expected >= {min_expect})'
 
-        # Pressing angle button while panned to enemy auto-returns to active tank!
-        page.locator('#btn-ang-up').click()
+        # Pressing angle button while panned to enemy auto-returns to active tank & steps by EXACT 1°!
+        ang_start = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+        page.locator('#btn-ang-up').click(delay=80)
         page.wait_for_timeout(650)
+        assert page.evaluate('window.__cannonCrest.match.tanks[0].angle') == ang_start + 1, (
+            f'{mode_name}: 80ms tap on #btn-ang-up jumped more than 1 deg'
+        )
+        # R2-M1 regression: 5x realistic 90ms taps on +/- buttons must each step exactly 1°, and 400ms hold repeats!
+        for expected_delta in range(2, 6):
+            page.locator('#btn-ang-up').click(delay=90)
+            page.wait_for_timeout(30)
+            got = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+            assert got == ang_start + expected_delta, (
+                f'{mode_name}: 90ms tap #{expected_delta} on #btn-ang-up gave {got}, expected {ang_start + expected_delta}'
+            )
+        page.locator('#btn-ang-down').click(delay=90)
+        assert page.evaluate('window.__cannonCrest.match.tanks[0].angle') == ang_start + 4
+        ang_before_hold = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+        up_box = page.locator('#btn-ang-up').bounding_box()
+        page.mouse.move(up_box['x'] + up_box['width'] * 0.5, up_box['y'] + up_box['height'] * 0.5)
+        page.mouse.down()
+        page.wait_for_timeout(420)
+        page.mouse.up()
+        ang_after_hold = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+        assert ang_after_hold >= ang_before_hold + 4, (
+            f'{mode_name}: 420ms hold on #btn-ang-up did not repeat ({ang_before_hold} -> {ang_after_hold})'
+        )
         cam_after_act = page.evaluate('window.__cannonCrest.cam.x')
         assert cam_after_act < cam_scout_mini - 180, f'{mode_name}: aiming did not return camera to active tank ({cam_scout_mini} -> {cam_after_act})'
         assert page.locator('#jump-p0').is_hidden(), f'{mode_name}: own jump pill still visible after auto-return'
