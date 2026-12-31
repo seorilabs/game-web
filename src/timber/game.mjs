@@ -148,7 +148,7 @@ function pull(){
 function choose(b){
   why=!!b&&!!R.reason(T,b)
   chosen=b&&!why?b:null
-  if(chosen) sound.feel(b.grip)
+  if(chosen) sound.feel(R.grip(T,b))
   if(chosen&&want.zoom>1) want.high=b.p[1]
   render()
   wake()
@@ -240,7 +240,7 @@ function render(){
       (players>1?chip(t('지금','Now'),t(`${turn+1}번 차례`,`Player ${turn+1}`),'who p'+turn):'')+
       chip(t('높이','Height'),say.floor(R.floors(T),t))+
       (players>1?'':chip(t('최고 기록','Best'),score.best??'—'))
-    const line=say.hint({phase,late,picked:chosen,why,players,turn,moved:T.moved,first:!T.moved},t)
+    const line=say.hint({phase,late,picked:chosen&&{level:chosen.level,grip:R.grip(T,chosen)},why,players,turn,moved:T.moved,first:!T.moved},t)
     if(el('hint').textContent!==line) el('hint').textContent=line
     const near=want.zoom>1,row=phase==='carry'?places():[],names=row.length&&deep(row)?say.DEPTHS:say.SIDES,acts=phase==='carry'
       ?row.map((s,i)=>button('slot',t(...names[i]),s.free&&s.slot===T.aim?'main':'',`data-slot="${s.slot}" ${s.free?'':'disabled'} aria-label="${t(names[i][0]+' 자리에 올리기','Place: '+names[i][1].toLowerCase())}"`)).join('')

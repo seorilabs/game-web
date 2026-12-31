@@ -27,6 +27,9 @@ const floor=(T,level)=>T.blocks.filter(b=>b.level===level&&!(b===T.held&&T.phase
 export const floors=T=>top(T)+1
 const finished=T=>{ const l=top(T);return floor(T,l).length===3?l:l-1 }
 
+// How tight a block sits now. Only weight makes a block tight, and just one floor lies on the highest that can be pulled:
+// a tight block there would twist that light floor instead of sliding out under it.
+export const grip=(T,b)=>b.level<finished(T)-1?b.grip:Math.min(b.grip,1)
 // Why a block may not be pulled, or null.
 export const reason=(T,b)=>b.level>=finished(T)?'top':null
 // b.out is how far a block sticks out along its own axis, kept between pulls: three short pulls count like a long one.
@@ -34,6 +37,7 @@ export function grab(T,b,end){
   if(T.phase!=='pick'||!b||!T.blocks.includes(b)||reason(T,b)) return false
   const s=end<0?-1:1,far=b.out*s,out=[b.R[2]*s,b.R[8]*s]
   T.held=b
+  b.friction=FRICTION[grip(T,b)]
   T.last=null
   T.phase='pull'
   T.awake=true
@@ -125,7 +129,7 @@ export function danger(T,gone=T.held,end=T.hold?.s??1){
   if(T.phase==='fall'||T.phase==='over') return 1
   const all=T.blocks.filter(b=>b!==gone),roof=finished(T)
   // On its way out a block drags at what lies on it and at what it lies on.
-  const tug=gone&&!(gone===T.held&&T.phase!=='pull'),above=tug?gone.friction*gone.load:0,below=above+(tug?gone.friction:0)
+  const tug=gone&&!(gone===T.held&&T.phase!=='pull'),rub=tug?FRICTION[grip(T,gone)]:0,above=rub*(gone?.load??0),below=above+rub
   let x=0,z=0,m=0,least=1.5
   for(let l=top(T);l>=0;l--){
     const level=all.filter(b=>b.level===l)

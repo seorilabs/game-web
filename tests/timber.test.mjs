@@ -238,6 +238,18 @@ test('timber AC-2 the hand lifts the block alone, not the light floor that lies 
   }
 })
 
+test('timber AC-2 a block with one light floor on it is never tight and slides out under it',async()=>{
+  const R=await rules()
+  // An edge block pulled straight and slowly used to twist the floor above it off the tower.
+  for(const [seed,slot,speed] of [[7,2,1.8],[19,0,.96],[43,0,.96]]){
+    const T=R.create(dice(seed)),b=at(T,10,slot)
+    b.grip=at(T,8,slot).grip=2
+    assert.equal(R.grip(T,b),1);assert.equal(R.grip(T,at(T,8,slot)),2)
+    assert.ok(R.danger(T,b)<.4)
+    assert.equal(pull(R,T,b,{speed}),'carry');assert.equal(run(R,T,60),'carry')
+  }
+})
+
 test('timber AC-3 the page can tell when a pull no longer stops',async()=>{
   const R=await rules(),T=R.create(dice()),b=at(T,5,1)
   assert.equal(R.past(T),false);R.grab(T,b,1)

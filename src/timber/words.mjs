@@ -1,6 +1,6 @@
 // Every sentence the round says. t picks Korean or English.
 export const GRIP=[['헐거워요','Loose'],['보통이에요','Snug'],['빡빡해요','Tight']]
-export const grip=(b,t)=>t(...GRIP[b.grip])
+export const grip=(k,t)=>t(...GRIP[k])
 // The gauge speaks about the tower as it stands or, once a block is chosen, about pulling that block.
 // A worse level shows at once. A better one waits until it is clearly better, so the word does not flicker
 // while the tower moves.
@@ -25,8 +25,8 @@ export function hint({phase,late,picked,why,players,turn,moved,first},t){
   if(phase==='fall') return t('앗!','Oh no!')
   if(phase==='over') return t('끝났어요. 탑을 돌려 볼 수 있어요.','The round is over. You can still turn the tower.')
   if(why) return t('맨 위쪽 블록은 뺄 수 없어요. 더 아래에서 고르세요.','Blocks at the very top stay put. Pick one lower down.')
-  if(picked) return t(`${picked.level+1}층 블록, ${grip(picked,t)}. 보이는 끝을 잡고 끌거나 ‘빼기’를 누르세요.`,
-    `Floor ${picked.level+1}, ${grip(picked,t).toLowerCase()}. Drag its end, or press Pull out.`)
+  if(picked) return t(`${picked.level+1}층 블록, ${grip(picked.grip,t)}. 보이는 끝을 잡고 끌거나 ‘빼기’를 누르세요.`,
+    `Floor ${picked.level+1}, ${grip(picked.grip,t).toLowerCase()}. Drag its end, or press Pull out.`)
   if(first) return who+t('블록을 눌러 헐거운지 확인하고, 끝을 잡고 끌어 빼세요.','Choose a block to feel how loose it is, then drag its end to pull it out.')
   return who+t(`${moved}개 옮겼어요. 다음 블록을 고르세요.`,`${blocks(moved,t)} moved. Pick the next one.`)
 }
