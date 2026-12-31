@@ -1,6 +1,7 @@
 # Addresses, languages and visit counting across the published site.
 import os
 import re
+import sys
 import urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -152,7 +153,9 @@ def counting(browser, new):
 
 with sync_playwright() as w:
     for engine in (w.chromium, w.webkit):
-        browser, errors = engine.launch(), []
+        # A 3D game needs the graphics chip that a headless Chromium on a Mac leaves off by default.
+        chip = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] if engine == w.chromium and sys.platform == 'darwin' else []
+        browser, errors = engine.launch(args=chip), []
 
         def new(**more):
             p = browser.new_page(**{'viewport': {'width': 390, 'height': 844}, 'reduced_motion': 'reduce', **more})
