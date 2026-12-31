@@ -777,6 +777,8 @@ function consumeEvents() {
       renderer.triggerShake(14, saved.reducedMotion)
     } else if (ev.type === 'double-turn') {
       sound.highAngle()
+    } else if (ev.type === 'landed') {
+      updateHud()
     } else if (ev.type === 'turn') {
       updateHud()
       const idx = ev.tankIndex

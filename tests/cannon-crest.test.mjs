@@ -276,6 +276,7 @@ test('review R1 fixes: walking off ledges settles by gravity or bungees, champio
   assert.equal(fireShot(mPlat, 0.5), false, 'cannot fire mid-fall')
   for (let s = 0; s < 180 && t0.falling; s++) advanceProjectileStep(mPlat)
   assert.equal(t0.falling, false, 'tank must settle onto lower platform')
+  assert.equal(mPlat.events.some(e => e.type === 'landed'), true, 'landing must emit landed event to unlock HUD')
   assert.equal(mPlat.terrain.isSolid(t0.x, t0.y + 1), true, 'tank must stand on solid ground after settling')
 
   // C3b: walking off spire into abyss on needle-canyon results in bungee KO during aim phase

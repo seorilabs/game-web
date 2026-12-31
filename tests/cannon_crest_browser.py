@@ -172,9 +172,44 @@ def test_core_gameplay_keyboard_and_touch(browser):
     assert page.evaluate('window.__cannonCrest.ui.charging') is False
     page.keyboard.up('Space')
 
+    # R2-C1 regression: walking off a crater lip and landing safely unlocks #deck and enables #fire-btn!
+    page.evaluate("""() => {
+      const m = window.__cannonCrest.match;
+      const t = m.tanks[0];
+      t.fuel = t.maxFuel;
+      m.terrain.carveCircle(t.x + 22, t.y + 8, 22);
+    }""")
+    page.keyboard.down('ArrowRight')
+    page.wait_for_function('() => window.__cannonCrest.match.tanks[0].falling === true', timeout=4000)
+    page.keyboard.up('ArrowRight')
+    page.wait_for_function('() => window.__cannonCrest.match.tanks[0].falling === false', timeout=4000)
+    page.wait_for_timeout(80)
+    assert page.evaluate("!document.getElementById('deck').classList.contains('locked')"), 'deck remained locked after landing from crater drop'
+    assert page.evaluate("!document.getElementById('fire-btn').disabled"), 'fire button remained disabled after landing from crater drop'
+
     assert not errors, f'gameplay errors: {errors}'
     ctx.close()
     print('ok: core_gameplay_keyboard_and_touch')
+
+
+def test_narrow_reverse_turn_hud(browser):
+    # R2-M1 regression: 320x640 EN & KO with reverse-turn badge & 4-digit delay never clips #pause-btn!
+    for lang, path in [('en', '/play/cannon-crest/'), ('ko', '/ko/play/cannon-crest/')]:
+        ctx = browser.new_context(viewport={'width': 320, 'height': 640}, locale='ko-KR' if lang == 'ko' else 'en-US')
+        page = ctx.new_page()
+        page.goto(ORIGIN + path, wait_until='networkidle')
+        page.locator('#btn-campaign').click()
+        page.locator('#deck').wait_for(state='visible')
+        page.evaluate("""() => {
+          window.__cannonCrest.match.tanks[1].delay = 1050;
+          window.dispatchEvent(new Event('resize'));
+        }""")
+        page.wait_for_timeout(80)
+        expect(page.locator('#turn-strip .turn-tag')).to_be_visible()
+        assert_clean_page(page, lang, f'narrow-320-reverse-turn-{lang}')
+        snap(page, f'narrow-320-reverse-{lang}')
+        ctx.close()
+    print('ok: narrow_reverse_turn_hud')
 
 
 def test_versus_and_victory_flow(browser):
@@ -243,6 +278,7 @@ def main():
         try:
             test_viewports_and_sprites(browser)
             test_core_gameplay_keyboard_and_touch(browser)
+            test_narrow_reverse_turn_hud(browser)
             test_versus_and_victory_flow(browser)
             test_corrupted_storage_resilience(browser)
         finally:

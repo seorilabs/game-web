@@ -760,22 +760,51 @@ export function createRenderer(canvas) {
       ctx.restore()
     }
 
-    // Cloud sea along the abyss bottom on bungee stages; stretch stratified subsoil seamlessly on grounded stages
+    // Helper: draw unstretched matching rock strata cleanly below WORLD_H (zero barcode streaking!)
+    const drawSubsoilSpan = (x0, w) => {
+      const sg = ctx.createLinearGradient(0, WORLD_H - 12, 0, WORLD_H + 420)
+      sg.addColorStop(0, st.rock[2])
+      sg.addColorStop(1, '#261712')
+      ctx.fillStyle = sg
+      ctx.fillRect(x0, WORLD_H - 4, w, 460)
+      // Continue gentle horizontal strata ribbons at natural 1:1 scale
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x0, WORLD_H - 2, w, 460)
+      ctx.clip()
+      for (let sy = WORLD_H + 14; sy < WORLD_H + 440; sy += 38) {
+        ctx.fillStyle = 'rgba(255, 222, 180, 0.055)'
+        ctx.beginPath()
+        ctx.moveTo(x0, sy)
+        for (let sx = x0; sx <= x0 + w; sx += 70) {
+          ctx.lineTo(sx, sy + Math.sin(sx * 0.015) * 10)
+        }
+        ctx.lineTo(x0 + w, sy + 18)
+        ctx.lineTo(x0, sy + 18)
+        ctx.closePath()
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+
+    // Cloud sea along the abyss bottom on bungee stages; unstretched matching strata on grounded spans
     if (st.bungeeRisk) {
       for (let i = 0; i <= 14; i++) {
         drawCloud(i * 110 - 20, WORLD_H - 6 + Math.sin(i * 1.4 + tSec * 0.8) * 10, 1.35, 0.58)
       }
     } else {
-      ctx.drawImage(terrainCanvas, 0, WORLD_H - 44, WORLD_W, 44, -600, WORLD_H - 2, WORLD_W + 1200, 460)
+      drawSubsoilSpan(-600, WORLD_W + 1200)
     }
 
-    // Destructible pixel terrain layer (seamlessly extend edge cliffs on stages that reach map borders)
+    // Destructible pixel terrain layer (seamlessly extend edge cliffs & solid foundations on grounded stages)
     if (st.extendEdges) {
       ctx.drawImage(terrainCanvas, 0, 0, 6, WORLD_H, -600, 0, 600, WORLD_H)
       ctx.drawImage(terrainCanvas, WORLD_W - 6, 0, 6, WORLD_H, WORLD_W, 0, 600, WORLD_H)
-      if (st.bungeeRisk) {
-        ctx.drawImage(terrainCanvas, 0, WORLD_H - 40, 260, 40, -600, WORLD_H - 2, 860, 420)
-        ctx.drawImage(terrainCanvas, WORLD_W - 260, WORLD_H - 40, 260, 40, WORLD_W - 260, WORLD_H - 2, 860, 420)
+      if (st.id === 'citadel-wall') {
+        // Fill below all 3 solid stone foundation piers, keeping the two breakable moat chasms (390..495 & 905..1010) open!
+        drawSubsoilSpan(-600, 990)
+        drawSubsoilSpan(495, 410)
+        drawSubsoilSpan(1010, 990)
       }
     }
     ctx.drawImage(terrainCanvas, 0, 0)

@@ -495,6 +495,7 @@ function settleFallingTank(match, tank) {
     tank.vy = 0
     tank.falling = false
     tank.slope = match.terrain.getSlopeAngle(tank.x, tank.y)
+    match.events.push({ type: 'landed', tankIndex: tank.teamIndex })
     return false
   }
   tank.y = ny

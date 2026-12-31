@@ -647,8 +647,11 @@ dialog::backdrop { background: rgba(14, 32, 46, 0.58); backdrop-filter: blur(3px
   .tank-card { min-height: 104px; padding: 6px; }
   #top-hud { top: 6px; left: 6px; right: 6px; gap: 4px; }
   .hud-chip { padding: 4px 6px; min-height: 44px; gap: 4px; }
+  .turn-chip { flex-wrap: wrap; max-width: 118px; row-gap: 3px; column-gap: 3px; padding: 3px 5px; }
   .icon-chip { min-width: 44px; min-height: 44px; padding: 0 6px; }
-  .pip { padding: 2px 5px; font-size: 0.68rem; }
+  .hud-right { gap: 4px; }
+  .pip { padding: 2px 5px; font-size: 0.66rem; }
+  .turn-tag { padding: 1px 5px; font-size: 0.64rem; }
   .wind-chip { min-width: 72px; padding: 3px 6px; }
   .wind-bar { width: 52px; }
   #deck[data-layout="mobile"] { padding: 6px; gap: 5px; }
