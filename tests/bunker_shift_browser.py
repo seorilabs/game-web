@@ -70,6 +70,14 @@ def play(browser, mobile):
             page.set_viewport_size({'width':w,'height':h})
             page.wait_for_timeout(140)
             fits()
+            assert page.evaluate('''()=> ['#main','#roster button','#orders button'].every(
+               selector=>document.querySelector(selector).getBoundingClientRect().height>=44)''')
+            assert page.locator('#orders button').first.bounding_box()['width']>=44
+            if w in (320,844):
+                press('#help')
+                page.wait_for_timeout(160)
+                assert page.locator('#shade').evaluate('e=>e.scrollTop')==0
+                press('#resume')
             shot('prep-'+str(w)+'-'+str(h))
         page.set_viewport_size(dict(zip(('width','height'),size)))
         press('#roster button:nth-child(2)')
@@ -111,6 +119,10 @@ def play(browser, mobile):
         press('#pause')
         expect(page.locator('#shade')).to_be_visible()
         shot('paused')
+        press('#resume')
+        # A headless browser can keep all of its tabs focused at once.
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        expect(page.locator('#shade')).to_be_visible()
         press('#resume')
         press('#language')
         expect(page).to_have_url(ORIGIN+('' if mobile else '/ko')+ROUTE)
@@ -161,6 +173,7 @@ def play(browser, mobile):
             shot('lift')
             press('#resume')
             expect(page.locator('#details')).to_contain_text('687')
+            expect(page.locator('#details')).to_contain_text('최고 기록 경신!')
             shot('result')
             best=saved()['best']
             assert best['cleared']==8 and saved()['run'] is None
@@ -178,6 +191,7 @@ def play(browser, mobile):
             page.wait_for_timeout(3650)
             press('#main')
             expect(page.locator('#ending')).to_contain_text('Lift destroyed',timeout=35000)
+            expect(page.locator('#details')).to_contain_text('New personal best!')
             shot('defeat')
             assert saved()['best']['lift']==0
         press('#resume')

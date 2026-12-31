@@ -9,7 +9,25 @@ export async function loadImages(){
     await img.decode()
     return [name,img]
   }))
-  return Object.fromEntries(entries)
+  const images=Object.fromEntries(entries)
+  // 전투 중에는 화면 전체에 필터를 적용하지 않고 미리 그린 피격과 잔해를 사용한다.
+  function variant(image,filter,tint){
+    const sprite=document.createElement('canvas')
+    sprite.width=image.width
+    sprite.height=image.height
+    const pen=sprite.getContext('2d')
+    if('filter' in pen)pen.filter=filter
+    pen.drawImage(image,0,0)
+    if(!('filter' in pen)){
+      pen.globalCompositeOperation='source-atop'
+      pen.fillStyle=tint
+      pen.fillRect(0,0,sprite.width,sprite.height)
+    }
+    return sprite
+  }
+  images.flash=variant(images.squad,'brightness(180%) saturate(55%)','#fff7')
+  images.ruin=variant(images.bunker,'brightness(32%) grayscale(80%)','#101113b8')
+  return images
 }
 
 export function draw({canvas,radar,images,s,selected,site,hover,fx,drag,shake,tick,reduce,cursor,aspect}){
@@ -82,11 +100,8 @@ export function draw({canvas,radar,images,s,selected,site,hover,fx,drag,shake,ti
     circle(x+5,y+7,w*.53,w*.28*aspect,"#0002");
     circle(x+4,y+6,w*.46,w*.24*aspect,"#08070355");
     if(sel)circle(x,y,101,66*aspect,"#7bff8b22","#92ff8c",3);
-    ctx.save();ctx.shadowColor="#050706be";ctx.shadowOffsetX=7;ctx.shadowOffsetY=7;ctx.shadowBlur=7;
-    if(!b.hp){ctx.filter="brightness(32%) grayscale(80%)";ctx.globalAlpha=.85;}
     const dh=b.hp?h:h*.55;
-    ctx.drawImage(images[lift?"lift":"bunker"],x-w/2,y-dh*.74,w,dh);
-    ctx.restore();
+    ctx.drawImage(lift?images.lift:b.hp?images.bunker:images.ruin,x-w/2,y-dh*.74,w,dh);
     glow(x+w*.334,y-dh*.56,19,"#ffad36b8");
     if(b.hp<45)for(let j=0;j<6;j++){
       const t=((tick+j*7)%41)/41;
@@ -113,10 +128,8 @@ export function draw({canvas,radar,images,s,selected,site,hover,fx,drag,shake,ti
     const dir=(Math.round(u.face*4/Math.PI)+8)%8;
     circle(dx+3,baseline+2,size*.247,size*.108*aspect,"#04060766");
     if(sel||hover===u||mark)circle(dx,baseline,size*.284,size*.16*aspect,sel?"#72ff8e21":null,enemy?"#ff5844":"#7bff86",2.6);
-    if(u.flash)ctx.filter="brightness(180%) saturate(55%)";
     const bob=u.walking&&frame%2?1.5:0;
-    ctx.drawImage(images.squad,dir*112,(k*5+frame)*112,112,112,dx-size/2,dy-size*.55*aspect-bob,size,size*aspect);
-    if(u.flash)ctx.filter="none";
+    ctx.drawImage(u.flash?images.flash:images.squad,dir*112,(k*5+frame)*112,112,112,dx-size/2,dy-size*.55*aspect-bob,size,size*aspect);
     if(!enemy||u.hp<info.hp||hover===u||u.kind>=2){
       const w=enemy?size*.59:39;
       bar(dx,baseline+size*.19*aspect,w,u.hp/info.hp,enemy?"#f5614f":"#65ff87",enemy?3.6:4.5);
@@ -152,7 +165,7 @@ export function draw({canvas,radar,images,s,selected,site,hover,fx,drag,shake,ti
       const size=type==="wreck"?92:type==="burst"?22*TUNE.foes[k].size:23;
       if(type==="burst")circle(x,y,size*.72,size*.41,"#4d1112bd");
       glow(x,y,size*(1-t),type==="burst"?"#ce302689":"#ff7822df");
-      for(let j=0;j<n;j+=reduce?3:1){
+      for(let j=0;j<(reduce?Math.floor(n*.4):n);j++){
         const phi=j*2.399+e.seed,q=size*t*(j%3+1)*.7;
         const dx=x+Math.cos(phi)*q,dy=y+Math.sin(phi)*q*.7-11*Math.sin(t*Math.PI);
         ctx.fillStyle=type==="burst"?(j%3?"#7e1617":"#ff905c"):"#ffbd62";ctx.fillRect(dx,dy,3,3);

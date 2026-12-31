@@ -221,8 +221,9 @@ function dialog(title,desc,ok=t('계속하기','Continue'),fn=close,back=null,ba
   put('ending',title);put('details',desc);put('resume',ok);put('cancel',backLabel)
   $('cancel').hidden=!back
   if(!panel.open)panel.showModal()
+  const focus=panel.scrollHeight>panel.clientHeight||fn===close?'ending':'resume'
+  $(focus).focus({preventScroll:true})
   panel.scrollTop=0
-  $('resume').focus({preventScroll:true})
 }
 function film(intro,done){
   const caption=intro?t('마지막 조가 올라올 때까지 버텨요.','Hold until the last crew boards.'):t('전원 탑승.','All miners aboard.')
@@ -260,8 +261,11 @@ function results(){
     t('승강기 ','Lift ')+s.lift+'%    '+t('남은 벙커 ','Bunkers left ')+s.bases.filter(alive).length,
     t('벙커 내구도  ','Hull   ')+s.bases.map((b,i)=>letters[i]+' '+b.hp).join('   ')]
   if(first!==null)lines.push(t('첫 파손  ','First breach  ')+letters[first])
-  if(!s.drill)lines.push('',recordLine(past))
   campaign.finish(s);storageStatus()
+  if(!s.drill){
+    if(campaign.data.best!==past)lines.push('',t('최고 기록 경신!','New personal best!'))
+    if(past)lines.push(t('이전 ','Previous ')+recordLine(past))
+  }
   function summary(){
     dialog(title,lines.join('\n'),s.drill?t('다시 연습','Retry drill'):t('다시 시작','Play again'),
       ()=>s.drill?begin(true):newRound(),s.drill?returnFromDrill:null,t('일반 전투','Campaign'))
@@ -488,11 +492,13 @@ document.addEventListener('keydown',e=>{
   else {const c=commands.find(v=>v[2]===k);if(c)command(c[0])}
   hud()
 })
-document.onvisibilitychange=()=>{
-  if(!document.hidden)return
+function suspend(){
   if(dirty||wasMoving)save()
   if(!paused()&&s.phase==='fight')$('pause').click()
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
+document.addEventListener('freeze',suspend)
+window.addEventListener('blur',suspend)
 function simulate(){
   const before=s.phase
   tick++;shake*=.72
@@ -517,8 +523,9 @@ function loop(now){
   if(!paused()){
     debt+=Math.min(120,now-last)*speed
     let drawFrame=false
-    while(debt>=1000/30){
-      debt-=1000/30;drawFrame=true
+    // 브라우저가 33.333ms 간격을 33.3ms로 반올림할 때 한 프레임 더 기다리지 않는다.
+    while(debt>=1000/TUNE.fps-.5){
+      debt-=1000/TUNE.fps;drawFrame=true
       simulate()
       if(paused())break
     }
