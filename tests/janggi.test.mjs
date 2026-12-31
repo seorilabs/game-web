@@ -109,8 +109,10 @@ test('AC-4 janggi: wrong moves are refused',()=>{
   assert.throws(()=>play(load('4k4/9/4r4/9/9/9/9/4A4/4K4/9 w'),'e3d3'),'pinned')
 })
 
-const best=(fen,level=2,more={})=>think(load(fen),level,{random:()=>.5,limit:300,...more})
-const best2=state=>think(state,2,{limit:300})
+// Counts looks at the clock instead of time, so a busy machine gives the same answers.
+const ticks=limit=>{ let n=0; return {limit,now:()=>n++} }
+const best=(fen,level=2)=>think(load(fen),level,{random:()=>.5,...ticks(500)})
+const best2=state=>think(state,2,ticks(500))
 test('AC-5 janggi: hard and normal find mate in one, and hard does not leave one open',()=>{
   for(const level of [1,2]) assert.equal(result(play(load('4k4/R8/7R1/p7p/9/9/P7P/9/9/3K5 w'),best('4k4/R8/7R1/p7p/9/9/P7P/9/9/3K5 w',level)))?.reason,'mate')
   const fen='4k4/r8/9/p7p/9/9/P7P/7r1/9/R3K4 w',s=load(fen),after=play(s,best(fen))
@@ -127,7 +129,7 @@ test('AC-5 janggi: the computer rests only when it helps, and takes a win on poi
   // Ahead on points after the other side rests: resting too ends the game, once both sides are down to a few pieces.
   const ahead=play(load('4k4/9/9/p7p/9/9/P7P/9/9/R2K5 b'),'rest'); assert.equal(best2(ahead),'rest')
   // Trying the button on the first move is not a loss.
-  for(const level of [0,1,2]) for(let i=0;i<5;i++) assert.notEqual(think(play(begin(),'rest'),level,{limit:60}),'rest')
+  for(const level of [0,1,2]) for(let i=0;i<5;i++) assert.notEqual(think(play(begin(),'rest'),level,ticks(100)),'rest')
   // Behind on points, resting would hand the other side the same win.
   assert.notEqual(best2(play(load('r2k4r/9/9/p7p/9/9/P7P/9/9/4K4 b'),'rest')),'rest')
   assert.notEqual(best2(begin()),'rest')
@@ -136,7 +138,7 @@ test('AC-5 janggi: the computer rests only when it helps, and takes a win on poi
 test('AC-5 janggi: every level plays legal moves to the end of a game',()=>{
   for(const level of [0,1,2]){
     let s=begin(level,3-level),n=0
-    for(;n<500&&!result(s);n++)s=play(s,think(s,level,{limit:15}))
+    for(;n<500&&!result(s);n++)s=play(s,think(s,level,ticks(4)))
     assert.ok(result(s))
   }
 })
