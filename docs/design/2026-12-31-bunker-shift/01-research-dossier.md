@@ -1,6 +1,7 @@
 # 리서치 조사서
 
-- 문서 상태: draft
+- 문서 상태: approved
+- 승인 근거: 사용자가 2027-01-01 대화에서 A 월면 채석장과 설계 v2, 테스트 계획 및 웹 공개까지 승인했다.
 - Source of truth: 공세를 읽고 배치를 바꾸는 장면의 관찰 근거
 - 조사일: 2026-12-31
 
@@ -19,6 +20,7 @@
 | SRC-005 | [The Last Spell](https://store.steampowered.com/app/1105670/The_Last_Spell/) | 방어 뒤 재정비하는 소부대 |
 | SRC-006 | [미국 App Store 개별 후기](https://apps.apple.com/us/app/kingdom-rush-vengeance-td-game/id1248033433) | 다른 편성으로 기록을 바꾸는 동기 |
 | SRC-007 | [W3C 드래그 대체 수단](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)와 [포인터 목표 크기](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) | 단일 포인터로 선택과 목적지 지정, 간격 검토 |
+| SRC-008 | [Google 다국어 페이지 안내](https://developers.google.com/search/docs/specialty/international/localized-versions) | 한국어와 영어의 개별 주소에 서로의 hreflang과 자기 언어 주소를 포함하는지 빌드 검사에서 확인한다. |
 
 ## 경쟁작 매트릭스
 
