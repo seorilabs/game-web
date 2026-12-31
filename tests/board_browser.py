@@ -30,7 +30,10 @@ class Player:
     def go(self):
         self.p.goto(self.url)
         self.p.locator('#play:not([hidden]) #board, #choices [data-act=start]').first.wait_for()
-        self.p.wait_for_function('performance.now()>600')  # The board does not take a press any sooner.
+        return self.ready()
+
+    def ready(self):
+        self.p.wait_for_function('performance.now()>600')  # A page just opened does not take a press any sooner.
         return self
 
     def near(self, selector, below):
@@ -157,6 +160,7 @@ def journey(browser, game, touch, lang):
     p.locator(f'#boards a[href="play/{game}/"]').scroll_into_view_if_needed()
     s.press(f'#boards a[href="play/{game}/"]')
     p.wait_for_url(s.url)
+    s.ready()
     s.begin(0)
     for turn in range(150):
         if not s.my_turn():
@@ -293,10 +297,12 @@ def returning(browser, game):
     moves, art = s.moves(), 'document.querySelector("#art").innerHTML'
     p.reload()
     expect(p.locator('#mine.on')).to_be_visible()
+    s.ready()
     before = p.evaluate(art)
     assert s.moves() == moves and '너구리' in p.locator('#foe').inner_text()
     p.locator('#language').click()
     p.wait_for_url(ORIGIN+f'/play/{game}/')
+    s.ready()
     assert 'Raccoon' in p.locator('#foe').inner_text() and p.evaluate(art) == before and s.moves() == moves
     s.press('#menu')
     assert not HANGUL.search(p.locator('#sheet').inner_text().replace('한국어', ''))
@@ -350,6 +356,7 @@ def trouble(browser, game):
     expect(p.locator('#hint')).to_contain_text('컴퓨터가 답하지 못했어요')
     assert len(s.moves()) == 1
     mode[0] = 'work'
+    p.wait_for_timeout(300)  # It has just taken the place of other buttons.
     s.act('retry')
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 2
@@ -362,6 +369,7 @@ def trouble(browser, game):
     expect(p.locator('#foe .dots')).to_be_visible()
     p.clock.fast_forward(1500)
     expect(p.locator('[data-act=retry]')).to_be_visible()
+    p.clock.run_for(300)
     s.act('undo')
     assert len(s.moves()) == 2 and p.locator('#mine.on').count()
     s.close()
@@ -381,7 +389,7 @@ def settings(browser, game):
     p.reload()
     for chosen in ('[data-set=foe][data-value="2"]', '[data-set=side][data-value="1"]'):
         expect(p.locator(chosen)).to_have_attribute('aria-pressed', 'true')
-    s.act('start')
+    s.ready().act('start')
     expect(p.locator('#mine.on')).to_be_visible()
     s.press('#menu')
     expect(p.locator('#sheet #stats-open')).to_be_visible()
@@ -389,7 +397,7 @@ def settings(browser, game):
     # Every link leads somewhere in both languages, the ones the script writes included.
     for start in ('/ko', ''):
         p.goto(f'{ORIGIN}{start}/play/{game}/')
-        s.press('#menu')
+        s.ready().press('#menu')
         links = [link for link in p.locator('a').evaluate_all('all=>all.map(a=>a.href)') if link.startswith(ORIGIN)]
         assert any('licenses' in link for link in links)
         assert [link for link in links if not p.request.get(link).ok] == []
@@ -501,12 +509,13 @@ def senses(browser, game):
         expect(p.locator('#sheet[data-page=end]')).to_be_visible()
         assert p.evaluate('document.activeElement.dataset.act') == 'again'
         s.close()
-    # The second half of a double press on the way in is not a move, and a key held down is one press.
+    # The second half of a double press on the way in is not a move and does not lead back out, and a key held down is one press.
     s = Player(browser, game, 'ko').go()
     p = s.p
     s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': options, 'moves': GAMES[game]['moves'].split()[:2]}})
-    p.add_init_script('''new MutationObserver((_,o)=>{const it=document.querySelector('#cells .free')??document.querySelector('#cells button:last-child');if(it){o.disconnect();it.click();window.early=performance.now()<600}}).observe(document,{childList:true,subtree:true})''')
+    p.add_init_script('''new MutationObserver((_,o)=>{const it=document.querySelector('#cells .free')??document.querySelector('#cells button:last-child');if(it){o.disconnect();setTimeout(()=>{window.early=performance.now()<550;if(early){it.click();document.querySelector('.brand').click()}})}}).observe(document,{childList:true,subtree:true})''')
     s.go()
+    assert p.url == s.url
     assert not p.evaluate('window.early') or len(s.moves()) == 2 and not p.locator('#cells [aria-label*="골랐어요"]').count()
     p.locator('#acts [data-act=resign]').focus()
     p.keyboard.down('Enter')
