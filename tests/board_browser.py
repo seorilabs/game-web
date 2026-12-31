@@ -169,6 +169,22 @@ def keys(browser, game):
     s.press('[data-set=foe][data-value="3"]')
     p.locator('[data-act=start]').focus()
     p.keyboard.press('Enter')
+    # Each step leaves the focus somewhere useful: on the board, back on the board, and on the start button.
+    on_board = 'document.activeElement.matches("#cells button")'
+    assert p.evaluate(on_board)
+    p.locator('[data-act=resign]').focus()
+    p.keyboard.press('Enter')
+    p.keyboard.press('Escape')
+    assert p.evaluate('document.activeElement.dataset.act') == 'resign'
+    p.locator('#menu').focus()
+    p.keyboard.press('Enter')
+    p.locator('[data-act=fresh]').focus()
+    p.keyboard.press('Enter')
+    p.locator('#sheet [data-act=leave]').focus()
+    p.keyboard.press('Enter')
+    assert p.evaluate('document.activeElement.dataset.act') == 'start'
+    p.keyboard.press('Enter')
+    assert p.evaluate(on_board)
     columns = p.evaluate('i=>[...document.querySelectorAll("[data-spot]")].findIndex(e=>e.offsetTop>document.querySelector("[data-spot]").offsetTop)', 0)
 
     def walk(to):

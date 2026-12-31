@@ -79,12 +79,14 @@ function create(){
   begin({foe:setting('foe'),side:setting('foe')===TWO?0:side===2?Math.floor(Math.random()*2):side,options:view.options?.(setting)??{},moves:[]})
   save.keep(round)
   render()
+  home()
 }
 function leave(){
   stop()
   round=state=end=null
   setup.hidden=false; el('play').hidden=true; document.body.classList.remove('playing')
   render()
+  home()
   scrollTo(0,0)
 }
 
@@ -245,7 +247,7 @@ function open(name){
   if(name==='menu'&&round) el('privacy').append(box)
   el('privacy').hidden=name!=='menu'||!round
   if(!sheet.open) sheet.showModal()
-  if(focus) sheet.querySelector(`[data-act="${focus}"]`)?.focus()
+  if(!sheet.contains(document.activeElement)) (sheet.querySelector(`[data-act="${focus}"]`)??sheet.querySelector('button')).focus()
 }
 sheet.addEventListener('close',()=>{ page='' })
 sheet.addEventListener('click',({target})=>{ if(target===sheet) sheet.close() })
@@ -268,7 +270,11 @@ document.addEventListener('click',({target})=>{
   if(set){ save.choose({[set]:Number(value)}); return render() }
   if(sheet.open&&!['fresh','sound'].includes(act)) sheet.close(),page=''
   ACTS[act]()
+  // The button just pressed may be gone. Keep the keyboard on the board or on the start button.
+  if(!sheet.open&&(document.activeElement===document.body||!document.activeElement.offsetParent)) home()
 })
+
+const home=()=>(round?cells.find(cell=>cell.tabIndex===0):el('choices').querySelector('[data-act=start]')).focus({preventScroll:true})
 
 // The arrow keys walk the board. Only one spot is in the tab order.
 el('cells').addEventListener('pointerdown',event=>{ touch=event.pointerType!=='mouse' })
