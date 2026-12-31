@@ -35,6 +35,8 @@ test('foxfire AC-4: a held key turns smoothly, a tap turns a little, and the fox
   const left=hall(); run(left,1,0,0,-1); assert.ok(left.angle<-.5&&left.dir===3,'past north the count goes on below zero')
   // In one go: along the hall and around the corner into the side room, never letting go of the walk.
   const curve=hall(); run(curve,1.5,1); for(let k=0;k<240&&curve.z<.9;k++) step(curve,1,0,curve.angle<2?1:0); assert.equal(here(curve),7,`${curve.x} ${curve.z}`)
+  // Turning a little early or late still finds the side room, with the walk key down all the time.
+  for(const at of [1.6,1.7,1.8,1.9,2,2.1,2.2]){ const t=hall(); until(t,()=>t.x>=at,1); for(let k=0;k<200&&t.z<.6;k++) step(t,1,0,t.angle<1.95?1:0); assert.equal(here(t),7,`turned at ${at}: ${t.x} ${t.z}`) }
   // Around by itself, the short press for looking back.
   const back=hall(); swing(back,2); run(back,.4); assert.equal(back.angle,3); assert.equal(back.dir,3)
 })
@@ -85,6 +87,8 @@ test('foxfire AC-3: a cracked floor holds a walker, drops a waiter, and grows ba
   const s=trap(); run(s,1.9,1); assert.equal(s.hearts,HEARTS); assert.ok(s.x>2); run(s,.6); assert.equal(s.traps[0].state,'gone')
   until(s,()=>s.hearts<HEARTS,-1); assert.equal(s.traps[0].state,'gone'); assert.equal(s.x,2,'back to the last firm cell'); assert.equal(s.dir,3,'and turned to the hole it backed into'); run(s,crumble.gone+.1); assert.equal(s.traps[0].state,'rest')
   const wait=trap(); run(wait,.9,1); run(wait,1.2); assert.equal(wait.hearts,HEARTS-1); assert.equal(wait.x,0); assert.ok(types(wait).includes('fell'))
+  // Still holding the walk key after the fall costs one heart and not all three.
+  const held=trap(); run(held,.9,1); run(held,.5); until(held,()=>held.hearts<HEARTS,1); run(held,6,1); assert.equal(held.hearts,HEARTS-1); assert.equal(held.x,0)
 })
 
 test('foxfire AC-3: a boulder rolls end to end and misses whoever stands in the side room',()=>{
@@ -109,7 +113,7 @@ test('foxfire: treasure counts once, a chest opens face on, and a spare heart be
 
 test('foxfire: the door stays shut without the key and leads down with it',()=>{
   const s=hall({door:4,gate:1,key:2}); s.maze.key=7; run(s,6,1); assert.equal(s.floor,1); assert.equal(types(s).filter(x=>x==='locked').length,1)
-  s.key=true; until(s,()=>s.floor===2,1); assert.equal(s.phase,'running'); assert.equal(s.key,false); assert.ok(types(s).includes('gate')); assert.equal(s.maze.size,6)
+  s.key=true; until(s,()=>s.gate>.2,1); aim(s,1); run(s,1.2); assert.equal(s.gate,1,'once it moves it opens all the way'); aim(s,-1); until(s,()=>s.floor===2,1); assert.equal(s.phase,'running'); assert.equal(s.key,false); assert.ok(types(s).includes('gate')); assert.equal(s.maze.size,6)
   assert.equal(here(s),s.maze.start)
 })
 

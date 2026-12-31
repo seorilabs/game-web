@@ -91,7 +91,7 @@ function listen(e){
   if(e.type==='hurt'){
     flash('hurt')
     if(navigator.vibrate&&!data.calm) navigator.vibrate(90)
-    if(s.hearts) tell(e.by==='crumble'?()=>t('바닥이 무너졌어요! 멈추지 말고 건너세요.','The floor gave way! Do not stop on it.'):e.by==='boulder'?()=>t('바위에 부딪혀 물러났어요. 다시 눌러서 걸으세요.','The boulder knocked you back. Press again to walk.'):lessons[e.by],4)
+    if(s.hearts) tell(e.by==='crumble'?()=>t('바닥이 무너졌어요! 다시 생기면 멈추지 말고 건너세요.','The floor gave way! Wait for it to come back, then keep walking.'):e.by==='boulder'?()=>t('바위에 부딪혀 물러났어요. 다시 눌러서 걸으세요.','The boulder knocked you back. Press again to walk.'):lessons[e.by],4)
   }
   // The boulder can throw the fox a few cells: a moment of dark says so.
   if(e.type==='back'&&e.by==='boulder') flash('knock')
@@ -190,7 +190,7 @@ function show(name){
   if(dialogOpen===name) return
   dialogOpen=name
   dialog.className=name
-  letGo()
+  letGo(false)
   if(document.pointerLockElement) document.exitPointerLock()
   quiet()
   fill(name)
@@ -233,10 +233,11 @@ el('map').onclick=()=>stop('map')
 const playing=()=>screen==='play'&&!dialogOpen&&s&&!dead
 const hold=(name,walk,side=0,spin=0)=>held.set(name,[walk,side,spin])
 // Everything let go at once, and the fox stands still: no last bit of a step or a turn after a pause.
-function letGo(){ held.clear(); fingers.clear(); el('stick').hidden=true; s.pace.fill(0); s.spin=0 }
+// A key still down after a pause goes on as soon as the run does, so keys are kept there.
+function letGo(all=true){ for(const name of [...held.keys()]) if(all||!keys[name]) held.delete(name); fingers.clear(); el('stick').hidden=true; s.pace.fill(0); s.spin=0 }
 // Two thumbs, each followed by itself. One that lands on the left third is a stick: it walks where it leans, and sideways without turning.
 // Any other drags the view around, as far as it moves. So does a mouse, and once clicked it needs no button.
-const LEAN=52,DRAG=150,MOUSE=380 // the reach of the stick, and the way to a quarter turn, in pixels
+const LEAN=52,DRAG=150,MOUSE=480 // the reach of the stick, and the way to a quarter turn, in pixels
 const fingers=new Map()
 let mouse=false // the run is steered with the mouse, so going on after a pause takes it again
 function grab(){ if(!document.pointerLockElement) try{ canvas.requestPointerLock?.()?.catch?.(()=>{}) }catch{ /* Without the lock, dragging still looks around. */ } }
@@ -273,16 +274,25 @@ document.addEventListener('pointerlockchange',()=>{ if(document.pointerLockEleme
 const go=el('go'),pad=el('pad')
 for(const b of pad.querySelectorAll('button')){
   const by=+(b.dataset.turn??0),name='button'+by
-  let from=0
+  let from=0,slid=false
   b.addEventListener('pointerdown',e=>{
     if(e.button||!playing()) return
     from=e.clientX
+    slid=false
     if(by===2) return swing(s,2)
     hold(name,b===go?1:0,0,by)
     try{ b.setPointerCapture(e.pointerId) }catch{ /* As above. */ }
   })
-  if(b===go) b.addEventListener('pointermove',e=>{ if(held.has(name)) hold(name,1,0,lean(e.clientX-from)) })
-  for(const type of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(type,()=>held.delete(name))
+  // On a turn button a thumb that slides away is looking around, and the button lets it.
+  b.addEventListener('pointermove',e=>{
+    if(b===go){ if(held.has(name)) hold(name,1,0,lean(e.clientX-from)); return }
+    if(!slid&&(!held.has(name)||Math.abs(e.clientX-from)<22)) return
+    if(slid&&playing()) aim(s,(e.clientX-from)/DRAG)
+    slid=true
+    held.delete(name)
+    from=e.clientX
+  })
+  for(const type of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(type,()=>{ slid=false; held.delete(name) })
   // A click without a pointer comes from the keyboard or a screen reader.
   if(by) b.addEventListener('click',e=>{ if(!e.detail&&playing()) swing(s,by) })
   b.addEventListener('contextmenu',e=>e.preventDefault())
@@ -290,7 +300,11 @@ for(const b of pad.querySelectorAll('button')){
 const keys={ArrowUp:[1,0,0],KeyW:[1,0,0],ArrowDown:[-1,0,0],KeyS:[-1,0,0],KeyA:[0,-1,0],KeyD:[0,1,0],ArrowLeft:[0,0,-1],ArrowRight:[0,0,1]}
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||screen!=='play') return
-  if(dialogOpen){ if(!e.repeat&&((e.code==='KeyP'&&dialogOpen==='pause')||(e.code==='KeyM'&&dialogOpen==='map'))) close(); return }
+  if(dialogOpen){
+    if(keys[e.code]) held.set(e.code,keys[e.code])
+    if(!e.repeat&&((e.code==='KeyP'&&dialogOpen==='pause')||(e.code==='KeyM'&&dialogOpen==='map'))) close()
+    return
+  }
   const onGo=e.target===go&&(e.code==='Enter'||e.code==='Space')
   if(keys[e.code]||onGo){ held.set(e.code,keys[e.code]??keys.ArrowUp); e.preventDefault() }
   else if(e.code==='KeyX'){ if(!e.repeat) swing(s,2) }
@@ -298,8 +312,9 @@ addEventListener('keydown',e=>{
   else if(!e.repeat&&(e.code==='KeyP'||e.code==='Escape')){ e.preventDefault(); stop('pause') }
   else if(!e.repeat&&e.code==='KeyM') stop('map')
 })
-addEventListener('keyup',e=>held.delete(e.code))
-addEventListener('blur',letGo)
+// While Command is down a Mac does not say which other keys come up.
+addEventListener('keyup',e=>{ held.delete(e.code); if(e.key==='Meta') held.clear() })
+addEventListener('blur',()=>{ letGo(); stop('pause') })
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop('pause') })
 
 // The fox stands in whatever height the words leave free.

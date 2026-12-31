@@ -1,7 +1,7 @@
 // The maze as the fox sees it. Reads the rules' state every frame and never changes it.
 import * as T from '../../assets/foxfire/three.mjs'
 import {cell,dirs,open,random} from './maze.mjs'
-import {TURN,crumble,dart as rounds,here} from './rules.mjs'
+import {TURN,clear,crumble,dart as rounds,here} from './rules.mjs'
 import {block,fuse,glow,group,halo,part,stone,stoneTexture} from './kit.mjs'
 import * as M from './models.mjs'
 
@@ -381,7 +381,8 @@ export function view(canvas,{calm=()=>false}={}){
     const hx=-Math.sin(yaw),hz=-Math.cos(yaw),reach=(x,z,most)=>{ let far=0; while(far<most&&passage(tileAt(s.x*P+x*far),tileAt(s.z*P+z*far))) far+=.05; return far }
     const lean=show||s.away?0:Math.max(0,Math.min(ROOM-reach(hx,hz,ROOM),reach(-hx,-hz,ROOM)-.3))
     behind+=(lean-behind)*(1-Math.exp(-dt*9))
-    const tx=s.x*P+Math.sin(yaw)*behind,tz=s.z*P+Math.cos(yaw)*behind
+    // The eye keeps further from the walls than the feet, so nothing on them comes through the view.
+    const [ex,ez]=s.away?[s.x,s.z]:clear(s,s.x,s.z,.23),tx=ex*P+Math.sin(yaw)*behind,tz=ez*P+Math.cos(yaw)*behind
     if(jump||Math.hypot(tx-p.x,tz-p.z)>P*1.6) p.set(tx,EYE,tz)
     jump=false
     const ease=1-Math.exp(-dt*24)
