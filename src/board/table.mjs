@@ -183,9 +183,9 @@ function choose(at){
 function strip(side){
   const foe=round.foe,me=alone()?side===round.side:side===0
   const animal=me?'duck':alone()?FOES[foe][0]:'friend',on=!end&&state.turn===side
-  const words=[alone()?me?view.side(side):`${FOES[foe][2]()} · ${view.side(side)}`:'']
-  if(on) words.push(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')
-  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.filter(Boolean).join(' · ')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side)}</span>`]
+  const words=[['level',alone()&&!me&&FOES[foe][2]()],['side',alone()&&view.side(side)],
+    ['now',on&&(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')]].filter(([,word])=>word)
+  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.map(([name,word],i)=>`<span class="${name}">${word}${i<words.length-1?' · ':''}</span>`).join('')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side)}</span>`]
 }
 
 function render(){
@@ -220,7 +220,11 @@ function table(){
   const acts=el('acts'),next=document.createElement('div'),names=box=>[...box.children].map(it=>it.dataset.act).join()
   const focus=acts.contains(document.activeElement)&&document.activeElement
   next.innerHTML=html
-  if(names(acts)===names(next)) [...acts.children].forEach((it,i)=>{ it.disabled=next.children[i].disabled })
+  if(names(acts)===names(next)) [...acts.children].forEach((it,i)=>{
+    const {disabled,innerHTML}=next.children[i]
+    it.disabled=disabled
+    if(it.innerHTML!==innerHTML) it.innerHTML=innerHTML // In the other language.
+  })
   else acts.replaceChildren(...next.children)
   if(focus&&(focus.disabled||!focus.isConnected)) (acts.querySelector(`[data-act="${focus.dataset.act}"]:not(:disabled)`)??spotlight()).focus()
 }
