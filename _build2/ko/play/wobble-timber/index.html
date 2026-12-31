@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-ko="흔들 나무탑 - 나무 블록 빼서 쌓기 게임 | Seori Arcade" data-en="Wobble Timber - 3D Block Tower Balance Game | Seori Arcade">흔들 나무탑 - 나무 블록 빼서 쌓기 게임 | Seori Arcade</title>
+<meta name="description" content="나무 블록을 하나씩 빼서 맨 위에 올리는 무료 3D 균형 게임. 무너질 때까지 몇 개나 옮길까요? 혼자 하거나 한 기기로 둘이 번갈아 하세요." data-ko="나무 블록을 하나씩 빼서 맨 위에 올리는 무료 3D 균형 게임. 무너질 때까지 몇 개나 옮길까요? 혼자 하거나 한 기기로 둘이 번갈아 하세요." data-en="Pull wooden blocks out of a wobbly 3D tower and stack them on top. How many can you move before it falls? Play free on your own or take turns with a friend.">
+<meta name="theme-color" content="#0e0704">
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/timber/timber.css">
+<link rel="canonical" href="https://game.seorilabs.com/ko/play/wobble-timber/">
+<link rel="alternate" hreflang="en" href="https://game.seorilabs.com/play/wobble-timber/">
+<link rel="alternate" hreflang="ko" href="https://game.seorilabs.com/ko/play/wobble-timber/">
+<link rel="alternate" hreflang="x-default" href="https://game.seorilabs.com/play/wobble-timber/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seori Arcade">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://game.seorilabs.com/ko/play/wobble-timber/">
+<meta property="og:title" content="흔들 나무탑 - 나무 블록 빼서 쌓기 게임 | Seori Arcade">
+<meta property="og:description" content="나무 블록을 하나씩 빼서 맨 위에 올리는 무료 3D 균형 게임. 무너질 때까지 몇 개나 옮길까요? 혼자 하거나 한 기기로 둘이 번갈아 하세요.">
+<meta property="og:image" content="https://game.seorilabs.com/assets/share/wobble-timber.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body data-game="wobble-timber">
+<div id="board" role="group" tabindex="0" aria-describedby="news"><canvas></canvas></div>
+<header>
+<a class="brand" href="../../"><span data-ko="전체 게임" data-en="All games">전체 게임</span></a>
+<h1 data-ko="흔들 나무탑" data-en="Wobble Timber">흔들 나무탑</h1>
+<div><button id="language" type="button" lang="en" data-ko="English" data-en="한국어">English</button><button id="menu" type="button" data-ko="메뉴" data-en="Menu">메뉴</button></div>
+</header>
+<main>
+<div id="hud" hidden></div>
+<div id="free"></div>
+<div id="foot" hidden>
+<div id="news" aria-live="polite" aria-atomic="true">
+<p id="hint"></p>
+<p id="gauge"><span></span><i></i></p>
+</div>
+<div id="acts"></div>
+</div>
+<section id="setup">
+<p id="goal" data-ko="블록을 하나 빼서 맨 위에 올리세요. 다른 블록이 떨어지면 끝나요." data-en="Pull out a block and set it on top. If any other block falls, the round is over.">블록을 하나 빼서 맨 위에 올리세요. 다른 블록이 떨어지면 끝나요.</p>
+<button type="button" data-do="solo" class="main" data-ko="혼자 하기" data-en="Play alone">혼자 하기</button>
+<button type="button" data-do="duo" data-ko="둘이 번갈아 하기" data-en="Two players, one device">둘이 번갈아 하기</button>
+<div id="privacy"></div>
+</section>
+<p id="notice" role="alert" hidden></p>
+</main>
+<dialog aria-labelledby="title"></dialog>
+<script type="module" src="/src/timber/game.mjs"></script>
+</body>
+</html>

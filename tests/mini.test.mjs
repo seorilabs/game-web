@@ -2897,7 +2897,7 @@ test('acorn nudge AC-2 filling every hole opens the next yard, the fifth one win
   const before=JSON.stringify(s)
   for(const [a,c] of [['pick','left'],['undo'],['reset'],['pick',10],['left']]) g.move(s,a,c)
   assert.equal(JSON.stringify(s),before,'nothing moves after the end')
-  assert.equal(g.display(s,k=>k),'마당 5/5 · 111번')
+  assert.equal(g.display(s,k=>k),'마당 5/5 · 모두 111번')
   assert.equal(g.result(s,k=>k),'모두 111번 움직였어요\n최소 109번')
   assert.equal(g.result(s,(_,e)=>e),'111 moves in all\nFewest 109')
 })
@@ -2953,8 +2953,8 @@ test('acorn nudge AC-3 arrows and WASD move, Backspace Delete and Z undo, other 
 test('acorn nudge AC-1 labels, display, units, buttons and hints in both languages',async()=>{
   const g=await nudge(),s=g.create()
   const ko=k=>k,en=(_,e)=>e
-  assert.equal(g.display(s,ko),'마당 1/5 · 0번')
-  assert.equal(g.display(s,en),'Yard 1/5 · 0 moves')
+  assert.equal(g.display(s,ko),'마당 1/5 · 모두 0번')
+  assert.equal(g.display(s,en),'Yard 1/5 · 0 moves in all')
   assert.deepEqual([g.units(1,ko),g.units(1,en),g.units(12,en)],['1번','1 move','12 moves'])
   assert.match(g.message(s,ko),/도토리를 밀어 구멍에/)
   assert.match(g.message(s,en),/Push the acorns into the holes/)
@@ -2967,6 +2967,7 @@ test('acorn nudge AC-1 labels, display, units, buttons and hints in both languag
   assert.match(html,/aria-label="2줄 2칸 · 빈 땅"/)
   assert.match(g.paint(s,en),/aria-label="Row 4, spot 3 · squirrel"/)
   assert.match(html,/마당 1 \/ 5 · 구멍 0\/1 · 0번 · 최소 6번/)
+  assert.match(g.paint(s,en),/Yard 1\/5 · holes\u00a00\/1 · 0\u00a0moves · par\u00a06</)
   for(const act of ['left','up','right','down','undo','reset']) assert.match(html,new RegExp('data-act="'+act+'"[^>]*aria-label="'),act)
   assert.match(html,/data-act="undo"[^>]*disabled/,'nothing to undo yet')
   walk(g,s,['right','right'])
@@ -3014,4 +3015,35 @@ test('acorn nudge AC-1 the page and cover draw everything themselves',()=>{
   assert.match(page,/data-game="acorn-nudge"/)
   assert.doesNotMatch(page,/https?:\/\/(?!www\.w3\.org)/)
   assert.doesNotMatch(files('assets/acorn-nudge.svg'),/https?:\/\/(?!www\.w3\.org)|<image/)
+})
+
+test('acorn nudge AC-2 review fix: an acorn pushed flat against a bush with no hole along it says to undo',async()=>{
+  const g=await nudge(),s=g.create()
+  // Up, right, then down twice: the acorn lies on the bottom row, and the only hole is on the top row (review 1).
+  walk(g,s,['up','right','down','down'])
+  assert.deepEqual(s.acorns,[38])
+  assert.equal(g.corner(s),true)
+  assert.match(g.message(s,k=>k),/덤불 가.*되돌리기.*처음부터/)
+  assert.match(g.message(s,(_,e)=>e),/against a bush.*Undo.*Start over/)
+  // Against the right bush the column still holds the hole, so the acorn can slide up to it.
+  const t=g.create()
+  walk(g,t,['right','right'])
+  assert.deepEqual(t.acorns,[26])
+  assert.equal(g.corner(t),false)
+  // Along a bush that ends, the acorn can still slide out and be pushed away.
+  const u=g.create()
+  Object.assign(u,{walls:u.walls.map((w,i)=>w&&i!==45),acorns:[38],me:37})
+  assert.equal(g.corner(u),false)
+  // No step of any fewest-moves way through the five yards is ever called stuck.
+  const w=g.create()
+  for(let k=0;k<5;k++) for(const way of shortest(yardOf(g.yards[k]))){ g.move(w,'pick',way); assert.equal(g.corner(w),false,'yard '+k+' '+way) }
+  assert.equal(w.phase,'won')
+  // Every yard starts free.
+  for(let k=0;k<5;k++){ const v=g.create(); s.since=-1e9; Object.assign(v,yardOf(g.yards[k]),{walls:yardOf(g.yards[k]).wall}); assert.equal(g.corner(v),false,'yard '+k) }
+})
+
+test('acorn nudge AC-1 review fix: a push names where the squirrel stands in a whole sentence',async()=>{
+  const g=await nudge(),s=g.create()
+  g.move(s,'pick','right')
+  assert.match(g.message(s,k=>k),/다람쥐는 4줄 4칸에 있어요/)
 })

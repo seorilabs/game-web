@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-ko="체스 - 컴퓨터 대국과 2인용 | Seori Arcade" data-en="Chess - Play the Computer or a Friend, Free | Seori Arcade">체스 - 컴퓨터 대국과 2인용 | Seori Arcade</title>
+<meta name="description" content="설치 없이 바로 두는 무료 체스. 쉬움, 보통, 어려움 컴퓨터와 두거나 한 기기로 둘이 두세요. 갈 수 있는 칸을 보여 주고 무르기도 돼요." data-ko="설치 없이 바로 두는 무료 체스. 쉬움, 보통, 어려움 컴퓨터와 두거나 한 기기로 둘이 두세요. 갈 수 있는 칸을 보여 주고 무르기도 돼요." data-en="Play free chess online with no sign-up. Take on the computer on easy, normal or hard, or share one device with a friend. See every legal move and undo.">
+<meta name="theme-color" content="#1d110a">
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/board/board.css">
+<script>
+// A double press on the home page opens this one, and its second press must not land on anything here. Set before the page is drawn.
+addEventListener('click',event=>{ if(event.timeStamp<600){ event.stopImmediatePropagation(); event.preventDefault() } },true)
+</script>
+<link rel="canonical" href="https://game.seorilabs.com/ko/play/chess/">
+<link rel="alternate" hreflang="en" href="https://game.seorilabs.com/play/chess/">
+<link rel="alternate" hreflang="ko" href="https://game.seorilabs.com/ko/play/chess/">
+<link rel="alternate" hreflang="x-default" href="https://game.seorilabs.com/play/chess/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seori Arcade">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://game.seorilabs.com/ko/play/chess/">
+<meta property="og:title" content="체스 - 컴퓨터 대국과 2인용 | Seori Arcade">
+<meta property="og:description" content="설치 없이 바로 두는 무료 체스. 쉬움, 보통, 어려움 컴퓨터와 두거나 한 기기로 둘이 두세요. 갈 수 있는 칸을 보여 주고 무르기도 돼요.">
+<meta property="og:image" content="https://game.seorilabs.com/assets/share/chess.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body data-game="chess">
+<header>
+<a class="brand" href="../../#boards"><span data-ko="전체 게임" data-en="All games">전체 게임</span></a>
+<h1 data-ko="체스" data-en="Chess">체스</h1>
+<div><button id="language" type="button" lang="en" data-ko="English" data-en="한국어">English</button><button id="menu" type="button"></button></div>
+</header>
+<main>
+<section id="setup"><p id="goal" data-ko="상대 킹이 달아날 곳 없이 몰아넣으면 이겨요." data-en="Trap the enemy king before yours is trapped.">상대 킹이 달아날 곳 없이 몰아넣으면 이겨요.</p></section>
+</main>
+<script type="module" src="/src/board/table.mjs"></script>
+</body>
+</html>

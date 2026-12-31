@@ -52,7 +52,7 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점'),
   'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더'),
   'leaf-heap':('2,962 pts · 54 left','2,962점 · 남은 잎 54'),
-  'acorn-nudge':('Yard 5/5 · 888 moves','마당 5/5 · 888번')}
+  'acorn-nudge':('Yard 5/5 · 888 moves in all','마당 5/5 · 모두 888번')}
 
 
 def still(browser,name):
@@ -2489,7 +2489,7 @@ def nudge(browser,name):
     tab('#mini-board').wait_for()
     layout(p)
     expect(tab('#mini-board [data-pick]')).to_have_count(49)
-    expect(tab('#score')).to_contain_text('마당 1/5 · 0번')
+    expect(tab('#score')).to_contain_text('마당 1/5 · 모두 0번')
     expect(tab('#help')).to_contain_text('도토리를 밀어')
     expect(tab('.nudge-head')).to_contain_text('최소 6번')
     start=yard().get_attribute('data-acorns')
@@ -2503,6 +2503,12 @@ def nudge(browser,name):
     help_box=tab('#help').bounding_box()
     assert help_box['y']+help_box['height']<=844,help_box
     capture(p,name+'-nudge-ready')
+    # Up, right, then down twice lays the acorn on the bottom row, away from the hole: the help says so (review 1).
+    for way in ('up','right','down','down'):
+        tap_way(way)
+    expect(tab('#help')).to_contain_text('되돌리기')
+    tab('[data-act="reset"]').tap()
+    expect(yard()).to_have_attribute('data-me','23')
     # A spot out of line only explains; the spot next door takes the squirrel there and pushes the acorn.
     cell(8).tap()
     expect(tab('#help')).to_contain_text('같은 줄')
@@ -2542,7 +2548,7 @@ def nudge(browser,name):
         tap_way(way)
     expect(yard()).to_have_attribute('data-yard','1')
     expect(tab('#help')).to_contain_text('마당 1 끝')
-    expect(tab('#score')).to_contain_text('마당 2/5 · 6번')
+    expect(tab('#score')).to_contain_text('마당 2/5 · 모두 6번')
     capture(p,name+'-nudge-next')
     # Yards 2 to 4 by keys, one wasted step in yard 2.
     p.keyboard.press('Backspace')
@@ -2578,7 +2584,7 @@ def nudge(browser,name):
     tab('#inspect').click()
     assert not tab('dialog').is_visible()
     tab('.bottom [data-act="new"]').click()
-    expect(tab('#score')).to_contain_text('마당 1/5 · 0번')
+    expect(tab('#score')).to_contain_text('마당 1/5 · 모두 0번')
     expect(tab('#best')).to_contain_text('109번')
     p.reload()
     expect(tab('#best')).to_contain_text('109번')
@@ -2607,7 +2613,7 @@ def nudge(browser,name):
     p.set_viewport_size({'width':390,'height':844})
     expect(tab('#best')).to_contain_text('109번')
     tab('dialog .primary').click()
-    expect(tab('#score')).to_contain_text('마당 1/5 · 0번')
+    expect(tab('#score')).to_contain_text('마당 1/5 · 모두 0번')
     # A blocked store still lets the round run.
     p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
     p.reload()

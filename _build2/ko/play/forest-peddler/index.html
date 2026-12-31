@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-ko="숲속 행상 - 무료 30일 장사 시뮬레이션 게임 | Seori Arcade" data-en="Forest Peddler - Free Trading Sim Game | Seori Arcade">숲속 행상 - 무료 30일 장사 시뮬레이션 게임 | Seori Arcade</title>
+<meta name="description" content="여섯 마을을 돌며 싸게 사서 비싸게 파는 무료 장사 게임. 30일 안에 빚을 갚고 도토리를 가장 많이 모아 보세요." data-ko="여섯 마을을 돌며 싸게 사서 비싸게 파는 무료 장사 게임. 30일 안에 빚을 갚고 도토리를 가장 많이 모아 보세요." data-en="Buy low and sell high across six forest villages, pay off your debt and save the most acorns in 30 days. A free trading game in your browser.">
+<link rel="icon" href="/assets/mark.svg">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/mini.css">
+<style>
+/* Today's news sits above the market, close to the prices it changes. */
+[data-game="forest-peddler"] .stage,[data-game="forest-peddler"] #controls,[data-game="forest-peddler"] .bottom,[data-game="forest-peddler"] #warning { order:1 }
+[data-game="forest-peddler"] #help { background:#fff4cf;color:#5b4512;border-radius:12px;padding:7px 12px;min-height:calc(2.9em + 14px);font-weight:650;line-height:1.45 }
+[data-game="forest-peddler"] #mini-board { background:#f6e6bf;padding:0 10px 12px;box-shadow:0 5px #c69c65;color:#4d3418 }
+/* The board's own width (in its font size) picks the narrow layout, so a larger default font gets it too. */
+.peddler { display:grid;gap:8px;container:peddler / inline-size }
+.side,.form { display:contents }
+.peddler svg { width:26px;height:26px;flex:none }
+.peddler .sign { display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 -10px;padding:14px 12px 4px;font-weight:850;min-height:52px;
+  background:repeating-linear-gradient(90deg,#d9534a 0 18px,#fff6e0 18px 36px) top/100% 8px no-repeat }
+.sign .place { display:flex;align-items:center;gap:6px;min-width:0;letter-spacing:-.02em }
+.sign .day { flex:none;background:#fffaf0;border-radius:14px;padding:2px 10px;font-size:.86rem;box-shadow:0 2px #d9bd8a;font-variant-numeric:tabular-nums }
+#mini-board .return { min-height:34px;padding:0 12px;border-radius:12px;background:#fffaf0;box-shadow:0 2px #d9bd8a;color:#5a3a1c;font-size:.9rem }
+.purse,.ledger { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;background:#fffaf0;border-radius:12px;box-shadow:0 2px #d9bd8a;padding:5px 4px;text-align:center }
+.purse dt,.ledger dt { font-size:.72rem;font-weight:700;color:#7a5a32 }
+.purse dd,.ledger dd { margin:0;font-weight:850;font-size:.92rem;font-variant-numeric:tabular-nums }
+/* Numbers never break across lines; the layout makes room instead. */
+.purse dd,.ledger dd,.good .price b,.amount output,#mini-board .step,.sign .day { white-space:nowrap }
+.purse .owe dd { color:#b3261e }
+.goods { display:grid;gap:4px }
+.goods .head,#mini-board .good { display:grid;grid-template-columns:26px minmax(0,1fr) auto 2.8rem;gap:8px;align-items:center }
+.goods .head { padding:0 10px;font-size:.72rem;font-weight:700;color:#7a5a32 }
+.goods .head span:nth-child(1) { grid-column:1 / 3 }
+.goods .head span:nth-child(n+2) { text-align:right }
+#mini-board .good { min-height:34px;padding:3px 10px;background:#fffaf0;border-radius:11px;box-shadow:0 2px #d9bd8a;color:#3b2a14;text-align:left }
+.good .name { font-weight:750;line-height:1.2;overflow-wrap:break-word }
+.good .price { display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;font-variant-numeric:tabular-nums }
+.good .own { text-align:right;font-weight:850;color:#155948;font-variant-numeric:tabular-nums }
+.peddler small.low,.peddler small.high { font-size:.68rem;font-weight:850 }
+.peddler .low { color:#1d6b4f }
+.peddler .high { color:#b3261e }
+#mini-board .good:disabled { opacity:.5;box-shadow:none;background:#fbf1d8 }
+.moves,.choices,.confirm { display:flex;gap:8px }
+#mini-board .moves button,#mini-board .choices button,#mini-board .confirm button { flex:1;min-height:46px;border-radius:14px;padding:6px 10px }
+#mini-board .moves .bank,#mini-board .choices button:not(.primary),#mini-board .confirm button:not(.primary) { background:#fffaf0;box-shadow:0 3px #d9bd8a;color:#5a3a1c }
+#mini-board .confirm .primary { flex:2.4 }
+.item,.scene { display:flex;gap:10px;align-items:center;background:#fffaf0;border-radius:12px;padding:8px 10px;box-shadow:0 2px #d9bd8a }
+.item svg { width:44px;height:44px }
+.item p,.scene p { font-size:.88rem;line-height:1.4 }
+.item b,.scene b { font-size:1.05rem }
+.scene svg { width:88px;height:88px }
+.scene b { display:block }
+.tabs { display:grid;grid-template-columns:repeat(auto-fit,minmax(4.6em,1fr));gap:6px }
+#mini-board .tabs button { min-height:38px;border-radius:12px;background:#f1dcae;color:#5a3a1c;box-shadow:inset 0 0 0 1.5px #d9bd8a }
+#mini-board .tabs .on { background:#fffaf0;color:#155948;box-shadow:inset 0 0 0 3px #268e72;font-weight:850 }
+.amount { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:6px;align-items:center }
+#mini-board .step { min-height:42px;padding:0 2px;justify-content:center;border-radius:12px;background:#fffaf0;box-shadow:0 3px #d9bd8a;color:#5a3a1c;font-size:.86rem;font-variant-numeric:tabular-nums }
+.amount output { text-align:center;font-weight:900;font-size:1.15rem;font-variant-numeric:tabular-nums }
+.limit,.ask { font-size:.84rem;color:#6b4b22;text-align:center }
+/* Bank sums can run to millions: the amount gets its own line and the four tabs one row. */
+.peddler[data-view="bank"] .tabs { grid-template-columns:repeat(4,minmax(0,1fr)) }
+#mini-board .peddler[data-view="bank"] .tabs button { padding:0 3px;font-size:.86rem }
+.peddler[data-view="bank"] .amount { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.peddler[data-view="bank"] .amount output { grid-column:1 / -1;grid-row:1 }
+.towns { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px }
+#mini-board .town { min-height:58px;justify-content:flex-start;gap:8px;padding:6px 10px;background:#fffaf0;border-radius:14px;box-shadow:0 3px #d9bd8a;color:#3b2a14;text-align:left }
+#mini-board .town:disabled { background:#f1dcae;box-shadow:inset 0 0 0 2px #268e72;opacity:1 }
+.town svg { width:30px;height:30px }
+.town b,.town small { display:block;line-height:1.25 }
+.town small { font-size:.74rem;font-weight:650;color:#7a5a32 }
+.ledger { grid-template-columns:1fr;text-align:left;padding:8px 14px;gap:4px }
+.ledger div { display:flex;justify-content:space-between;align-items:baseline }
+.ledger dt { font-size:.9rem }
+.ledger dd { font-size:1rem }
+.ledger .total { border-top:2px dashed #d9bd8a;padding-top:6px }
+.ledger .total dd { font-size:1.25rem;color:#155948 }
+.ledger .short dd { color:#b3261e }
+@media(max-width:360px) {
+  #mini-board .good { gap:5px;padding:3px 7px }
+  .purse dd { font-size:.84rem }
+  .goods .head { padding:0 7px }
+}
+/* Millions in the purse: two columns, each label beside its number. */
+.purse.long { grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:5px 10px;text-align:left }
+.purse.long div { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:6px }
+/* A narrow board (small phone or large text): purse in two columns, amounts on their own line, one village per row. */
+@container peddler (max-width:19em) {
+  .purse { grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:5px 10px;text-align:left }
+  .purse div { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:6px }
+  .peddler[data-view] .tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .peddler[data-view] .amount { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .peddler[data-view] .amount output { grid-column:1 / -1;grid-row:1 }
+  .towns { grid-template-columns:1fr }
+  #mini-board .town { min-height:48px }
+}
+/* Short landscape screens put the purse beside the price list. */
+@media(min-width:600px) and (max-height:540px) {
+  [data-game="forest-peddler"] .mini { grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) }
+  [data-game="forest-peddler"] .mini .stage { width:100% }
+  [data-game="forest-peddler"] #help { min-height:0 }
+  .peddler { grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:6px 10px;align-items:start }
+  .peddler .sign { grid-column:1 / -1;min-height:40px;padding-top:11px }
+  /* One line per purse entry, label left and number right, so millions still fit. */
+  .peddler .purse { grid-template-columns:1fr;gap:1px;padding:5px 10px;text-align:left }
+  .peddler .purse div { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:6px }
+  .peddler>.purse { grid-column:1;grid-row:2 }
+  .peddler .goods { grid-column:2;grid-row:2 / 4;gap:3px }
+  .peddler .moves { grid-column:1;grid-row:3;flex-direction:column;align-self:end }
+  #mini-board .good { min-height:28px;padding-block:1px }
+  .good .name { overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+  .goods .head { display:none }
+  .good .price { flex-direction:row-reverse;align-items:baseline;gap:5px }
+  #mini-board .moves button { min-height:40px }
+  #mini-board .peddler[data-view="bank"] .tabs button { font-size:.78rem;padding:0 2px }
+  /* Trade and bank: what you deal with on the left, the form on the right. */
+  .peddler .side { display:grid;gap:6px;grid-column:1;grid-row:2 }
+  .side .item { padding:6px 8px;gap:4px }
+  .side .item svg { width:34px;height:34px }
+  .peddler .form { display:grid;gap:6px;grid-column:2;grid-row:2 }
+  .peddler[data-view="event"] .scene { grid-column:1;grid-row:2 / 4 }
+  .peddler[data-view="event"] .purse { grid-column:2;grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px }
+  .peddler[data-view="event"] .choices { grid-column:2;grid-row:3 }
+  .peddler[data-view="travel"] .ask,.peddler[data-view="travel"] .towns,.peddler[data-view="ledger"]>* { grid-column:1 / -1 }
+  .item,.scene { flex-direction:column;text-align:center }
+}
+</style>
+<link rel="canonical" href="https://game.seorilabs.com/ko/play/forest-peddler/">
+<link rel="alternate" hreflang="en" href="https://game.seorilabs.com/play/forest-peddler/">
+<link rel="alternate" hreflang="ko" href="https://game.seorilabs.com/ko/play/forest-peddler/">
+<link rel="alternate" hreflang="x-default" href="https://game.seorilabs.com/play/forest-peddler/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seori Arcade">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://game.seorilabs.com/ko/play/forest-peddler/">
+<meta property="og:title" content="숲속 행상 - 무료 30일 장사 시뮬레이션 게임 | Seori Arcade">
+<meta property="og:description" content="여섯 마을을 돌며 싸게 사서 비싸게 파는 무료 장사 게임. 30일 안에 빚을 갚고 도토리를 가장 많이 모아 보세요.">
+<meta property="og:image" content="https://game.seorilabs.com/assets/share/forest-peddler.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head><body data-game="forest-peddler">
+<header>
+<a class="brand" href="../../#games"><img src="/assets/mark.svg" width="34" height="34" alt="">Seori Arcade</a>
+<button id="language" type="button" lang="en" data-ko="English" data-en="한국어">English</button>
+</header>
+<main class="mini">
+<h1 data-ko="숲속 행상" data-en="Forest Peddler">숲속 행상</h1>
+<p id="goal" data-ko="숲속 마을을 돌며 싸게 사서 비싸게 파세요. 30일 뒤 빚을 갚고 남은 도토리가 기록이에요." data-en="Buy low and sell high across forest villages. After 30 days, the acorns left once your debt is paid are your score.">숲속 마을을 돌며 싸게 사서 비싸게 파세요. 30일 뒤 빚을 갚고 남은 도토리가 기록이에요.</p>
+</main>
+<script type="module" src="/src/mini/common.mjs"></script>
+</body></html>

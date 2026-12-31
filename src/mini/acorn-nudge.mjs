@@ -57,9 +57,18 @@ function open(s,k){
   return Object.assign(s,{yard:k,walls:y.walls,holes:y.holes,acorns:y.acorns,me:y.me,trail:[],moves:0,par:PARS[k],score:s.total})
 }
 const home=s=>s.acorns.filter(i=>s.holes.includes(i)).length
-// An acorn off its hole with bushes on two sides that meet can never be pushed out again.
-const corner=s=>s.phase==='running'&&s.acorns.some(i=>!s.holes.includes(i)&&
-  (s.walls[i-W]||s.walls[i+W])&&(s.walls[i-1]||s.walls[i+1]))
+// An acorn off its hole that lies flat against bushes, all along a stretch with no hole, can never reach a hole again.
+// A corner is the shortest such stretch; a first yard's acorn pushed down onto the bottom row is a long one (review 1).
+function flat(s,i){
+  for(const [side,along] of [[-W,1],[W,1],[-1,W],[1,W]]){
+    if(!s.walls[i+side]) continue
+    let open=false
+    for(const dir of [along,-along]) for(let j=i;!s.walls[j];j+=dir) if(!s.walls[j+side]||s.holes.includes(j)) open=true
+    if(!open) return true
+  }
+  return false
+}
+const corner=s=>s.phase==='running'&&s.acorns.some(i=>!s.holes.includes(i)&&flat(s,i))
 const moves=(n,t)=>t(n+'번',n+(n===1?' move':' moves'))
 const spot=(i,t)=>t(`${Math.floor(i/W)+1}줄 ${i%W+1}칸`,`Row ${Math.floor(i/W)+1}, spot ${i%W+1}`)
 // Yard 3 is 삼 and takes 은; 2, 4 and 5 end in a vowel and take 는.
@@ -166,7 +175,8 @@ export default {
     s.since=now()
     s.note='cleared'
   },
-  display:(s,t)=>t(`마당 ${s.yard+1}/${YARDS.length} · `,`Yard ${s.yard+1}/${YARDS.length} · `)+moves(s.score,t),
+  // The badge counts every yard so far; the line above the yard counts this yard only (review 1).
+  display:(s,t)=>t(`마당 ${s.yard+1}/${YARDS.length} · 모두 ${s.score}번`,`Yard ${s.yard+1}/${YARDS.length} · ${moves(s.score,t)} in all`),
   units:moves,
   result:(s,t)=>t(`모두 ${s.score}번 움직였어요\n최소 ${PARS.reduce((a,b)=>a+b)}번`,`${moves(s.score,t)} in all\nFewest ${PARS.reduce((a,b)=>a+b)}`),
   message(s,t){
@@ -178,8 +188,8 @@ export default {
       return t(`마당 ${k} 끝! ${c.moves}번(최소 ${c.par}번). 마당 ${k+1}${topic(k+1)} 최소 ${s.par}번이에요.`,
         `Yard ${k} done! ${moves(c.moves,t)} (fewest ${c.par}). Yard ${k+1} takes at least ${s.par}.`)
     }
-    if(corner(s)) return t('도토리가 구석에 끼어 다시 뺄 수 없어요. ↶ 되돌리기나 ⟲ 처음부터를 누르세요.',
-      'An acorn is stuck in a corner and can’t come out. Press ↶ Undo or ⟲ Start over.')+again
+    if(corner(s)) return t('도토리가 구석이나 덤불 가에 붙어 구멍까지 갈 수 없어요. ↶ 되돌리기나 ⟲ 처음부터를 누르세요.',
+      'An acorn is stuck in a corner or against a bush and can’t reach a hole. Press ↶ Undo or ⟲ Start over.')+again
     if(s.note==='wall') return t(`${ways[s.way][0]}은 덤불이라 못 가요.`,`A bush blocks the way ${ways[s.way][1]}.`)+again
     if(s.note==='blocked') return t('도토리 뒤가 막혀 밀 수 없어요. 도토리는 한 번에 하나만, 빈 땅이나 구멍으로 밀려요.',
       'That acorn can’t move: something is behind it. You push one acorn at a time onto open ground or a hole.')+again
@@ -188,17 +198,17 @@ export default {
     if(s.note==='none') return t('되돌릴 움직임이 없어요.','Nothing to undo yet.')+again
     if(s.note==='undo') return t('한 번 되돌렸어요','Took back one move')+filled+again
     if(s.note==='reset') return t(`마당 ${s.yard+1}${object(s.yard+1)} 처음부터 다시 해요.`,`Yard ${s.yard+1} starts over.`)+again
-    if(s.note==='pushed') return t(`도토리를 밀었어요. 다람쥐는 ${spot(s.me,t)}`,`Pushed an acorn. The squirrel is at ${spot(s.me,t).replace('Row','row')}`)+filled+again
+    if(s.note==='pushed') return t(`도토리를 밀었어요. 다람쥐는 ${spot(s.me,t)}에 있어요`,`Pushed an acorn. The squirrel is at ${spot(s.me,t).replace('Row','row')}`)+filled+again
     if(s.note==='walked') return t(`다람쥐가 ${spot(s.me,t)}으로 갔어요`,`The squirrel went to ${spot(s.me,t).replace('Row','row')}`)+filled+again
     const fine=globalThis.matchMedia?.('(pointer:fine)').matches
-    return t('다람쥐를 움직여 도토리를 밀어 구멍에 넣으세요. 당길 수는 없어요. 다람쥐 옆 칸이나 아래 화살표를 누르세요.',
-      'Push the acorns into the holes. The squirrel pushes but never pulls. Tap a spot beside it or the arrows below.')+
-      (fine?t(' (방향키, ⌫ 되돌리기)',' (arrow keys, ⌫ undo)'):'')
+    // Short enough that the help stays on a 720px desktop screen in English too (review 1).
+    return t('다람쥐로 도토리를 밀어 구멍에 넣으세요. 당길 수는 없어요. ','Push the acorns into the holes. The squirrel never pulls. ')+
+      (fine?t('방향키로 움직이고 ⌫로 되돌려요.','Arrow keys move, ⌫ undoes.'):t('다람쥐 옆 칸이나 아래 화살표를 누르세요.','Tap a spot beside it or the arrows below.'))
   },
   paint(s,t){
     const done=s.phase!=='running'
     const head=t(`마당 ${s.yard+1} / ${YARDS.length} · 구멍 ${home(s)}/${s.acorns.length} · ${s.moves}번 · 최소 ${s.par}번`,
-      `Yard ${s.yard+1} / ${YARDS.length} · holes ${home(s)}/${s.acorns.length} · ${moves(s.moves,t)} · fewest ${s.par}`)
+      `Yard ${s.yard+1}/${YARDS.length} · holes\u00a0${home(s)}/${s.acorns.length} · ${moves(s.moves,t).replace(' ','\u00a0')} · par\u00a0${s.par}`)
     return `<div class="yard" data-yard="${s.yard}" data-me="${s.me}" data-acorns="${[...s.acorns].sort((a,b)=>a-b).join(',')}"
       data-holes="${s.holes.join(',')}" data-walls="${s.walls.map(w=>w?1:0).join('')}">
       <p class="nudge-head">${head}</p>
