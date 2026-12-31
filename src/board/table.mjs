@@ -268,7 +268,7 @@ document.addEventListener('click',({target})=>{
   const {act,set,value,spot}=it.dataset
   if(spot) return choose(spot)
   if(set){ save.choose({[set]:Number(value)}); return render() }
-  if(sheet.open&&!['fresh','sound'].includes(act)) sheet.close(),page=''
+  if(sheet.open&&act!=='sound'&&(act!=='fresh'||end)) sheet.close(),page=''
   ACTS[act]()
   // The button just pressed may be gone. Keep the keyboard on the board or on the start button.
   if(!sheet.open&&(document.activeElement===document.body||!document.activeElement.offsetParent)) home()

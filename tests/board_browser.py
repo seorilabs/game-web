@@ -158,7 +158,10 @@ def pair(browser, game):
         s.play(move)
     expect(s.p.locator('#sheet-title')).to_have_text(re.compile('^(Black|White|Cho|Han) wins\\.$'))
     assert s.saved()['record'] == [[0, 0, 0]]*3 and s.saved()['game'] is None
-    s.act('leave')
+    s.act('close')
+    s.press('#menu')
+    s.act('fresh')
+    expect(s.p.locator('#sheet')).not_to_be_visible()
     expect(s.p.locator('[data-act=start]')).to_be_visible()
     s.close()
 
