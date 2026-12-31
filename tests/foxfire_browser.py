@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import json
 import os
+import re
 import subprocess
 import sys
 from playwright.sync_api import sync_playwright, expect
@@ -55,8 +56,8 @@ class Lab:
     def __init__(self, browser, name):
         self.browser, self.name, self.problems = browser, name, []
 
-    def page(self, w=390, h=844, stored=None, before='', touch=True, **more):
-        ctx = self.browser.new_context(viewport={'width': w, 'height': h}, has_touch=touch, locale='ko-KR', **more)
+    def page(self, w=390, h=844, stored=None, before='', touch=True, locale='ko-KR', **more):
+        ctx = self.browser.new_context(viewport={'width': w, 'height': h}, has_touch=touch, locale=locale, **more)
         p = ctx.new_page()
         p.on('pageerror', lambda e: self.problems.append(str(e)))
         p.on('console', lambda m: self.problems.append(m.text) if m.type in ('error', 'warning') and 'GPU stall' not in m.text else None)
@@ -116,8 +117,9 @@ SIZES = {'small': (320, 568), 'phone': (390, 844), 'tablet': (820, 1180), 'side'
 def screens(lab):
     for tongue, url in (('ko', URL), ('en', BASE+'/play/foxfire-maze/')):
         for size, (w, h) in SIZES.items():
-            p = lab.page(w, h, run_at(5, 3, 2, 1240, best=12340), touch=size != 'desk')
+            p = lab.page(w, h, run_at(5, 3, 2, 1240, best=12340), touch=size != 'desk', locale='ko-KR' if tongue == 'ko' else 'en-US')
             ready(p, url)
+            expect(p.locator('h1')).to_have_text('여우불 미궁' if tongue == 'ko' else 'Foxfire Maze')
             fits(p, '.brand', '#language', 'h1', '.lead', '#start button', '.best', '#how')
             p.wait_for_timeout(150)
             lab.shot(p, f'title-{size}-{tongue}')
@@ -139,7 +141,8 @@ def screens(lab):
                 lab.shot(p, f'{name}-{size}-{tongue}')
                 p.locator('dialog [data-do=close]').click()
                 expect(p.locator('dialog')).to_be_hidden()
-            assert 'undefined' not in p.locator('body').inner_text()
+            words = p.locator('body').inner_text().replace('한국어', '')
+            assert 'undefined' not in words and (tongue == 'ko' or not re.search('[가-힣]', words)), words
             p.context.close()
 
 

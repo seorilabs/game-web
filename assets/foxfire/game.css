@@ -54,7 +54,7 @@ svg { width:24px;height:24px;flex:none }
 #language { background:none;border:1px solid #ffb27a66;border-radius:10px;min-height:44px;padding:0 14px }
 .card { margin:auto auto 0;width:min(100%,430px);background:none;border:0;clip-path:none;display:grid;gap:12px;text-align:center }
 h1 { margin:0;font-size:clamp(46px,14vw,68px);line-height:1;font-weight:400;color:#ffdca0;text-shadow:0 3px 0 #6b2a07,0 0 34px #ff7a1fb8 }
-.lead { margin:0;font-size:19px;text-wrap:balance;text-shadow:0 1px 6px #000 }
+.lead { margin:0;font-size:19px;text-wrap:balance;text-shadow:0 0 4px #000,0 0 10px #000,0 0 18px #000 }
 #start { display:grid;gap:9px }
 #start button,dialog button,dialog a,#notice button { min-height:50px;padding:8px 18px;font-size:20px;text-align:center }
 #start .main,dialog .main { background:linear-gradient(#ff9d45,#e2621a);color:#220d02;border-left-color:#ffe0a0;min-height:58px;font-size:23px }
