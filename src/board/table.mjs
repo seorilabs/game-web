@@ -208,13 +208,14 @@ function table(){
   // The same buttons stay in place, so a press that began before the computer moved still counts.
   const html=end?button('again',t('다시 두기','Play again'),{cls:'main'})+button('leave',t('상대 바꾸기','Change opponent'))
     :(stuck?button('retry',t('다시 생각하기','Try again'),{cls:'main'}):touch&&stones?button('place',t('두기','Place'),{cls:'main',more:picked?'':'disabled'}):'')
-    +button('undo',t('무르기','Undo'),{art:'undo',more:back()?'':'disabled'})+(view.acts?.({state,mine:mine(),button})??'')+button('resign',t('기권','Resign'),{art:'flag'})
-  if(html===buttons&&el('acts').firstChild) return
-  const focus=el('acts').contains(document.activeElement)&&document.activeElement.dataset.act
-  buttons=el('acts').innerHTML=html
-  if(focus) (el('acts').querySelector(`[data-act="${focus}"]:not(:disabled)`)??spotlight()).focus()
+    +button('undo',t('무르기','Undo'),{art:'undo',more:back()?'':'disabled'})+(!stuck&&view.acts?.({state,mine:mine(),button})||'')+button('resign',t('기권','Resign'),{art:'flag'})
+  const acts=el('acts'),next=document.createElement('div'),names=box=>[...box.children].map(it=>it.dataset.act).join()
+  const focus=acts.contains(document.activeElement)&&document.activeElement
+  next.innerHTML=html
+  if(names(acts)===names(next)) [...acts.children].forEach((it,i)=>{ it.disabled=next.children[i].disabled })
+  else acts.replaceChildren(...next.children)
+  if(focus&&(focus.disabled||!focus.isConnected)) (acts.querySelector(`[data-act="${focus.dataset.act}"]:not(:disabled)`)??spotlight()).focus()
 }
-let buttons=''
 const reason=()=>end.reason!=='resign'?view.reason(end):alone()?t('내가 기권했어요.','You resigned.'):t(`${subject(view.side(1-end.winner))} 기권했어요.`,`${view.side(1-end.winner)} resigned.`)
 function verdict(){
   if(end.winner===null) return t('비겼어요.','Draw.')

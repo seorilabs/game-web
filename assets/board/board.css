@@ -33,8 +33,8 @@ main { flex:1;display:flex;flex-direction:column }
 
 /* The board is as wide as the screen allows once everything else has its room. */
 #play { flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.4rem }
-body { --room:15.7rem;--more:0rem;--wide:min(100vw - 12px,(100svh - var(--room) - var(--more))*var(--ratio),760px);--board:max(var(--wide),min(17rem,100vw - 4px)) }
-body.blocked { --more:1.9rem }
+body { --room:15.7rem;--more:0rem;--least:17rem;--wide:min(100vw - 12px,(100svh - var(--room) - var(--more))*var(--ratio),760px);--board:max(var(--wide),min(var(--least),100vw - 4px)) }
+body.blocked { --more:3.2rem;--least:272px }
 #board,.wood { background:var(--maple);border:solid #5a321a;border-width:7px 6px;box-shadow:0 0 0 1px #2a1508,inset 0 0 0 1.5px #c79a49,0 9px 18px #000a }
 #board { position:relative;width:var(--board);touch-action:manipulation;user-select:none;-webkit-user-select:none }
 #cells { position:absolute;inset:0 }

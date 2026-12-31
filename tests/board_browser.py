@@ -49,6 +49,7 @@ class Player:
         if foe != 3:
             self.press(f'[data-set=side][data-value="{side}"]')
         self.act('start')
+        self.p.wait_for_timeout(500)  # A tap in the same place any sooner is half of a double tap.
 
     def play(self, move):
         if GAMES[self.game]['stones']:
@@ -409,7 +410,12 @@ def senses(browser, game):
     expect(p.locator('#news')).to_contain_text('올빼미가 이겼어요. 내가 기권했어요.')
     assert '전적' in p.evaluate('document.querySelector("#sheet").getAttribute("aria-describedby").split(" ").map(id=>document.getElementById(id).textContent).join(" ")')
     assert p.locator('[data-spot][aria-label$="마지막 수"]').count() == 1
-    # A double click on Start is not a move.
+    # A double click on Play again or Start is not a move.
+    p.locator('[data-act=again]').last.dblclick()
+    expect(p.locator('#sheet')).not_to_be_visible()
+    assert s.moves() == [] and p.locator('#cells [aria-label*="골랐어요"]').count() == 0
+    s.press('#menu')
+    s.act('fresh')
     s.act('leave')
     p.locator('[data-act=start]').dblclick()
     assert s.moves() == []
