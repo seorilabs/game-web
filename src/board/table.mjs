@@ -3,6 +3,7 @@ import {el,t,language} from '../../assets/language.mjs'
 import {box} from '../../assets/stats.mjs'
 import {openSave,replay} from './save.mjs'
 import {face,icon,lights} from './look.mjs'
+import {subject} from './josa.mjs'
 
 const id=document.body.dataset.game
 const [rules,{default:view}]=await Promise.all([import(`./${id}/rules.mjs`),import(`./${id}/view.mjs`)])
@@ -30,7 +31,7 @@ document.body.style.setProperty('--ratio',view.size[0]/view.size[1])
 el('menu').innerHTML=icon('menu')
 
 let round=save.game,state=null,end=null
-let picked='',fresh=false,touch=matchMedia('(any-pointer:coarse)').matches
+let picked='',options=[],fresh=false,touch=matchMedia('(any-pointer:coarse)').matches
 let worker=null,asked=0,clock=0,thinking=false,stuck=false,page=''
 
 // Sound is shared with the mini games.
@@ -54,8 +55,6 @@ const tune=won=>(won?[523,659,784,1047]:[392,330,262]).forEach((f,i)=>tone(f*1.3
 const alone=()=>round.foe!==TWO
 const mine=()=>!end&&!stuck&&(!alone()||state.turn===round.side)
 const flip=()=>Boolean(view.flips&&alone()&&round.side)
-// Korean subject marker: 이 after a final consonant, 가 after a vowel.
-const subject=word=>word+((word.charCodeAt(word.length-1)-0xac00)%28?'이':'가')
 const who=side=>!alone()?view.side(side):side===round.side?t('나','You'):FOES[round.foe][1]()
 
 function begin(game){
@@ -94,7 +93,7 @@ function move(text){
   round={...round,moves:[...round.moves,text]}
   end=rules.result(state); picked=''; fresh=true
   if(!end) save.keep(round)
-  el('news').textContent=`${who(before.turn)}: ${view.say(before,text)}`
+  el('news').textContent=`${who(before.turn)}: ${view.say(before,text,state)}`
   knock()
   render()
   fresh=false
@@ -157,9 +156,20 @@ function undo(){
 const stones=!view.split // Stones are placed. Everything else moves from one spot to another.
 const targets=()=>!mine()?[]:stones?rules.moves(state):rules.moves(state).map(view.split).filter(([from])=>from===picked).map(([,to])=>to)
 function choose(at){
+  if(!stones) return grab(at)
   if(!targets().includes(at)) return
   if(touch&&picked!==at){ picked=at; render() } // A finger covers several spots, so it has to confirm.
   else move(at)
+}
+
+// Pick a piece up, put it down, pick another, or move.
+function grab(at){
+  if(!mine()) return
+  options=picked?rules.moves(state).filter(text=>view.split(text).join()===[picked,at].join()):[]
+  if(options.length===1) return move(options[0])
+  if(options.length) return open('promote')
+  picked=at!==picked&&view.own(state,at)?at:''
+  render()
 }
 
 function strip(side){
@@ -180,7 +190,7 @@ function render(){
   if(page) open(page)
 }
 function table(){
-  const top=alone()?1-round.side:1,rest={picked,fresh,end,flip:flip(),setting}
+  const top=alone()?1-round.side:1,free=new Set(targets()),rest={picked,free,fresh,end,flip:flip(),setting}
   for(const [part,side] of [['foe',top],['mine',1-top]]){
     const [on,html]=strip(side)
     el(part).classList.toggle('on',on); el(part).innerHTML=html
@@ -188,14 +198,13 @@ function table(){
   el('board').setAttribute('aria-label',t('판. 방향키로 움직여요.','Board. Use the arrow keys.'))
   el('board').dataset.turn=mine()?state.turn:''
   el('art').innerHTML=view.draw(state,rest)
-  const free=new Set(targets())
   for(const cell of cells){
     const at=cell.dataset.spot
     cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here')].filter(Boolean).join(', '))
     cell.className=free.has(at)?'free':''
   }
   el('hint').textContent=stuck?t('컴퓨터가 답하지 못했어요. 판은 그대로예요.','The computer did not answer. The board is safe.')
-    :end?`${verdict()} ${reason()}`:mine()?view.hint({state,picked,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
+    :end?`${verdict()} ${reason()}`:mine()?view.hint({state,picked,free,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
   const focus=document.activeElement?.dataset?.act
   el('acts').innerHTML=end?button('again',t('다시 두기','Play again'),{cls:'main'})+button('leave',t('상대 바꾸기','Change opponent'))
     :(stuck?button('retry',t('다시 생각하기','Try again'),{cls:'main'}):touch&&stones?button('place',t('두기','Place'),{cls:'main',more:picked?'':'disabled'}):'')
@@ -230,6 +239,7 @@ ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새
 <p><a href="../../assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
   quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p>${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
   resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p>${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
+  promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>`,
   end:()=>`${face(!alone()?'pair':end.winner===round.side?'duck':FOES[round.foe][0])}<h2 id="sheet-title">${verdict()}</h2>
 <p>${reason()}</p>
 ${alone()?`<p class="record">${FOES[round.foe][1]()} · ${score(save.record[round.foe])}</p>`:''}
@@ -261,12 +271,13 @@ const ACTS={
 }
 el('menu').onclick=()=>open('menu')
 document.addEventListener('click',({target})=>{
-  const it=target.closest('[data-act],[data-set],[data-spot]')
+  const it=target.closest('[data-act],[data-set],[data-spot],[data-move]')
   if(!it||it.disabled) return
-  const {act,set,value,spot}=it.dataset
+  const {act,set,value,spot,move:text}=it.dataset
   if(spot) return choose(spot)
   if(set){ save.choose({[set]:Number(value)}); return render() }
-  if(sheet.open&&!['fresh','sound'].includes(act)) sheet.close(),page=''
+  if(sheet.open&&!['fresh','sound'].includes(act)){ sheet.close(); page='' }
+  if(text) return move(text)
   ACTS[act]()
 })
 

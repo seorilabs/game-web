@@ -12,6 +12,7 @@ HANGUL = re.compile('[가-힣]')
 # moves: a game in progress. win: a whole game for two that the first side wins. name: what the pages call it.
 GAMES = {
     'gomoku': {'name': ('오목', 'Gomoku'), 'stones': True, 'moves': 'h8 i9 h9 h10 i8 g8', 'win': 'h8 a1 i8 b1 j8 c1 k8 d1 l8'},
+    'chess': {'name': ('체스', 'Chess'), 'stones': False, 'moves': 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5', 'win': 'f2f3 e7e5 g2g4 d8h4'},
 }
 SIZES = [(320, 568, 16), (390, 844, 16), (768, 1024, 16), (1280, 800, 16), (844, 390, 16), (568, 320, 16), (390, 844, 24), (320, 568, 24)]
 
@@ -55,6 +56,12 @@ class Player:
             self.press(f'[data-spot={move}]')
             if self.touch:
                 self.act('place')
+            return
+        self.press(f'[data-spot={move[:2]}]')
+        expect(self.p.locator(f'[data-spot={move[2:4]}]')).to_have_class('free')
+        self.press(f'[data-spot={move[2:4]}]')
+        if move[4:]:
+            self.press(f'[data-move={move}]')
 
     def moves(self):
         game = self.saved()['game']
@@ -182,6 +189,10 @@ def keys(browser, game):
         if GAMES[game]['stones']:
             walk(move)
             p.keyboard.press(('Enter', 'Space')[i % 2])
+        else:
+            for spot in (move[:2], move[2:4]):
+                walk(spot)
+                p.keyboard.press(('Enter', 'Space')[i % 2])
         assert p.locator('[data-spot][tabindex="0"]').count() == 1
     expect(p.locator('#sheet-title')).to_contain_text('이겼어요')
     p.keyboard.press('Escape')
@@ -330,6 +341,47 @@ def settings(browser, game):
     s.close()
 
 
+def chess(browser, game):
+    # Picking, changing and dropping a piece, the turned board, castling, promotion, check and what was taken.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    s.begin(3)
+    for spot, free in (('e2', 2), ('g1', 2), ('g1', 0), ('e7', 0), ('a1', 0)):
+        s.press(f'[data-spot={spot}]')
+        assert p.locator('#cells .free').count() == free, spot
+    expect(p.locator('#hint')).to_have_text('이 말은 지금 움직일 수 없어요.')
+    p.keyboard.press('Escape')
+    expect(p.locator('#hint')).to_have_text('옮길 말을 누르세요.')
+    for move in 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1'.split():
+        s.play(move)
+    assert [p.locator(f'[data-spot={at}]').get_attribute('aria-label') for at in ('f1', 'g1', 'h1')] == ['f1, 백 룩', 'g1, 백 킹', 'h1, 빈칸']
+    s.act('undo')
+    assert p.locator('[data-spot=h1]').get_attribute('aria-label') == 'h1, 백 룩'
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()}})
+    s.go()
+    expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +4')
+    s.play('b7a8n')
+    expect(p.locator('[data-spot=a8]')).to_have_attribute('aria-label', 'a8, 백 나이트')
+    s.play('d8a8')
+    for move in 'e2e4 e7e6 d1h5 a8b8'.split():
+        s.play(move)
+    s.play('h5f7')
+    expect(p.locator('#hint')).to_have_text('체크예요! 킹을 지키세요.')
+    assert '체크' in p.locator('#news').inner_text()
+    s.press('#menu')
+    s.act('fresh')
+    s.act('leave')
+    # Playing Black, the board is turned around and Black sits at the bottom.
+    s.begin(0, 1)
+    expect(p.locator('#mine.on')).to_be_visible()
+    top, low = (p.locator(f'[data-spot={at}]').bounding_box() for at in ('h1', 'a8'))
+    assert top['x'] < low['x'] and top['y'] < low['y']
+    s.play(s.best())
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert len(s.moves()) == 3
+    s.close()
+
+
 def run(job):
     engine, check, args = job
     with sync_playwright() as w:
@@ -350,6 +402,7 @@ if __name__ == '__main__':
             jobs += [(engine, fits, (game, size, lang)) for size in SIZES for lang in ('ko', 'en')]
             jobs += [(engine, journey, (game, True, 'ko')), (engine, journey, (game, False, 'en'))]
             jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings)]
+            jobs += [(engine, only, (game,)) for only in (chess,) if only.__name__ == game]
     with ThreadPoolExecutor(4) as pool:
         failed = [line for line in pool.map(run, jobs) if line]
     print('\n'.join(failed) or f'{len(jobs)} parts ok')
