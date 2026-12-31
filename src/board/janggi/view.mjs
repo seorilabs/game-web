@@ -102,7 +102,7 @@ export default {
       if(blocked(state,picked).length) return t('× 자리는 같은 국면이 세 번째라 둘 수 없어요.','× would repeat the same position a third time, which is not allowed.')
       return free.size?t(`${object(kind(state.at(picked)))} 옮길 곳을 누르세요.`,`Choose where the ${kind(state.at(picked))} goes.`):t('이 말은 지금 움직일 수 없어요.','This piece cannot move now.')
     }
-    if(state.check&&state.called) return t('장군이고 빅장이에요. 궁을 지키면서 마주 보지 않게 두세요. 안 그러면 점수로 끝나요.','Check, and the kings face each other. Protect your king and break the line too, or the game ends on points.')
+    if(state.check&&state.called) return t('장군이고 빅장이에요! 둘 다 피하지 않으면 점수로 끝나요.','Check, and the kings face each other! Escape both, or points decide.')
     if(state.check) return t('장군이에요! 궁을 지키세요.','Check! Protect your king.')
     if(state.called) return t('빅장이에요. 이번에 피하지 않으면 점수로 끝나요.','The kings face each other. Break the line now, or the game ends on points.')
     if(state.rests) return t('상대가 쉬었어요. 나도 쉬면 점수로 끝나요.','Your opponent rested. If you rest too, the game ends on points.')
