@@ -43,15 +43,16 @@ def pages(browser, new):
             p.goto(ORIGIN+base)
             p.locator(f'a[href="play/{game}/"]').first.click()
             p.wait_for_url(ORIGIN+base+'play/'+game+'/')
-            p.locator('#mini-board, #board, #view svg').first.wait_for()
+            p.locator('#mini-board, #setup, #board, #view svg').first.wait_for()
             words = p.locator('body').inner_text().replace('한국어', '')
             assert '' == ''.join(HANGUL.findall(words)) if lang == 'en' else HANGUL.search(words), (lang, game, words)
             assert not re.search('undefined|null', words), (lang, game)
             empty = p.evaluate("[...document.querySelectorAll('[data-en]')].filter(e=>e.dataset.en&&!e.matches('meta')&&!e.textContent).map(e=>e.outerHTML)")
             assert not empty, (lang, game, empty)
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'), (lang, game)
+            p.wait_for_function('performance.now()>600')  # A board game does not take the second half of a double press on the way in.
             p.locator('.brand').click()
-            p.wait_for_url(re.compile('^'+re.escape(ORIGIN+base)+'(#games)?$'))
+            p.wait_for_url(re.compile('^'+re.escape(ORIGIN+base)+'(#games|#boards)?$'))
         p.close()
 
 
