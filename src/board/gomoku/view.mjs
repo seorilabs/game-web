@@ -28,7 +28,7 @@ export default {
   size:[WIDTH,WIDTH],columns:SIZE,step:STEP,settings:{},
   spots:Array.from({length:SIZE*SIZE},(_,i)=>name((SIZE-1-Math.floor(i/SIZE))*SIZE+i%SIZE)),
   place,draw,side,
-  hero:'h8 i9 h9 h10 i8 g8 j9 i10 k10 h7 j8 k8 j10',
+  hero:()=>({moves:'h8 i9 h9 h10 i8 g8 j9 i10 k10 h7 j8 k8 j10'.split(' ')}),
   chip:n=>`<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="url(#${n?'white':'black'})"/></svg>`,
   label:({board},at)=>{ const c=board[spot(at)]; return c?t(side(c-1)+' 돌',side(c-1)+' stone'):t('빈자리','empty') },
   say:(_,move)=>move,

@@ -101,7 +101,7 @@ export const write=move=>name(move&127)+name(move>>7&127)+(move>>14?'..nbrq'[mov
 // Two positions are the same when the same moves are possible, so en passant counts only if it can be played.
 function key(p){
   const ep=p.ep>=0&&legal(p).some(m=>(m>>7&127)===p.ep&&(p.b[m&127]&7)===PAWN)?p.ep:-1
-  return [p.b.join(''),p.turn,p.castle,ep].join()
+  return String.fromCharCode(...p.b,p.turn,p.castle,ep+1)
 }
 function weak({b}){
   const colors=new Set()

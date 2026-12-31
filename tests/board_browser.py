@@ -11,10 +11,13 @@ ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 SHOTS = os.getenv('QA_SHOTS')
 expect.set_options(timeout=10000) # A busy computer can stop a browser for seconds.
 HANGUL = re.compile('[가-힣]')
+SPOTS = re.compile(r'[a-o]\d+')
 # moves: a game in progress. win: a whole game for two that the first side wins. name: what the pages call it.
 GAMES = {
     'gomoku': {'name': ('오목', 'Gomoku'), 'stones': True, 'moves': 'h8 i9 h9 h10 i8 g8', 'win': 'h8 a1 i8 b1 j8 c1 k8 d1 l8'},
     'chess': {'name': ('체스', 'Chess'), 'stones': False, 'moves': 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5', 'win': 'f2f3 e7e5 g2g4 d8h4'},
+    'janggi': {'name': ('장기', 'Janggi'), 'stones': False, 'options': {'setup': [3, 3]}, 'moves': 'h1g3 b10c8 h3e3 b8e8 a4b4 i7h7',
+               'win': 'e2d3 e7f7 i4h4 g7g6 b3e3 e9f8 i1i7 g6h6 i7f7'},
 }
 SIZES = [(320, 568, 16), (390, 844, 16), (768, 1024, 16), (1280, 800, 16), (844, 390, 16), (568, 320, 16), (390, 844, 24), (320, 568, 24)]
 
@@ -83,10 +86,13 @@ class Player:
             if self.touch:
                 self.act('place')
             return
-        self.press(f'[data-spot={move[:2]}]')
-        expect(self.p.locator(f'[data-spot={move[2:4]}]')).to_have_class('free')
-        self.press(f'[data-spot={move[2:4]}]')
-        if move[4:]:
+        if move == 'rest':
+            return self.act('rest')
+        here, there = SPOTS.findall(move)
+        self.press(f'[data-spot={here}]')
+        expect(self.p.locator(f'[data-spot={there}]')).to_have_class('free')
+        self.press(f'[data-spot={there}]')
+        if move != here+there:
             self.press(f'[data-move={move}]')
 
     def moves(self):
@@ -140,10 +146,10 @@ def fits(browser, game, size, lang):
         assert not hidden, (what, hidden)
 
     check('setup', False)
-    if px == 16:
+    if px == 16 and (game, h) != ('janggi', 320): # Its setups do not fit beside the rest on the lowest screen, so that one scrolls.
         shown('setup', '#choices button')
     # The largest text on the smallest phone scrolls. Everywhere else the whole table fits.
-    s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()}})
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': GAMES[game].get('options', {}), 'moves': GAMES[game]['moves'].split()}})
     s.go()
     check('play', size != (320, 568, 24))
     s.press('#menu')
@@ -250,7 +256,7 @@ def keys(browser, game):
             walk(move)
             p.keyboard.press(('Enter', 'Space')[i % 2])
         else:
-            for spot in (move[:2], move[2:4]):
+            for spot in SPOTS.findall(move):
                 walk(spot)
                 p.keyboard.press(('Enter', 'Space')[i % 2])
         assert p.locator('[data-spot][tabindex="0"]').count() == 1
@@ -303,6 +309,8 @@ def returning(browser, game):
     # The same position, turn and opponent after a reload, in either language, and the record is not counted twice.
     s = Player(browser, game, 'ko').go()
     p = s.p
+    if p.locator('[data-set=mark]').count(): # Until it is chosen, each language starts with its own kind of pieces.
+        s.press('[data-set=mark][data-value="0"]')
     s.begin(1)
     s.play(GAMES[game]['moves'].split()[0])
     expect(p.locator('#mine.on')).to_be_visible()
@@ -321,7 +329,7 @@ def returning(browser, game):
     assert not HANGUL.search(p.locator('#sheet').inner_text().replace('한국어', ''))
     p.keyboard.press('Escape')
     # Reloading while the computer thinks asks it again.
-    s.store({**s.saved(), 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': GAMES[game]['moves'].split()[:5]}})
+    s.store({**s.saved(), 'game': {'foe': 2, 'side': 0, 'options': GAMES[game].get('options', {}), 'moves': GAMES[game]['moves'].split()[:5]}})
     p.goto(ORIGIN+f'/play/{game}/')
     expect(p.locator('#mine.on')).to_be_visible()
     assert len(s.moves()) == 6
@@ -437,7 +445,7 @@ def senses(browser, game):
         assert p.evaluate('(r=>r.top>=0&&r.bottom<=innerHeight)(document.activeElement.getBoundingClientRect())')
         s.close()
     # The board stays where it is while the computer thinks, however large the text.
-    for lang, w, h, px in (('en', 320, 568, 24), ('en', 360, 740, 20), ('en', 390, 844, 24), ('ko', 390, 844, 24), ('en', 390, 844, 16)):
+    for lang, w, h, px in (('en', 320, 568, 24), ('en', 360, 740, 24), ('ko', 375, 667, 24), ('en', 360, 640, 24), ('ko', 430, 600, 24), ('en', 390, 844, 24), ('ko', 390, 844, 20), ('en', 390, 844, 16)):
         s = Player(browser, game, lang, size=(w, h))
         s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
         s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))
@@ -449,12 +457,14 @@ def senses(browser, game):
                 s.go()
                 assert s.p.locator('#foe .dots').count() == 2 - moves
                 tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            assert w == 320 or s.p.evaluate('document.documentElement.scrollHeight<=innerHeight'), (lang, w, px, foe) # Only the narrowest scrolls.
             # A hint of two lines does not move it either: here the end of the game, below the computer giving no answer.
             s.act('resign')
             s.act('give')
             s.act('close')
             tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
             assert max(tops) - min(tops) < .5, (lang, w, px, foe, tops)
+            assert w == 320 or s.p.evaluate('document.documentElement.scrollHeight<=innerHeight'), (lang, w, px, foe, 'end')
         s.context.unroute('**/src/board/brain.mjs')
         s.context.route('**/src/board/brain.mjs', lambda route: route.abort())
         s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {'setup': [3, 3]} if game == 'janggi' else {}, 'moves': GAMES[game]['moves'].split()[:1]}})
@@ -722,6 +732,8 @@ def gomoku(browser, game):
 
 
 # Fourteen pieces taken by White and twelve by Black. After the last move Black is to think.
+# Cho is in check and the kings face each other, with few pieces left.
+FACING = 'h1f4 g7f7 e2e3 a7b7 i4h4 a10a4 i1i7 a4a1 i7h7 f10e10 h7h8 a1a8 h8b8 a8b8 b3b8 c10b8 h3h10 i10h10 d1d2 h10h4 e4e5 h4g4 f4c6 c7c6 g1i2 g4c4 e5f5 c4c1 i2h4 c1f1 f5g5 f1b1 e3f3 f7g7 h4f5 e9d8 d2d3 b1c1 f5g7 b8d7 f3e3 c1c3 g7h5 c3d3 e3d3 g10i9 g5g6 b7c7 g6g7 i9h7 g7h7 d7e5'.split()
 PROMOTE = 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()  # Next, b7 takes a8.
 TAKEN = ('b1c3 c7c6 h2h3 b7b5 c3b5 c6b5 e2e4 e7e5 g1e2 g8f6 h3h4 f6e4 b2b3 e4f2 a2a4 f2h1 a4b5 d8h4 g2g3 h1g3 a1a7 g3e2 e1e2 a8a7 '
          'c2c3 h4b4 c3b4 f8b4 b5b6 b4d2 b6a7 d2c1 d1c1 d7d6 a7b8b f7f5 b8d6 e5e4 c1c8 e8f7 c8f5 f7e8 f5e4 e8d7 e4h7 d7d6 h7g7').split()
@@ -813,6 +825,119 @@ def chess(browser, game):
     s.close()
 
 
+def janggi(browser, game):
+    # Setups, both kinds of pieces, resting, points, facing kings, a third repetition and the turned board.
+    s = Player(browser, game, 'ko').go()
+    p = s.p
+    label = lambda at: p.locator(f'[data-spot={at}]').get_attribute('aria-label').split(', ')[1]
+    theirs = p.locator('.theirs').inner_text().split(': ')[1]
+    s.press('[data-set=setup][data-value="0"]')
+    s.begin(1)
+    assert [label(at) for at in ('b1', 'c1', 'g1', 'h1')] == ['초 '+n for n in '상마상마']
+    assert [label(at) for at in ('h10', 'g10', 'c10', 'b10')] == ['한 '+n for n in theirs]
+    assert p.locator('#art text').count() == 32
+    s.press('#menu')
+    s.press('#sheet [data-set=mark][data-value="1"]')
+    s.act('close')
+    assert p.locator('#art text').count() == 0
+    s.press('#menu')
+    s.act('fresh')
+    s.act('leave')
+    # Two people: each side has its own setup.
+    s.press('[data-set=foe][data-value="3"]')
+    s.press('[data-set=setup][data-value="2"]')
+    s.press('[data-set=other][data-value="1"]')
+    s.act('start')
+    assert [label(at) for at in ('b1', 'c1', 'g1', 'h1')] == ['초 상', '초 마', '초 마', '초 상']
+    assert [label(at) for at in ('h10', 'g10', 'c10', 'b10')] == ['한 마', '한 상', '한 마', '한 상']
+    s.play('a4a5')
+    s.play('a7a6')
+    s.play('a5a6')
+    assert '71.5' in p.locator('#foe').inner_text() and '72' in p.locator('#mine').inner_text()
+    s.act('rest')
+    expect(p.locator('#hint')).to_have_text('상대가 쉬었어요. 나도 쉬면 점수로 끝나요.')
+    s.act('undo')
+    # Pressed twice by mistake, it is one side resting and not both.
+    s.twice('[data-act=rest]')
+    assert s.moves()[3:] == ['rest'] and not p.locator('#sheet[open]').count()
+    s.act('rest')
+    expect(p.locator('#sheet-title')).to_have_text('초가 이겼어요.')
+    expect(p.locator('#sheet')).to_contain_text('두 쪽이 잇달아 쉬었어요. 초 72점, 한 71.5점이에요.')
+    s.act('close')
+    # The third time is marked and explained instead of being offered.
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {'setup': [3, 3]}, 'moves': 'a1a2 a10a9 a2a1 a9a10 a1a2 a10a9 a2a1'.split()}})
+    s.go()
+    s.press('[data-spot=a9]')
+    expect(p.locator('#hint')).to_contain_text('같은 국면이 세 번째')
+    assert not p.locator('[data-spot=a10].free').count() and '둘 수 없어요' in p.locator('[data-spot=a10]').get_attribute('aria-label')
+    s.press('[data-spot=a10]')
+    expect(p.locator('#hint')).to_contain_text('같은 국면이 세 번째')
+    p.keyboard.press('Escape')
+    # Playing Han, the board is turned around.
+    s.press('#menu')
+    s.act('fresh')
+    s.act('leave')
+    s.begin(0, 1)
+    expect(p.locator('#mine.on')).to_be_visible()
+    top, low = (p.locator(f'[data-spot={at}]').bounding_box() for at in ('i1', 'a10'))
+    assert top['x'] < low['x'] and top['y'] < low['y']
+    s.play(s.best())
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert len(s.moves()) == 3
+    # In check with the kings face to face, both have to be answered, and the hint says so. The score is never split over two lines.
+    for w in (360, 375, 390):
+        p.set_viewport_size({'width': w, 'height': 844})
+        s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {'setup': [2, 2]}, 'moves': FACING}})
+        s.go()
+        expect(p.locator('#hint')).to_contain_text('장군이고 빅장이에요')
+        s.play('d3d2')
+        expect(p.locator('#sheet-title')).to_have_text('한이 이겼어요.')
+        assert p.evaluate('[...document.querySelectorAll(".whole")].map(e=>e.getClientRects().length)') == [1]*4
+    s.close()
+    # Large text on a narrow screen never breaks a name in two.
+    for lang in ('ko', 'en'):
+        for w, h in ((320, 568), (360, 740), (390, 844), (568, 320)):
+            s = Player(browser, game, lang, size=(w, h))
+            s.p.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='24px')")
+            s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))
+            s.go()
+            for foe in (0, 1, 2, 3):
+                s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {'setup': [3, 3]}, 'moves': ['a4a5']}})
+                s.go()
+                bad = s.p.evaluate('''()=>[...document.querySelectorAll('.strip strong')].filter(e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)).map(e=>e.textContent)''')
+                assert not bad, (lang, w, h, foe, bad)
+            s.close()
+    # The longest hints and result fit the smallest screens with large text too.
+    for w, h in ((568, 320), (320, 568), (360, 740), (412, 640)):
+        s = Player(browser, game, 'en', size=(w, h))
+        p = s.p
+        p.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='24px')")
+        s.go()
+        tops = []
+        for setup, moves in (([3, 3], []), ([3, 3], 'a1a2 a10a9 a2a1 a9a10 a1a2 a10a9 a2a1'.split()), ([2, 2], FACING)):
+            s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {'setup': setup}, 'moves': moves}})
+            s.go()
+            if len(moves) == 7:
+                s.press('[data-spot=a9]')
+            tops.append(p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            assert w == 320 or h == 320 or p.evaluate('document.documentElement.scrollHeight<=innerHeight'), (w, h, len(moves))
+        s.play('d3d2')
+        p.locator('#sheet[data-page=end]').wait_for()
+        assert p.evaluate('document.querySelector("#sheet").scrollHeight<=document.querySelector("#sheet").clientHeight+1'), w
+        assert max(tops) - min(tops) < 1, (w, tops)
+        s.close()
+    # Resting on the first move only passes the turn, and the narrowest screen has room for all of it.
+    s = Player(browser, game, 'en', size=(320, 568)).go()
+    p = s.p
+    s.begin(1)
+    s.act('rest')
+    expect(p.locator('#foe .dots')).to_be_visible()
+    assert p.evaluate('document.documentElement.scrollHeight<=innerHeight')
+    expect(p.locator('#mine.on')).to_be_visible()
+    assert s.moves()[0] == 'rest' and s.moves()[1] != 'rest'
+    s.close()
+
+
 def run(job):
     engine, check, args = job
     with sync_playwright() as w:
@@ -833,7 +958,7 @@ if __name__ == '__main__':
             jobs += [(engine, fits, (game, size, lang)) for size in SIZES for lang in ('ko', 'en')]
             jobs += [(engine, journey, (game, True, 'ko')), (engine, journey, (game, False, 'en'))]
             jobs += [(engine, check, (game,)) for check in (pair, keys, thinking, returning, trouble, settings, senses)]
-            jobs += [(engine, only, (game,)) for only in (gomoku, chess) if only.__name__ == game]
+            jobs += [(engine, only, (game,)) for only in (gomoku, chess, janggi) if only.__name__ == game]
     with ThreadPoolExecutor(4) as pool:
         failed = [line for line in pool.map(run, jobs) if line]
     print('\n'.join(failed) or f'{len(jobs)} parts ok')

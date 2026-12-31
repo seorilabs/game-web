@@ -11,7 +11,7 @@ const save=openSave(id,()=>localStorage,rules,{foe:4,side:3,...view.settings})
 const TWO=3 // The last opponent is a friend on the same device.
 const FOES=[['squirrel',()=>t('다람쥐','Squirrel'),()=>t('쉬움','Easy')],['raccoon',()=>t('너구리','Raccoon'),()=>t('보통','Normal')],
   ['owl',()=>t('올빼미','Owl'),()=>t('어려움','Hard')],['pair',()=>t('둘이 두기','Two players'),()=>t('한 기기로','One device')]]
-const setting=name=>save.settings[name]??({foe:1}[name]??0)
+const setting=name=>save.settings[name]??view.defaults?.(name)??(name==='foe'?1:0)
 const button=(act,text,{cls='',art='',more=''}={})=>`<button type="button" data-act="${act}" class="${cls}" ${more}>${art&&icon(art)}${text}</button>`
 
 document.body.insertAdjacentHTML('afterbegin',lights)
@@ -74,8 +74,8 @@ let cells=[]
 const spotAt=at=>{ const [x,y]=view.place(at); return flip()?[view.size[0]-x,view.size[1]-y]:[x,y] }
 
 function create(){
-  const side=setting('side')
-  begin({foe:setting('foe'),side:setting('foe')===TWO?0:side===2?Math.floor(Math.random()*2):side,options:view.options?.(setting)??{},moves:[]})
+  const two=setting('foe')===TWO,side=two?0:setting('side')===2?Math.floor(Math.random()*2):setting('side')
+  begin({foe:setting('foe'),side,options:view.options?.(setting,side,two)??{},moves:[]})
   save.keep(round)
   render()
   scrollTo(0,0)
@@ -183,6 +183,7 @@ function choose(at){
 // Pick a piece up, put it down, pick another, or move.
 function grab(at){
   if(!mine()) return
+  if(picked&&view.blocked?.(state,picked).includes(at)) return // The reason is on the screen already.
   options=picked?rules.moves(state).filter(text=>view.split(text).join()===[picked,at].join()):[]
   if(options.length===1) return move(options[0])
   if(options.length) return open('promote')
@@ -196,7 +197,7 @@ function strip(side){
   const animal=me?'duck':alone()?FOES[foe][0]:'friend',on=!end&&state.turn===side
   const words=[['level',alone()&&!me&&FOES[foe][2]()],['side',alone()&&view.side(side)],
     ['now',on&&(thinking?`<i class="dots">${t('생각 중','thinking')}</i>`:me||!alone()?t('둘 차례','to move'):'')]].filter(([,word])=>word)
-  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.map(([name,word],i)=>`<span class="${name}">${word}${i<words.length-1?' · ':''}</span>`).join('')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side)}</span>`]
+  return [on,`${face(animal)}<div><strong>${who(side)}</strong><small>${words.map(([name,word],i)=>`<span class="${name}">${word}${i<words.length-1?' · ':''}</span>`).join('')}</small></div>${view.extra?.(state,side)??''}<span class="chip">${view.chip(side,setting)}</span>`]
 }
 
 function render(){
@@ -216,14 +217,14 @@ function table(){
   el('board').setAttribute('aria-label',t('판. 방향키로 움직여요.','Board. Use the arrow keys.'))
   el('board').dataset.turn=mine()?state.turn:''
   el('art').innerHTML=view.draw(state,rest)
-  const text=round.moves.at(-1),last=text&&(stones?text:view.split(text)[1])
+  const text=round.moves.at(-1),barred=picked&&view.blocked?.(state,picked)||[],last=text&&(stones?text:view.split(text)[1])
   for(const cell of cells){
     const at=cell.dataset.spot
-    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here'),at===last&&t('마지막 수','last move')].filter(Boolean).join(', '))
+    cell.setAttribute('aria-label',[at,view.label(state,at),at===picked&&t('골랐어요','picked'),picked&&!stones&&free.has(at)&&t('둘 수 있어요','can move here'),barred.includes(at)&&t('둘 수 없어요','cannot move here'),at===last&&t('마지막 수','last move')].filter(Boolean).join(', '))
     cell.className=free.has(at)?'free':''
   }
-  el('hint').textContent=stuck?trouble()
-    :end?`${verdict()} ${reason()}`:mine()?view.hint({state,picked,free,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
+  el('hint').innerHTML=stuck?trouble()
+    :end?`${verdict()} ${whole(reason())}`:mine()?view.hint({state,picked,free,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
   // The same buttons stay in place, so a press that began before the computer moved still counts.
   const wait=ending?'disabled':'',html=end?button('again',t('다시 두기','Play again'),{cls:'main',more:wait})+button('leave',t('상대 바꾸기','Change opponent'),{more:wait})
     :(stuck?button('retry',t('다시 생각하기','Try again'),{cls:'main'}):touch&&stones?button('place',t('두기','Place'),{cls:'main',more:picked?'':'disabled'}):'')
@@ -240,6 +241,8 @@ function table(){
   if(focus&&(focus.disabled||!focus.isConnected)) (acts.querySelector(`[data-act="${focus.dataset.act}"]:not(:disabled)`)??spotlight()).focus()
 }
 const reason=()=>end.reason!=='resign'?view.reason(end):alone()?t('내가 기권했어요.','You resigned.'):t(`${subject(view.side(1-end.winner))} 기권했어요.`,`${view.side(1-end.winner)} resigned.`)
+// Words joined by a no-break space stay on one line. WebKit would still break after the point in 47.5.
+const whole=text=>text.replace(/\S+\u00a0\S+/g,'<span class="whole">$&</span>')
 function verdict(){
   if(end.winner===null) return t('비겼어요.','Draw.')
   if(!alone()) return t(`${subject(view.side(end.winner))} 이겼어요.`,`${view.side(end.winner)} wins.`)
@@ -249,12 +252,13 @@ function verdict(){
 function pick(name,value,html,cls=''){ return `<button type="button" class="${cls}" data-set="${name}" data-value="${value}" aria-pressed="${setting(name)===value}">${html}</button>` }
 const score=row=>row.some(Boolean)?t(`${row[0]}승 ${row[1]}무 ${row[2]}패`,`${row[0]}W ${row[1]}D ${row[2]}L`):t('기록 없음','No games')
 function choices(){
-  setup.querySelector('.hero').innerHTML=view.hero?`<div class="wood"><svg viewBox="0 0 ${view.size.join(' ')}">${view.draw(replay(rules,{moves:view.hero.split(' ')}),{setting})}</svg></div>`:''
+  const two=setting('foe')===TWO,about={setting,pick,two,side:two?0:setting('side')%2,foe:FOES[setting('foe')][1]()}
+  setup.querySelector('.hero').innerHTML=`<div class="wood"><svg viewBox="0 0 ${view.size.join(' ')}">${view.draw(replay(rules,view.hero(about)),{setting,flip:Boolean(view.flips&&about.side)})}</svg></div>`
   const seen=document.activeElement?.dataset
   el('choices').innerHTML=`<div class="who"><h2>${t('누구와 둘까요?','Who do you want to play?')}</h2>
 <div class="foes">${FOES.map(([animal,name,level],i)=>pick('foe',i,`${face(animal)}<strong>${name()}</strong><small>${level()}${i<TWO?`<br>${score(save.record[i])}`:''}</small>`)).join('')}</div></div>
-<div class="how">${setting('foe')===TWO?'':`<h2>${t('순서','Order')}</h2><div class="picks">${[0,1].map(i=>pick('side',i,`${view.chip(i)}<span>${view.side(i)}<small>${i?t('나중에','second'):t('먼저','first')}</small></span>`)).join('')}${pick('side',2,t('무작위','Random'))}</div>`}
-${view.choices?.({setting,pick})??''}
+<div class="how">${two?'':`<h2>${t('순서','Order')}</h2><div class="picks">${[0,1].map(i=>pick('side',i,`${view.chip(i,setting)}<span>${view.side(i)}<small>${i?t('나중에','second'):t('먼저','first')}</small></span>`)).join('')}${pick('side',2,t('무작위','Random'))}</div>`}
+${view.choices?.(about)??''}
 <div class="go">${button('start',t('대국 시작','Start game'),{cls:'main'})}</div></div>`
   if(seen?.set) el('choices').querySelector(`[data-set="${seen.set}"][data-value="${seen.value}"]`)?.focus()
   if(box.parentElement!==setup) setup.append(box)
@@ -263,13 +267,14 @@ ${view.choices?.({setting,pick})??''}
 const PAGES={
   menu:()=>`<h2 id="sheet-title">${t('메뉴','Menu')}</h2>
 ${button('close',t('닫기','Close'),{cls:'main'})}${round?button('fresh',t('새 대국','New game')):''}${button('sound',sound?t('소리 끄기','Turn sound off'):t('소리 켜기','Turn sound on'))}
+${view.menu?.({pick})??''}
 <h3>${t('규칙','Rules')}</h3><ul>${view.rules().map(line=>`<li>${line}</li>`).join('')}</ul>
 <p><a href="/assets/board/licenses.txt" target="_blank">${t('글꼴과 그림의 라이선스','Font and artwork licenses')}</a></p>`,
   quit:()=>`<h2 id="sheet-title">${t('두던 판을 그만둘까요?','Leave this game?')}</h2><p id="sheet-text">${t('그만둔 판은 전적에 남지 않아요.','It will not count in your record.')}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('leave',t('새 대국','New game'))}`,
   resign:()=>`<h2 id="sheet-title">${t('기권할까요?','Resign this game?')}</h2><p id="sheet-text">${alone()?t('이 판은 진 것으로 남아요.','It will count as a loss.'):t(`${subject(view.side(1-state.turn))} 이겨요.`,`${view.side(1-state.turn)} will win.`)}</p>${button('close',t('계속 두기','Keep playing'),{cls:'main'})}${button('give',t('기권','Resign'))}`,
   promote:()=>`<h2 id="sheet-title">${t('무엇으로 바꿀까요?','Promote to')}</h2><div class="picks">${options.map(text=>`<button type="button" data-move="${text}">${view.promoted(text,state.turn)}</button>`).join('')}</div>${button('close',t('취소','Cancel'))}`,
   end:()=>`${face(!alone()?'pair':end.winner===round.side?'duck':FOES[round.foe][0])}<h2 id="sheet-title">${verdict()}</h2>
-<p id="sheet-text">${reason()}</p>
+<p id="sheet-text">${whole(reason())}</p>
 ${alone()?`<p id="sheet-record" class="record">${t(`${FOES[round.foe][1]()} 상대 전적`,`You vs ${FOES[round.foe][1]()}:`)} ${score(save.record[round.foe])}</p>`:''}
 ${button('again',t('다시 두기','Play again'),{cls:'main'})}${button('leave',t('상대 바꾸기','Change opponent'))}${button('close',t('판 보기','View board'))}`
 }
@@ -303,7 +308,7 @@ sheet.addEventListener('click',event=>{ if(outside&&beyond(event)) sheet.close()
 
 const ACTS={
   start:create,again:create,leave,undo,
-  place:()=>move(picked),retry:next,
+  place:()=>move(picked),retry:next,rest:()=>move('rest'),
   resign:()=>open('resign'),
   give:()=>{ const loser=alone()?round.side:state.turn; end={winner:1-loser,reason:'resign'}; finish() },
   fresh:()=>end?leave():open('quit'),
@@ -313,14 +318,15 @@ const ACTS={
 el('menu').onclick=()=>open('menu')
 // The second half of a double press, less than .6 seconds after the first, may find something new in the same place: a window
 // that has opened, or the board behind one that has closed. It was not meant for that, so it is dropped here.
-// Pressing the same button twice counts twice. Pressing the same spot of the board does not.
+// Pressing the same button twice counts twice. Pressing the same spot of the board, or resting, does not: with two players the
+// second would be the other side's move.
 // A press on what came up by itself less than .3 seconds ago was meant for what was there before. One on the board while the
 // computer thinks is nothing at all, so the next one counts.
 const nameOf=at=>{ const it=at?.closest('button,a'); return it?JSON.stringify([it.id,{...it.dataset}]):at?.closest('dialog')?'window':'' }
 const under=(x,y)=>nameOf(document.elementFromPoint(x,y))
 let tap={at:-600}
 addEventListener('click',event=>{
-  const {target,clientX:x,clientY:y,detail,timeStamp:at}=event,name=nameOf(target),key=!detail,spot=target.closest('[data-spot]')
+  const {target,clientX:x,clientY:y,detail,timeStamp:at}=event,name=nameOf(target),key=!detail,spot=target.closest('[data-spot],[data-act=rest]')
   const again=at-tap.at<600&&key===tap.key&&(key||Math.hypot(x-tap.x,y-tap.y)<40)
   if(at-sprung.at<300&&target.closest(sprung.where)||again&&(name===tap.name?spot:key||under(tap.x,tap.y)!==tap.under)){ event.stopImmediatePropagation(); event.preventDefault() }
   else tap=spot&&!mine()?{at:-600}:{at,x,y,key,name,under:under(x,y)}
