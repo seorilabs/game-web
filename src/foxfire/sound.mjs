@@ -15,16 +15,21 @@ function ready(){
     if(!audio){
       audio=new AudioContext()
       out=audio.createGain()
-      out.gain.value=.5
+      out.gain.value=1.5
+      // Many sounds at once stay under the ceiling.
+      const hold=audio.createDynamicsCompressor()
+      hold.threshold.value=-10
+      hold.ratio.value=12
+      hold.connect(audio.destination)
       // A short echo puts the sounds under stone.
       const echo=audio.createDelay(1),back=audio.createGain(),dull=audio.createBiquadFilter()
       echo.delayTime.value=.17
       back.gain.value=.26
       dull.type='lowpass'
       dull.frequency.value=1500
-      out.connect(audio.destination)
+      out.connect(hold)
       out.connect(echo).connect(dull).connect(back).connect(echo)
-      back.connect(audio.destination)
+      back.connect(hold)
       hiss=audio.createBuffer(1,audio.sampleRate,audio.sampleRate)
       hiss.getChannelData(0).forEach((_,i,a)=>{ a[i]=Math.random()*2-1 })
     }
@@ -62,8 +67,8 @@ function noise(pitch,long,loud,{wait=0,type='bandpass',q=1,to=pitch}={}){
   n.stop(at+long+.02)
 }
 const all={
-  step(){ noise(210+Math.random()*80,.09,.16,{type:'lowpass'}); tone(95,60,.07,.1) },
-  turn(){ noise(700,.09,.03,{to:350}) },
+  step(){ noise(210+Math.random()*80,.09,.34,{type:'lowpass'}); tone(95,60,.07,.16) },
+  turn(){ noise(700,.12,.2,{to:350}) },
   coin(){ tone(1320,1320,.07,.12,{type:'triangle'}); tone(1760,1760,.16,.12,{wait:.06,type:'triangle'}) },
   gem(){ [880,1109,1319,1760].forEach((f,i)=>tone(f,f,.28,.1,{wait:i*.055,type:'triangle'})) },
   key(){ [659,880,1319].forEach((f,i)=>tone(f,f,.4,.13,{wait:i*.1,type:'triangle'})) },
@@ -71,18 +76,18 @@ const all={
   heart(){ tone(440,880,.3,.14,{wait:.55}); tone(660,1320,.35,.1,{wait:.68}) },
   locked(){ tone(150,110,.12,.22,{type:'square'}); tone(140,100,.14,.2,{wait:.14,type:'square'}) },
   gate(){ noise(120,1.15,.42,{type:'lowpass',to:190}); tone(52,64,1.1,.3); [523,784,1047].forEach((f,i)=>tone(f,f,.7,.07,{wait:.7+i*.12})) },
-  leave(){ tone(300,900,.8,.08); noise(500,.8,.06,{to:2400}) },
-  hurt(){ tone(330,90,.32,.28,{type:'sawtooth'}); noise(900,.16,.2,{to:200}) },
-  fell(){ tone(420,70,.55,.2) },
+  leave(){ tone(300,120,1.2,.14); noise(500,1.2,.14,{to:180}) },
+  hurt(){ tone(330,90,.34,.6,{type:'sawtooth'}); noise(900,.18,.6,{to:200}) },
+  fell(){ tone(420,70,.55,.4) },
   lost(){ [392,330,262,196].forEach((f,i)=>tone(f,f*.98,.5,.14,{wait:.25+i*.2,type:'triangle'})) },
   won(){ [523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.7,.12,{wait:i*.13,type:'triangle'})) },
-  spikes_warn(n){ noise(2300,.05,.12*n,{q:4}); noise(2300,.05,.12*n,{wait:.16,q:4}) },
-  spikes_on(n){ noise(3200,.16,.26*n,{q:3,to:5200}); tone(210,160,.08,.14*n,{type:'square'}) },
-  darts_warn(n){ tone(180,300,.7,.09*n,{type:'sawtooth'}) },
-  darts_on(n){ for(let i=0;i<4;i++) noise(2600,.13,.2*n,{wait:i*.27,q:2,to:900}) },
-  crumble_shake(n){ for(let i=0;i<7;i++) noise(320+Math.random()*300,.09,.17*n,{wait:i*.13,q:2}) },
-  crumble_gone(n){ noise(170,.6,.45*n,{type:'lowpass',to:70}); tone(90,40,.5,.25*n) },
-  boulder_warn(n){ tone(70,85,.4,.22*n) }
+  spikes_warn(n){ for(let i=0;i<3;i++) noise(2300,.06,.75*n,{wait:i*.17,q:3}) },
+  spikes_on(n){ noise(3200,.18,.9*n,{q:2,to:5200}); tone(210,160,.1,.3*n,{type:'square'}) },
+  darts_warn(n){ tone(180,320,.75,.34*n,{type:'sawtooth'}) },
+  darts_on(n){ for(let i=0;i<4;i++) noise(2600,.14,.34*n,{wait:i*.27,q:1.5,to:900}) },
+  crumble_shake(n){ for(let i=0;i<7;i++) noise(320+Math.random()*300,.1,.8*n,{wait:i*.13,q:1.5}) },
+  crumble_gone(n){ noise(170,.6,.8*n,{type:'lowpass',to:70}); tone(90,40,.5,.4*n) },
+  boulder_warn(n){ tone(70,85,.45,.5*n); noise(150,.45,.5*n,{type:'lowpass'}) }
 }
 // Opening the audio device can take a moment, so it happens on the press that starts a run.
 export const wake=()=>{ ready() }
@@ -102,6 +107,6 @@ export function rumble(loud){
     n.start()
     roll={n,g}
   }
-  roll.g.gain.setTargetAtTime(loud*1.3,audio.currentTime,.08)
+  roll.g.gain.setTargetAtTime(loud*.6,audio.currentTime,.08)
 }
 export function quiet(){ if(roll){ roll.n.stop(); roll=null } }
