@@ -92,9 +92,9 @@ export default {
   extra:(state,n)=>`<span class="points">${t(`<b>${score(state.score[n])}</b>점`,`<b>${score(state.score[n])}</b> pts`)}</span>`,
   acts:({state,mine,button})=>button('rest',t('한수쉼','Rest'),{art:'pass',more:mine&&state.list.some(move=>move%129===0)?'':'disabled'}),
   choices:({setting,pick,two,foe})=>{
-    const row=(name,title)=>`<h2>${title}</h2><div class="setups">${SETUPS.map((letters,i)=>pick(name,i,`<span aria-hidden="true">${[...letters].map(letter=>small(letter,setting('mark')===1)).join('')}</span><small aria-hidden="true">${setupName(i)}</small><b class="unseen">${setupLong(i)}</b>`)).join('')}</div>`
+    const row=(name,title,more='')=>`<div class="line"><h2>${title}</h2>${more}</div><div class="setups">${SETUPS.map((letters,i)=>pick(name,i,`<span aria-hidden="true">${[...letters].map(letter=>small(letter,setting('mark')===1)).join('')}</span><small aria-hidden="true">${setupName(i)}</small><b class="unseen">${setupLong(i)}</b>`)).join('')}</div>`
     return (two?row('setup',t('초의 상차림','Cho’s setup'))+row('other',t('한의 상차림','Han’s setup'))
-      :row('setup',t('내 상차림','Your setup'))+`<p class="theirs">${t(`${foe} 상차림: ${setupName(theirs)}`,`${foe}’s setup: ${setupName(theirs)}`)}</p>`)+`<h2>${t('기물 표기','Pieces show')}</h2>${marks(pick)}`
+      :row('setup',t('내 상차림','Your setup'),`<p class="theirs">${t(`${foe} 상차림: ${setupName(theirs)}`,`${foe}’s setup: ${setupName(theirs)}`)}</p>`))+`<div class="line"><h2>${t('기물 표기','Pieces')}</h2>${marks(pick)}</div>`
   },
   menu:({pick})=>`<h3>${t('기물 표기','Pieces show')}</h3>${marks(pick)}`,
   hint({state,picked,free}){
