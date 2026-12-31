@@ -28,6 +28,21 @@
 | [연잎 셈뛰기](https://game.seorilabs.com/play/tally-pads/) | 빛나는 연잎 누르기, 방향키나 W·A·S·D, 되돌리기(⌫) | 개구리가 선 연잎의 수만큼 위·아래·양옆으로 똑바로 뛰어 꽃 연잎에 딱 멈추기, 다섯 연못을 건너고 최소 횟수보다 적게 더 뛸수록 좋은 기록 |
 | [낙엽 더미](https://game.seorilabs.com/play/leaf-heap/) | 잎 누르기, 방향키로 고르고 Enter나 스페이스 | 붙어 있는 같은 잎 2장 이상을 눌러 쓸어 내기, n장이면 n×(n−1)점이라 한 번에 많이 쓸수록 좋고, 쓸 무리가 없으면 끝, 모두 쓸면 보너스 100점 |
 
+## 여우불 미궁
+
+[여우불 미궁](https://game.seorilabs.com/ko/play/foxfire-maze/)은 등불을 든 여우의 눈으로 지하 미로 다섯 층을 걷는 3D 게임이다. 층마다 열쇠를 찾아 문을 열고 내려간다. 보석은 100점, 동전은 10점, 보물 상자는 50점부터 200점까지이며 상자에서 하트가 나오기도 한다. 함정은 가시 바닥, 금 간 바닥, 화살 석상, 구르는 바위 네 가지이고 모두 다치게 하기 전에 움직임과 빛, 소리로 알린다. 하트 세 개를 잃으면 끝나고, 다섯째 층의 문 너머에서 여우불 왕관을 찾으면 성공이다.
+
+화면을 누르고 있으면 걷고, 옆으로 밀면 90도 돌고, 아래로 밀면 뒤돈다. 아래 단추도 같은 일을 한다. 키보드는 ↑(W)로 걷고 ←→(A, D)로 돌고 X로 뒤돌며, M은 지도, P와 Esc는 멈춤이다. 층마다 처음 상태를 `seori:foxfire:v1`에 저장해 이어 할 수 있다. 미로는 시드로 만들므로 `src/foxfire/maze.mjs`의 생성 순서를 바꾸면 저장해 둔 판의 층 모양이 달라진다.
+
+규칙(`maze.mjs`, `rules.mjs`)은 화면 없이 1초에 60번 계산하고, `scene.mjs`가 그 상태를 읽어 그린다. 3D는 three.js 0.188.0(MIT)에서 쓰는 이름만 `vendor/three/entry.mjs`에 적어 `assets/foxfire/three.mjs` 하나로 묶었다. 쓰는 이름을 늘리면 빈 폴더에 `three@0.188.0`과 `esbuild`를 설치하고 그 폴더에 entry.mjs를 복사해 다시 묶는다.
+
+```sh
+npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
+  --banner:js='/* three.js 0.188.0, MIT, https://threejs.org. License: three-license.txt */' --outfile=three.mjs
+```
+
+글꼴은 도현체(SIL OFL 1.1)에서 게임에 나오는 글자만 담았다. 새 글자를 쓰면 `tests/foxfire.test.mjs`가 실패하므로, `fonttools`와 `brotli`가 있는 Python으로 `python3 scripts/foxfire_font.py DoHyeon-Regular.ttf`를 다시 실행한다.
+
 ## 데뷔 옷장
 
 [데뷔 옷장](https://game.seorilabs.com/ko/play/debut-closet/)에서는 솔로부터 5인조까지 여러 팀을 꾸민다. ‘내 작업실’에서 ‘새 인물 만들기’를 누르면 이전 팀을 남겨 두고 새 솔로가 데뷔한다. ‘인물’에서 멤버나 그룹 이름을 검색해 다른 팀에 복사하거나 솔로로 따로 꾸민다. 보관하는 그룹 수에는 따로 제한이 없고 브라우저의 저장 공간에 따라 달라진다. 옷장 40벌과 미션 스탬프는 모든 팀이 함께 쓴다.
@@ -64,7 +79,7 @@
 
 ## 방문 통계
 
-페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
+페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻고, 여우불 미궁은 멈춤 창 안에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
 
 ## 개발과 검증
 
@@ -80,6 +95,7 @@ python3 tests/mini_browser.py
 python3 tests/closet_browser.py
 python3 tests/cats_browser.py
 python3 tests/lizard_browser.py
+python3 tests/foxfire_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.

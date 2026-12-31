@@ -28,6 +28,7 @@
 | 2026-12-30 | [도마뱀 옷장](2026-12-30-lizard-closet/design.md) · [테스트 계획](2026-12-30-lizard-closet/test-plan.json) | 저장소 소유자 세션 요청, 사람 설계 승인 없음 | 세션 요청(2026-12-30)에서 제작 지시. 웹 공개는 병합 때 확인 | [PR #36](https://github.com/seorilabs/game-web/pull/36) |
 | 2026-12-30 | [고양이 의상실](2026-12-30-cat-atelier/design.md) · [테스트 계획](2026-12-30-cat-atelier/test-plan.json) | 저장소 소유자 세션 요청, 사람 설계 승인 없음 | 세션 요청(2026-12-30)에서 제작 지시, 공개는 소유자의 병합으로 결정 | [PR #37](https://github.com/seorilabs/game-web/pull/37) |
 | 2026-12-31 | [낙엽 더미](2026-12-31-mini-leaf-heap/design.md) · [테스트 계획](2026-12-31-mini-leaf-heap/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #38](https://github.com/seorilabs/game-web/pull/38) |
+| 2026-12-31 | [여우불 미궁](2026-12-31-foxfire-maze/design.md) · [테스트 계획](2026-12-31-foxfire-maze/test-plan.json) | 저장소 소유자가 시안 세 가지 중 C 횃불 지하를 선택 | 세션 승인(2026-12-31)으로 병합과 웹 공개까지 | PR 번호는 만든 뒤 적음 |
 
 ## 예약 작업 미니게임의 공개 승인
 

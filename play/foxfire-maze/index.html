@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0605">
+<title data-en="Foxfire Maze - Free 3D Maze Adventure | Seori Arcade">여우불 미궁 - 3D 미로 탐험 게임 | Seori Arcade</title>
+<meta name="description" content="등불을 들고 지하 미로 다섯 층을 1인칭으로 탐험하는 무료 3D 미로 게임. 가시와 화살, 구르는 바위를 피해 보석과 보물 상자, 열쇠를 찾으세요. 들어갈 때마다 길이 바뀌어요." data-en="Explore five floors of a torchlit 3D maze in first person. Dodge spikes, darts and boulders, grab gems and treasure chests, and find the key. New halls every run.">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/foxfire/game.css">
+</head>
+<body>
+<main id="board" data-screen="title">
+<canvas id="view" tabindex="0"></canvas>
+<div id="shade" aria-hidden="true"></div>
+<section id="title">
+  <header>
+    <a class="brand" href="../../"><span aria-hidden="true">‹</span> Seori Arcade</a>
+    <button id="language" type="button" lang="en" data-en="한국어">English</button>
+  </header>
+  <div class="card">
+    <h1 data-en="Foxfire Maze">여우불 미궁</h1>
+    <p class="lead" data-en="Five floors down. Find the key, dodge the traps, bring back the treasure.">지하 다섯 층. 열쇠를 찾고, 함정을 피하고, 보물을 챙기세요.</p>
+    <div id="start"></div>
+    <ul id="how"></ul>
+    <p id="notice" role="alert" hidden></p>
+  </div>
+</section>
+<section id="hud" hidden>
+  <div class="bar">
+    <span class="chip" id="hearts" role="img"></span>
+    <span class="chip" id="score"></span>
+    <span class="chip" id="gems"></span>
+    <button class="chip" id="pause" type="button"></button>
+  </div>
+  <div class="side"><span class="chip" id="floor"></span><button id="map" type="button"><canvas id="chart" width="216" height="216"></canvas></button></div>
+  <p id="gain" aria-hidden="true"></p>
+  <div class="low">
+    <p id="tell" role="status"></p>
+    <div id="pad">
+      <button type="button" data-turn="-1"></button>
+      <button type="button" id="go"></button>
+      <button type="button" data-turn="1"></button>
+      <button type="button" data-turn="2"></button>
+    </div>
+  </div>
+</section>
+</main>
+<dialog aria-labelledby="head"><div id="sheet"></div><div id="privacy"></div></dialog>
+<script type="module" src="../../src/foxfire/game.mjs"></script>
+</body>
+</html>
