@@ -247,9 +247,41 @@ def hands(new):
     capture(p, 'face-on')
     p.locator('#acts button').first.click()
     assert until(p, 'pick')['moved'] == '1'
-    # Lifting the next one brings the view back to a corner, where the places lie side by side.
-    p.keyboard.press('ArrowUp')
-    assert pull(p)['phase'] in ('carry', 'over')
+
+    # A thumb that runs out of screen pulls in short goes, which add up. The middle block of a whole floor is safe.
+    q = new(**PHONE)
+    q.goto(ORIGIN+PAGE)
+    q.locator('[data-do=solo]').tap()
+    q.keyboard.press('ArrowUp'); q.keyboard.press('ArrowRight'); q.keyboard.press('ArrowLeft')
+    if state(q)['picked'] != '5:1':
+        q.keyboard.press('ArrowRight')
+    assert state(q)['picked'] == '5:1'
+    for go in range(6):
+        x, y = map(int, state(q)['at'].split(','))
+        q.mouse.move(x-6, y); q.mouse.down()
+        for i in range(1, 9):
+            q.mouse.move(x-6+i*4, y+i*1.6); q.wait_for_timeout(16)
+        q.wait_for_timeout(250); q.mouse.up(); q.wait_for_timeout(700)
+        if state(q)['phase'] != 'pick':
+            break
+    assert go >= 1 and until(q, 'carry')['moved'] == '0'
+
+    # With a block in the hand, a drag that leaves the places turns the tower and puts nothing down.
+    q.wait_for_timeout(700)
+    x, y = map(int, state(q)['places'].split()[0].split(':')[1:])
+    yaw = state(q)['yaw']
+    q.mouse.move(x, y); q.mouse.down(); q.mouse.move(x-130, y+120, steps=8); q.mouse.up()
+    turned(q, yaw)
+    assert state(q)['phase'] == 'carry'
+
+    # After a button, the arrows bring Enter back to the block.
+    d = new(viewport={'width': 1280, 'height': 720})
+    d.goto(ORIGIN+PAGE)
+    d.locator('[data-do=solo]').click()
+    d.locator('[data-do=right]').click()
+    d.keyboard.press('ArrowUp')
+    d.keyboard.press('Enter')
+    until(d, 'carry')
 
 
 def fall(new):
@@ -258,7 +290,8 @@ def fall(new):
     p.locator('[data-do=solo]').tap()
     topple(p)
     expect(p.locator('dialog')).to_be_visible()
-    expect(p.locator('dialog')).to_contain_text('새 기록!')
+    expect(p.locator('dialog')).to_contain_text('와르르!')
+    expect(p.locator('dialog')).to_contain_text('새 기록이에요!')
     expect(p.locator('dialog')).to_contain_text('1개 옮겼어요')
     assert p.evaluate('k=>localStorage.getItem(k)', KEY) == '1'
     capture(p, 'result')
@@ -340,7 +373,7 @@ def edges(new):
     p.locator('[data-do=solo]').tap()
     expect(p.locator('#notice')).to_be_hidden()
     topple(p)
-    expect(p.locator('dialog')).to_contain_text('최고 기록 1개 (지금 탭에서만 보여요)')
+    expect(p.locator('dialog')).to_contain_text('새 기록이에요! (지금 탭에서만 보여요)')
 
     # Without WebGL 2 the page says what is missing instead of staying blank.
     p = new(**PHONE)

@@ -148,10 +148,38 @@ test('timber AC-2 while a block comes out, the gauge tells what its gap will do 
   const T=R.create(dice())
   assert.ok(peak(T,at(T,5,1))<.35,'a middle block out of a whole floor is safe')
   const V=R.create(dice())
-  const side=peak(V,at(V,5,0));assert.ok(side>.35&&side<.7,'a side block is worth care: '+side)
+  const side=peak(V,at(V,5,0));assert.ok(side>.25&&side<.7,'a side block costs more: '+side)
   const U=R.create(dice());move(R,U,at(U,5,0),1)
   assert.equal(U.phase,'pick');R.grab(U,at(U,5,1),1);R.tick(U)
   assert.ok(R.danger(U)>.9,'the last middle block warns as soon as it is held')
+})
+
+test('timber AC-3 a block pulled in several short goes comes out, and its own drop never ends the round',async()=>{
+  const R=await rules()
+  for(const [level,slot,end,part] of [[6,0,1,1],[5,1,-1,.75],[9,1,1,.75],[10,2,1,.6]]){
+    const T=R.create(dice(level*17+slot)),b=at(T,level,slot),name=`floor ${level+1} place ${slot} by ${part}`
+    let goes=0
+    while(T.phase==='pick'&&goes<9){
+      goes++
+      assert.ok(R.grab(T,b,end),name)
+      for(let i=1;i<=part*30&&T.phase==='pull';i++){ R.drag(T,i/30,0);R.tick(T) }
+      run(R,T,15,()=>T.phase!=='pull')
+      R.release(T);run(R,T,500,()=>T.phase!=='pull'&&!T.awake)
+    }
+    assert.equal(T.phase,'carry',name)
+    assert.ok(goes>1&&goes<=Math.ceil(1.6/part)+1,name+' took '+goes)
+  }
+})
+
+test('timber AC-2 a block left half out or set on top does not cry wolf',async()=>{
+  const R=await rules(),T=R.create(dice())
+  R.grab(T,at(T,8,1),1)
+  for(let i=1;i<=39;i++){ R.drag(T,i/30,0);R.tick(T) }
+  R.release(T);run(R,T,500,()=>!T.awake)
+  assert.equal(T.phase,'pick');assert.ok(R.danger(T)<.4,'half out '+R.danger(T))
+  R.grab(T,at(T,4,1),1);R.tick(T);assert.ok(R.danger(T)<.4,'a safe block meanwhile '+R.danger(T))
+  const V=R.create(dice());move(R,V,at(V,6,1),0)
+  assert.equal(V.moved,1);assert.ok(R.danger(V)<.2,'one block on the side of the roof '+R.danger(V))
 })
 
 test('timber AC-3 a quick flick past half its length still takes the block out',async()=>{

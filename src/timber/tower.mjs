@@ -14,10 +14,10 @@ export function create(random=Math.random){
   for(let level=0;level<START;level++) for(let slot=0;slot<3;slot++){
     const roll=random(),grip=roll<GRIP[0]?0:roll<GRIP[1]?1:2,o=slot-1,slip=(random()-.5)*.05,y=level*RISE+HALF[1]
     const b=solid(level%2?[slip,y,o]:[o,y,slip],crossed(level),HALF,FRICTION[grip])
-    Object.assign(b,{id:blocks.length,level,slot,grip,rest:y,seed:random(),shade:random()})
+    Object.assign(b,{id:blocks.length,level,slot,grip,out:0,rest:y,seed:random(),shade:random()})
     blocks.push(b)
   }
-  const T={blocks,phase:'pick',moved:0,held:null,hold:null,aim:1,lower:false,fell:0,awake:true,still:0,time:0,knocks:[]}
+  const T={blocks,phase:'pick',moved:0,held:null,last:null,hold:null,aim:1,lower:false,fell:0,awake:true,still:0,time:0,knocks:[]}
   // The blocks sink a hair into each other under their weight; do that before anyone sees the tower.
   for(let i=0;i<200&&T.awake;i++) tick(T)
   return T
@@ -29,21 +29,23 @@ const finished=T=>{ const l=top(T);return floor(T,l).length===3?l:l-1 }
 
 // Why a block may not be pulled, or null.
 export const reason=(T,b)=>b.level>=finished(T)?'top':null
+// b.out is how far a block sticks out along its own axis, kept between pulls: three short pulls count like a long one.
 export function grab(T,b,end){
   if(T.phase!=='pick'||!b||!T.blocks.includes(b)||reason(T,b)) return false
-  const s=end<0?-1:1
+  const s=end<0?-1:1,far=b.out*s,out=[b.R[2]*s,b.R[8]*s]
   T.held=b
+  T.last=null
   T.phase='pull'
   T.awake=true
   T.still=T.time=0
   for(const o of T.blocks) o.was=null
-  // The hand moves along the block (out) and a little to its side.
-  T.hold={from:[...b.p],out:[b.R[2]*s,b.R[8]*s],side:[-b.R[8]*s,b.R[2]*s],along:0,across:0,go:false}
+  // The hand moves along the block (out) from its own place in the tower, and a little to its side.
+  T.hold={s,far,from:[b.p[0]-out[0]*far,b.p[1],b.p[2]-out[1]*far],out,side:[-out[1],out[0]],along:far,across:0,go:false}
   return true
 }
 export function drag(T,along,across){
   if(T.phase!=='pull'||T.hold.go||!Number.isFinite(along)||!Number.isFinite(across)) return
-  T.hold.along=Math.max(-.4,Math.min(3.8,along))
+  T.hold.along=Math.max(Math.min(-.4,T.hold.far),Math.min(3.8,T.hold.far+along))
   T.hold.across=Math.max(-.45,Math.min(.45,across))
 }
 const pulled=T=>{ const {from,out}=T.hold,p=T.held.p;return (p[0]-from[0])*out[0]+(p[2]-from[2])*out[1] }
@@ -51,7 +53,10 @@ const pulled=T=>{ const {from,out}=T.hold,p=T.held.p;return (p[0]-from[0])*out[0
 // finger got to, not the block that lags behind it.
 export function release(T){
   if(T.phase!=='pull'||T.hold.go) return
-  if(Math.max(pulled(T),Math.min(T.hold.along,pulled(T)+1.2))>1.4){ T.hold.go=true;T.hold.across=0;return }
+  const far=pulled(T)
+  if(Math.max(far,Math.min(T.hold.along,far+1.2))>1.4){ T.hold.go=true;T.hold.across=0;return }
+  T.held.out=far*T.hold.s
+  T.last=T.held
   T.held=T.hold=null
   T.phase='pick'
   T.still=T.time=0
@@ -101,7 +106,7 @@ function carry(T){
   turn(b)
   const left=Math.abs(high-b.p[1])+Math.hypot(to.p[0]-b.p[0],to.p[2]-b.p[2])>.004
   if(!T.lower||left) return left
-  Object.assign(b,{q:[...to.q],v:[0,-.4,0],w:[0,0,0],level:to.level,slot:to.slot,rest:to.p[1]})
+  Object.assign(b,{q:[...to.q],v:[0,-.4,0],w:[0,0,0],level:to.level,slot:to.slot,out:0,rest:to.p[1]})
   T.held=T.hold=null
   T.lower=false
   T.awake=true
@@ -112,26 +117,33 @@ function carry(T){
 
 // How close the weight above each floor comes to the edge of what holds it: 0 is safe, 1 falls.
 // A block being pulled counts as gone already, so the hand feels what its gap will do before it is too late.
-// A floor with one side block gone, or with only its middle block, still has half a block to spare and reads .4.
 export function danger(T){
   if(T.phase==='fall'||T.phase==='over') return 1
-  const all=T.blocks.filter(b=>b!==T.held)
-  let x=0,z=0,m=0,worst=0
+  const all=T.blocks.filter(b=>b!==T.held),roof=finished(T)
+  let x=0,z=0,m=0,least=1.5
   for(let l=top(T);l>=0;l--){
     const level=all.filter(b=>b.level===l)
-    if(m){
-      let near=1e9,far=-1e9,reach=1e9
-      for(const c of level){
-        const {R}=level[0],dx=x/m-c.p[0],dz=z/m-c.p[2],w=dx*R[0]+dz*R[6]
-        near=Math.min(near,w-HALF[0]);far=Math.max(far,w+HALF[0]);reach=Math.min(reach,HALF[2]-Math.abs(dx*R[2]+dz*R[8]))
-      }
-      const spare=level.length?Math.min(-near,far,reach):0
-      worst=Math.max(worst,spare>.5?(1.5-spare)*.4:1-spare*1.2)
-    }
+    // The highest finished floor cannot lose a block, so it always holds what lies on it.
+    if(l<roof) least=Math.min(least,level.length?spare(level,x/m,z/m):0)
     for(const b of level){ x+=b.p[0];z+=b.p[2];m++ }
   }
-  const lively=Math.max(...all.map(b=>Math.hypot(...b.v)))
-  return Math.max(0,Math.min(1,worst+Math.min(.3,lively*.2)))
+  // Half a block to spare, as with one side block gone, is still a steady floor.
+  const lean=least>.5?(1.5-least)*.3:1-least*1.4,lively=Math.max(...all.map(b=>Math.hypot(...b.v)))
+  return Math.max(0,Math.min(1,lean+Math.min(.3,lively*.2)))
+}
+// How far (x, z) lies inside the outline around the blocks of one floor, without what sticks out of the tower.
+function spare(level,x,z){
+  let least=1e9
+  for(let k=0;k<24;k++){
+    const u=Math.cos(k*Math.PI/12),v=Math.sin(k*Math.PI/12)
+    let far=-1e9
+    for(const {p,R,out} of level) for(const side of [-HALF[0],HALF[0]]) for(const end of [-1,1]){
+      const e=end*Math.min(HALF[2],HALF[2]-end*out)
+      far=Math.max(far,(p[0]-x+R[0]*side+R[2]*e)*u+(p[2]-z+R[6]*side+R[8]*e)*v)
+    }
+    least=Math.min(least,far)
+  }
+  return least
 }
 
 const inHand=T=>T.held&&T.phase!=='pull'
@@ -153,8 +165,17 @@ export function tick(T){
     T.still=T.time=0
   }
   if(T.phase==='fall'){ if(T.time>140){ T.phase='over';T.awake=false;T.fell=T.blocks.filter(b=>b.p[1]<b.rest-FALL).length } return true }
-  // Any block that drops, other than the one in the hand, ends the round.
-  if(bodies.some(b=>b!==held&&b.p[1]<b.rest-FALL)){
+  const lost=bodies.filter(b=>b!==held&&b.p[1]<b.rest-FALL)
+  // The block just pulled may tip out after the hand lets go. It is caught, not lost.
+  if(T.phase==='pick'&&lost.length===1&&lost[0]===T.last){
+    T.held=T.last
+    T.phase='carry'
+    T.aim=[1,0,2].find(k=>slots(T)[k].free)
+    T.still=T.time=0
+    return true
+  }
+  // Any other block that drops ends the round.
+  if(lost.length){
     T.phase='fall'
     T.time=0
     // A block still in the hand drops with the rest.

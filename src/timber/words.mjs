@@ -1,7 +1,7 @@
 // Every sentence the round says. t picks Korean or English.
 export const GRIP=[['헐거워요','Loose'],['보통이에요','Snug'],['빡빡해요','Tight']]
 export const grip=(b,t)=>t(...GRIP[b.grip])
-export const steady=(danger,t)=>danger<.35?t('튼튼해요','Steady'):danger<.7?t('조심하세요','Careful'):t('위험해요','Risky')
+export const steady=(danger,t)=>danger<.4?t('튼튼해요','Steady'):danger<.75?t('조심하세요','Careful'):t('위험해요','Risky')
 export const blocks=(n,t)=>t(`${n}개`,`${n} block${n===1?'':'s'}`)
 export const floor=(n,t)=>t(`${n}층`,`${n} floors`)
 export const player=(n,t)=>t(`${n+1}번`,`Player ${n+1}`)
@@ -27,8 +27,9 @@ export function result({players,turn,moved,fell,record,best,temporary},t){
   if(players>1) return {title:t(`${2-turn}번이 이겼어요!`,`Player ${2-turn} wins!`),
     big:few?t(`${turn+1}번이 블록을 떨어뜨렸어요`,`Player ${turn+1} dropped a block`):t(`${turn+1}번이 무너뜨렸어요`,`Player ${turn+1} brought it down`),
     small:t(`둘이 함께 ${moved}개를 옮겼어요.`,`You moved ${blocks(moved,t)} together.`)}
-  return {title:record?t('새 기록!','New best!'):few?t('앗, 블록이 떨어졌어요!','Oops, a block fell!'):t('와르르!','Down it goes!'),
+  return {title:few?t('앗, 다른 블록이 떨어졌어요!','Oops, another block fell!'):t('와르르!','Down it goes!'),
     big:t(`${moved}개 옮겼어요`,`${blocks(moved,t)} moved`),
-    small:best===null?t('첫 기록에 도전해 보세요.','Your first best is still open.')
+    small:record?t('새 기록이에요!','A new best!')+(temporary?t(' (지금 탭에서만 보여요)',' (kept in this tab only)'):'')
+      :best===null?t('첫 기록에 도전해 보세요.','Your first best is still open.')
       :t(`최고 기록 ${best}개`,`Best ${best}`)+(temporary?t(' (지금 탭에서만 보여요)',' (kept in this tab only)'):'')}
 }

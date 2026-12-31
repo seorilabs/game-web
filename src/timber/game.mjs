@@ -59,7 +59,7 @@ function frameAll(){
   for(const b of T.blocks){ x+=b.p[0]/n;z+=b.p[2]/n;high=Math.max(high,b.p[1]) }
   for(const b of T.blocks) far.push(Math.hypot(b.p[0]-x,b.p[2]-z))
   far.sort((a,b)=>a-b)
-  Object.assign(want,{x,z,zoom:1,tall:Math.max(3,high+.3),wide:Math.max(4.7,Math.min(14,far[Math.floor(n*.94)]*2+2.4))})
+  Object.assign(want,{x,z,zoom:1,tall:Math.max(3,high+.3),wide:Math.max(4.7,Math.min(14,far[Math.floor(n*.94)]*2+3.2))})
 }
 function paint(){
   const aimed=T.phase==='carry',ghosts=[]
@@ -252,7 +252,7 @@ function gauge(){
   const [label,bar]=el('gauge').children
   if(label.textContent!==word) label.textContent=word
   bar.style.setProperty('--full',Math.round(Math.max(.04,danger)*100)+'%')
-  el('gauge').className=danger<.35?'':danger<.7?'warn':'risk'
+  el('gauge').className=danger<.4?'':danger<.75?'warn':'risk'
 }
 // What the round looks like, for tests and for anyone reading the page without seeing it.
 function report(){
@@ -301,7 +301,7 @@ board.addEventListener('pointerdown',e=>{
     if(b){ grip.b=b;grip.was=chosen;choose(b) } else if(chosen||why) grip.clear=true
   }
 })
-const nearest=(x,y)=>places().filter(s=>s.free).map(s=>({slot:s.slot,d:Math.hypot(s.at[0]-x,s.at[1]-y)})).filter(s=>s.d<90).sort((a,b)=>a.d-b.d)[0]
+const nearest=(x,y)=>places().filter(s=>s.free).map(s=>({slot:s.slot,d:Math.hypot(s.at[0]-x,s.at[1]-y)})).filter(s=>s.d<60).sort((a,b)=>a.d-b.d)[0]
 board.addEventListener('pointermove',e=>{
   const x=e.clientX,y=e.clientY
   if(fingers.has(e.pointerId)) fingers.set(e.pointerId,[x,y])
@@ -320,7 +320,17 @@ board.addEventListener('pointermove',e=>{
   if(grip.id!==e.pointerId) return
   const dx=x-grip.x,dy=y-grip.y
   if(Math.hypot(dx,dy)>7) grip.far=true
-  if(grip.mode==='put'){ const s=nearest(x,y);if(s&&s.slot!==T.aim){ T.aim=s.slot;render();wake() } return }
+  if(grip.mode==='put'){
+    const s=nearest(x,y)
+    // Leaving the places behind turns the tower instead of putting the block down.
+    if(!s) grip.mode='turn'
+    else {
+      if(s.slot!==T.aim){ T.aim=s.slot;render();wake() }
+      grip.lx=x
+      grip.ly=y
+      return
+    }
+  }
   if(!grip.mode&&grip.far){
     grip.mode='turn'
     if(grip.b&&chosen===grip.b&&T.phase==='pick'){
@@ -411,6 +421,8 @@ window.addEventListener('keydown',e=>{
   const arrow={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key]
   if(arrow){
     e.preventDefault()
+    // From here on Enter means the block, not a button pressed before.
+    board.focus({preventScroll:true})
     if(T.phase==='pick') walk(...arrow)
     if(T.phase==='carry'&&arrow[0]){
       const row=places().filter(s=>s.free),i=row.findIndex(s=>s.slot===T.aim)+arrow[0]
