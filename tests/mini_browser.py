@@ -52,7 +52,7 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점'),
   'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더'),
   'leaf-heap':('2,962 pts · 54 left','2,962점 · 남은 잎 54'),
-  'acorn-nudge':('Yard 5/5 · 888 moves in all','마당 5/5 · 모두 888번')}
+  'acorn-nudge':('Yard 5/5 · 888 total','마당 5/5 · 모두 888번')}
 
 
 def still(browser,name):
@@ -2523,6 +2523,11 @@ def nudge(browser,name):
     expect(tab('.nudge-head')).to_contain_text('1 move')
     assert me()==24
     tab('#language').click()
+    # New game asks first once the squirrel has moved; saying no keeps the yard (review 2).
+    p.once('dialog',lambda d:d.dismiss())
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('.nudge-head')).to_contain_text('1번')
+    assert me()==24
     # Undo pulls the acorn back; the arrow buttons move; start over returns to the beginning.
     tab('[data-act="undo"]').tap()
     expect(yard()).to_have_attribute('data-me','23')

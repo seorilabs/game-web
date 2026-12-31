@@ -2954,7 +2954,7 @@ test('acorn nudge AC-1 labels, display, units, buttons and hints in both languag
   const g=await nudge(),s=g.create()
   const ko=k=>k,en=(_,e)=>e
   assert.equal(g.display(s,ko),'마당 1/5 · 모두 0번')
-  assert.equal(g.display(s,en),'Yard 1/5 · 0 moves in all')
+  assert.equal(g.display(s,en),'Yard 1/5 · 0 total')
   assert.deepEqual([g.units(1,ko),g.units(1,en),g.units(12,en)],['1번','1 move','12 moves'])
   assert.match(g.message(s,ko),/도토리를 밀어 구멍에/)
   assert.match(g.message(s,en),/Push the acorns into the holes/)
@@ -3046,4 +3046,33 @@ test('acorn nudge AC-1 review fix: a push names where the squirrel stands in a w
   const g=await nudge(),s=g.create()
   g.move(s,'pick','right')
   assert.match(g.message(s,k=>k),/다람쥐는 4줄 4칸에 있어요/)
+})
+
+test('acorn nudge AC-2 review fix: a quick second press of an arrow button right after a yard is cleared waits',async()=>{
+  const g=await nudge(),s=g.create()
+  walk(g,s,FIRST.slice(0,-1))
+  g.move(s,'up')
+  assert.equal(s.yard,1)
+  const me=s.me
+  g.move(s,'up')
+  assert.deepEqual([s.me,s.moves,s.note],[me,0,'cleared'],'the yard news stays and the squirrel waits (review 2)')
+  g.move(s,'pick','up')
+  assert.notEqual(s.note,'cleared','keys are never held back')
+  const t=g.create()
+  walk(g,t,FIRST)
+  t.since=-1e9
+  g.move(t,'right')
+  assert.notEqual(t.note,'cleared','a later button press moves as usual')
+})
+
+test('acorn nudge AC-2 review fix: New game asks first once the squirrel has moved',async()=>{
+  const g=await nudge(),s=g.create()
+  assert.equal(g.keep(s),false)
+  g.move(s,'pick','left')
+  assert.equal(g.keep(s),true)
+  g.move(s,'reset')
+  assert.equal(g.keep(s),false,'nothing to lose after starting yard 1 over')
+  walk(g,s,FIRST)
+  assert.equal(g.keep(s),true,'a cleared yard is kept')
+  assert.match(files('src/mini/common.mjs'),/game\.keep\?\.\(state\)&&!confirm/)
 })

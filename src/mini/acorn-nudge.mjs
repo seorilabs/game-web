@@ -119,6 +119,8 @@ export default {
   yards:YARDS,
   pars:PARS,
   corner,
+  // New game asks first once anything would be lost: past yards cannot be taken back (review 2).
+  keep:s=>s.score>0,
   create(){
     return open({phase:'running',total:0,score:0,note:'',nudge:0,face:'right',cleared:null,since:-Infinity,start:null},0)
   },
@@ -126,7 +128,9 @@ export default {
   move(s,a,c){
     if(s.phase!=='running') return
     if(a==='pick'&&(c==='undo'||c==='reset')) a=c
-    if(dirs.includes(a)){ c=a; a='pick' }
+    // Arrow buttons sit under a finger like the spots do, so they wait out a quick second press after a yard too (review 2).
+    const button=dirs.includes(a)
+    if(button){ c=a; a='pick' }
     const note=n=>{ s.note=n; s.nudge++ }
     if(a==='undo'||a==='reset'){
       if(!s.trail.length) return note('none')
@@ -140,8 +144,10 @@ export default {
     }
     if(a!=='pick') return
     let way
-    if(dirs.includes(c)) way=c
-    else {
+    if(dirs.includes(c)){
+      if(button&&now()-s.since<CALM) return
+      way=c
+    } else {
       if(!Number.isInteger(c)||c<0||c>=CELLS) return
       if(now()-s.since<CALM) return
       const x=c%W,y=Math.floor(c/W),mx=s.me%W,my=Math.floor(s.me/W)
@@ -176,7 +182,8 @@ export default {
     s.note='cleared'
   },
   // The badge counts every yard so far; the line above the yard counts this yard only (review 1).
-  display:(s,t)=>t(`마당 ${s.yard+1}/${YARDS.length} · 모두 ${s.score}번`,`Yard ${s.yard+1}/${YARDS.length} · ${moves(s.score,t)} in all`),
+  // The English badge stays on one line at 320px, so the yard never moves when it grows (review 2).
+  display:(s,t)=>t(`마당 ${s.yard+1}/${YARDS.length} · 모두 ${s.score}번`,`Yard ${s.yard+1}/${YARDS.length} · ${s.score} total`),
   units:moves,
   result:(s,t)=>t(`모두 ${s.score}번 움직였어요\n최소 ${PARS.reduce((a,b)=>a+b)}번`,`${moves(s.score,t)} in all\nFewest ${PARS.reduce((a,b)=>a+b)}`),
   message(s,t){
