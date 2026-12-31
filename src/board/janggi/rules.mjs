@@ -110,14 +110,14 @@ export const write=move=>move%129?name(move&127)+name(move>>7):'rest'
 export const points=({b})=>b.reduce((sum,piece)=>{ sum[piece>>3]+=POINTS[piece&7]; return sum },[0,0])
 export const facing=({b,kings:[a,c]})=>a%9===c%9&&RAYS[a][0].find(at=>b[at])===c
 
-const key=p=>p.b.join('')+p.turn
+const key=p=>String.fromCharCode(...p.b)+p.turn
 function view(p,seen,more){
   const check=inCheck(p),k=key(p),times=(seen.get(k)??0)+1,next=new Map(seen).set(k,times)
   const [cho,han]=points(p),low=cho<30&&han<30,face=facing(p),score=[cho,han+BONUS]
   const all=legal(p)
   // The same position may not be made a third time, unless both sides are low on points or it answers a check.
   const again=move=>{ const past=make(p,move),n=next.get(key(p))??0; unmake(p,past); return n>1 }
-  const barred=low||check?[]:all.filter(move=>move%129&&again(move)),list=all.filter(move=>!barred.includes(move))
+  const barred=low||check||![...next.values()].some(n=>n>1)?[]:all.filter(move=>move%129&&again(move)),list=all.filter(move=>!barred.includes(move))
   const byPoints=reason=>({winner:score[0]>score[1]?0:1,reason,score})
   const end=!all.length?{winner:1-p.turn,reason:'mate'}
     :more.rests>1?byPoints('rests')

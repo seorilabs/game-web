@@ -72,6 +72,7 @@ function table(p){
       return true
     },
     check:()=>inCheck(p),
+    repeat:()=>0,
     value:()=>value(p),
     gain(move){ const taken=p.b[move>>7&127]&7; return taken?WORTH[taken]*10-WORTH[p.b[move&127]&7]/10+1000:move>>14===5?9000:(move>>7&127)===p.ep&&(p.b[move&127]&7)===PAWN?1990:0 },
     hash(){
@@ -83,8 +84,7 @@ function table(p){
 }
 
 export function think(state,level,{random=Math.random,limit=1400,now}={}){
-  const game=table(copy(state.p)),past=[]
-  const {list}=search(game,[...state.list],{limit,depth:[1,3,40][level],past,...(now&&{now})})
+  const {list}=search(table(copy(state.p)),[...state.list],{limit,depth:[1,3,40][level],...(now&&{now})})
   if(level>1) return write(list[0][0])
   // Easy misjudges by up to a piece now and then. Normal is only a little unsure.
   const blur=level?40:220

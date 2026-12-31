@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {start,load,moves,barred,play,result,facing} from '../src/board/janggi/rules.mjs'
+import {think} from '../src/board/janggi/engine.mjs'
 
 const begin=(cho=3,han=3)=>start({setup:[cho,han]})
 const line=(text,from=begin())=>text.trim().split(/\s+/).filter(Boolean).reduce(play,from)
@@ -106,4 +107,38 @@ test('AC-4 janggi: wrong moves are refused',()=>{
   const s=begin()
   for(const bad of ['a1a4','a7a6','e2e2','','a4a3','a4','j1j2','a0a1','pass',null,undefined,3]) assert.throws(()=>play(s,bad),String(bad))
   assert.throws(()=>play(load('4k4/9/4r4/9/9/9/9/4A4/4K4/9 w'),'e3d3'),'pinned')
+})
+
+const best=(fen,level=2,more={})=>think(load(fen),level,{random:()=>.5,limit:300,...more})
+const best2=state=>think(state,2,{limit:300})
+test('AC-5 janggi: hard and normal find mate in one, and hard does not leave one open',()=>{
+  for(const level of [1,2]) assert.equal(result(play(load('4k4/R8/7R1/p7p/9/9/P7P/9/9/3K5 w'),best('4k4/R8/7R1/p7p/9/9/P7P/9/9/3K5 w',level)))?.reason,'mate')
+  const fen='4k4/r8/9/p7p/9/9/P7P/7r1/9/R3K4 w',s=load(fen),after=play(s,best(fen))
+  assert.ok(!moves(after).some(m=>result(play(after,m))?.reason==='mate'))
+})
+
+test('AC-5 janggi: hard takes a free chariot and does not give one away',()=>{
+  assert.equal(best('4k4/9/9/p7p/9/3r5/P7P/2N6/9/4K4 w'),'c3d5')
+  const fen='4k4/9/9/p3p3p/9/9/P3P3P/9/4R4/3K5 w',after=play(load(fen),best(fen))
+  assert.ok(!moves(after).some(m=>play(after,m).taken.includes('R')))
+})
+
+test('AC-5 janggi: the computer rests only when it helps, and takes a win on points',()=>{
+  // Ahead on points after the other side rests: resting too ends the game.
+  const ahead=play(load('4k4/9/9/p7p/9/9/P7P/9/9/R2K4R b'),'rest'); assert.equal(best2(ahead),'rest')
+  // Behind on points, resting would hand the other side the same win.
+  assert.notEqual(best2(play(load('r2k4r/9/9/p7p/9/9/P7P/9/9/4K4 b'),'rest')),'rest')
+  assert.notEqual(best2(begin()),'rest')
+})
+
+test('AC-5 janggi: every level plays legal moves to the end of a game',()=>{
+  for(const level of [0,1,2]){
+    let s=begin(level,3-level),n=0
+    for(;n<500&&!result(s);n++)s=play(s,think(s,level,{limit:15}))
+    assert.ok(result(s))
+  }
+})
+
+test('AC-5 janggi: hard answers within two seconds',()=>{
+  const from=performance.now(); think(line('a4b4 a7b7 b1c3 h10g8'),2); assert.ok(performance.now()-from<2000)
 })
