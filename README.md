@@ -141,6 +141,6 @@ python3 tests/amberwatch_browser.py --campaign
 
 [한국어](https://game.seorilabs.com/ko/play/cannon-crest/)와 [영어](https://game.seorilabs.com/play/cannon-crest/)에서 탱크 6종과 파괴 가능한 전장 5곳으로 바람·각도·파워·딜레이 턴제를 겨루는 포트리스형 턴제 포격 게임이다. 5전 원정 캠페인, 자유 대전(AI 난이도 3단계), 같은 기기 2인 대전(Pass & Play)을 지원한다.
 
-PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 휴대폰은 하단 조작판과 탱크 주변 드래그 조준, 하늘 드래그 시점 이동을 지원한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
+PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 후 발사, `1`/`2` 무기 전환, `Q`/`E`/`R`/`T` 아이템, `Tab` 전장 보기, `P`/`Esc` 일시정지를 쓴다. 화면 전체 마우스·터치 드래그와 실시간 미니맵 누르기·끌기, 화면 밖 적 배지 누르기로 자유롭게 시점을 옮길 수 있고 이동·조준·발사 시 내 탱크로 자동 복귀한다. 진행과 설정은 `seori:cannon-crest:v1`에 저장한다.
 
 개발 서버를 연 뒤 `python3 tests/cannon_crest_browser.py`와 `BROWSER=webkit python3 tests/cannon_crest_browser.py`로 화면, 조작, 언어 전환, 2인 대전과 저장 예외를 검사한다.
