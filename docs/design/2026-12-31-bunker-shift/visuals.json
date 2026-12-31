@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "stage": "direction comparison",
+  "provider": "Codex built-in gpt-image-2",
+  "sources": [
+    {
+      "file": "concepts/images/quarry.webp",
+      "prompt": "New original hand-painted 2D tower defense game terrain BACKGROUND only, full bleed landscape ratio 3:2. High overhead orthographic camera looking straight DOWN at the flat ground of a large oval clearing. No perspective horizon, no sky. IMPORTANT level layout: leave the FULL central 78 percent of the canvas wide open for gameplay, from the TOP edge all the way to the BOTTOM edge. Big open continuous area of subtly textured dusty earth, low contrast but not flat, very faint scuffed tracks, small groups of scattered pebbles. The bottom third must be playable open ground too. Concentrate all storytelling and strong shapes in two narrow irregular borders of scenic detail hugging the extreme LEFT and RIGHT edges and the four corners ONLY. Three low-contrast, very wide and softly worn tracks converge toward the bottom, no curbs, no markings, completely walkable. High production value, precise brushwork and selective detailing, polished art-directed hand illustrated tactics game environment for wide desktop play, extremely readable at small size. This is an EMPTY battlefield texture for real time units to be drawn on top. No central focal point. No UI, no text, no icons, no circles, no characters, no enemies, no grids, no buildings or vehicles on the field, no towers or platforms, no borders or frames, no logos. Art direction A, midnight cobalt quarry on an asteroid. Deep cold petrol-blue charcoal dusty shale floor, dark muted slate blue in the clearing, blue-black fractured columnar basalt crags framing it at both sides, tufts of luminous cyan mineral quartz. In the margin corners only: a few decommissioned industrial copper mining pipes, scattered steel shoring and occasional amber hazard light, casting little streaks of amber onto the edges. Cool moonlit highlights, beautifully angular cut shadow shapes, rich aquamarine atmospheric depth down the edges, moody dramatic cinematic lighting. Sophisticated gritty painted graphic novel art, cool almost-black ink contours; restrained composition and grain.",
+      "alpha": false,
+      "anchor": null,
+      "reference": [],
+      "source": "exec-0d49e4d5-3046-400f-981a-dff39fdb03cc.png",
+      "conversion": "cwebp -q 86"
+    },
+    {
+      "file": "concepts/images/mesa.webp",
+      "prompt": "New original hand-painted 2D tower defense game terrain BACKGROUND only, full bleed landscape ratio 3:2. High overhead orthographic camera looking straight DOWN at the flat ground of a large oval clearing. No perspective horizon, no sky. IMPORTANT level layout: leave the FULL central 78 percent of the canvas wide open for gameplay, from the TOP edge all the way to the BOTTOM edge. Big open continuous area of subtly textured dusty earth, low contrast but not flat, very faint scuffed tracks, small groups of scattered pebbles. The bottom third must be playable open ground too. Concentrate all storytelling and strong shapes in two narrow irregular borders of scenic detail hugging the extreme LEFT and RIGHT edges and the four corners ONLY. Three low-contrast, very wide and softly worn tracks converge toward the bottom, no curbs, no markings, completely walkable. High production value, precise brushwork and selective detailing, polished art-directed hand illustrated tactics game environment for wide desktop play, extremely readable at small size. This is an EMPTY battlefield texture for real time units to be drawn on top. No central focal point. No UI, no text, no icons, no circles, no characters, no enemies, no grids, no buildings or vehicles on the field, no towers or platforms, no borders or frames, no logos. Art direction B, warm and playful desert frontier mesa in broad daylight. The clearing is light golden apricot sandy ground with quiet, lighter dunes, sun bleached fossil impressions and tiny pebbles here and there. Outcroppings of chunky terracotta canyon walls around the extreme edges, turquoise succulent cacti, prickly pear red flowers and fossil fragments, an occasional abandoned wooden mining cart rail just at one edge. Bright turquoise pools DOWN IN the cracks along the OUTER edge. Sunlit, soft purple contact shadows, gorgeous clean cel-shaded chunky gouache cartoon art, bold dark plum outlines, big friendly shape language, a highly polished illustrated designer boardgame world, no vignette.",
+      "alpha": false,
+      "anchor": null,
+      "reference": [],
+      "source": "exec-2fc8c157-3f37-4b42-ba94-c6f4b854c353.png",
+      "conversion": "cwebp -q 86"
+    },
+    {
+      "file": "concepts/images/crew.webp",
+      "prompt": "One finished illustrated TRIPTYCH RECRUITMENT BANNER for an original sci-fi tactical squad game. Extra-wide landscape canvas exact 3:1 aspect ratio. Three equal-width SQUARE PANELS perfectly flush next to each other without gutters, straight vertical cuts at 1/3 and 2/3, no separators or borders, no words, no graphic elements, no typography, no numbers or letters or logos. Each panel is a stylish cropped shoulders-up close-up portrait of one distinct adult human mining rescue ranger looking right, faces centered at 50 percent height of each square, full heads including helmet tops within frame, clear eyes, no hands. High-end hand-painted western animation graphic novel look with thick navy contours, hard cel shadow shapes, fully painted rim light, powerful memorable shapes, windblown hair. These are pioneering miners with light hard hats, protective eyewear and work jackets, no giant sci-fi armor, no resemblance to any existing franchise.\nLEFT THIRD only: dark skinned man with short coiled hair, confident grin, deep petrol navy and CYAN palette. Sky blue sporty work helmet with yellow side radio and sharp clear cyan wraparound glasses above expressive eyes. Teal radial background with streaks.\nMIDDLE THIRD only: tough woman firefighter with strong dark eyebrows, orange-red brimmed fire helmet bearing a flame emblem, a few escaped dark curls, breathing mask covering nose and mouth with two round brass filters. ORANGE and vermilion work gear, fiery amber background with embers.\nRIGHT THIRD only: lean pale woman with silver asymmetrical bob, a single oversized round high tech long range optical scope over one eye like a jeweler's loupe glowing purple and a violet hood scarf. VIOLET and lilac gear, deep purple background with violet lit dust. Three clearly DIFFERENT individual faces and silhouettes. Original polished game character art with exceptional small thumbnail clarity. No weapon, no text.",
+      "alpha": false,
+      "anchor": null,
+      "reference": [],
+      "source": "exec-213d9e06-de27-4111-938c-e21337b7f99f.png",
+      "conversion": "cwebp -resize 1152 384 -q 92"
+    },
+    {
+      "file": "concepts/images/steel.webp",
+      "prompt": "A single original 2D game sprite: A compact dark blue-gray angular steel hexagonal armored pillbox with bolted panels, bright cyan horizontal slits for windows, two bright amber safety stripes, open bays for the guns and vents on the roof, a tiny aerial and lamp. Dusty midnight cobalt quarry, cold light from top left, crisp blue rim highlights. Richly painted sci-fi tactics game aesthetic, slightly gritty inked graphic novel finish. Seen from above in a high three-quarter top-down orthographic view, straight on front axonometric camera looking DOWN 52 degrees at the roof, a building wider than tall with a very clear bold silhouette. Building occupies 84% of canvas width, compact full building centered in a square with small margin. A heavy low defensive bunker where miners shelter inside. A hard surface turret BASE only, without the weapon. This will be used as the movable defensive building on a separate landscape, so paint ONLY THE BUILDING isolated on a truly transparent background. NO ground, no base plate, no cast shadow, no surrounding dust or rocks or terrain, no pedestal, no people, NO guns, no tall tower, no text or numbers, no symbols, no background. Distinct hand-painted edges, hand crafted and readable at 100 pixels.",
+      "alpha": true,
+      "anchor": null,
+      "reference": [],
+      "source": "exec-f5fcd24b-48e8-4db0-a7d1-0bf7218529a7.png",
+      "conversion": "cwebp -resize 360 0 -q 90"
+    },
+    {
+      "file": "concepts/images/ceramic.webp",
+      "prompt": "A single original 2D game sprite: A squat round white and ochre ceramic domed 1960s sci-fi frontier pillbox with a ring of dark teal embrasures, red-orange bumpers, an antenna and a little yellow pennant on the roof. Warm sunny desert high noon lighting, broad dark plum outlines, creamy white, vermilion, teal glass. Oversized cute chunky cel-shaded forms like a collectible toy, polished adventure game cartoon illustration. Seen from above in a high three-quarter top-down orthographic view, straight on front axonometric camera looking DOWN 52 degrees at the roof, a building wider than tall with a very clear bold silhouette. Building occupies 84% of canvas width, compact full building centered in a square with small margin. A heavy low defensive bunker where miners shelter inside. A hard surface turret BASE only, without the weapon. This will be used as the movable defensive building on a separate landscape, so paint ONLY THE BUILDING isolated on a truly transparent background. NO ground, no base plate, no cast shadow, no surrounding dust or rocks or terrain, no pedestal, no people, NO guns, no tall tower, no text or numbers, no symbols, no background. Distinct hand-painted edges, hand crafted and readable at 100 pixels.",
+      "alpha": true,
+      "anchor": null,
+      "reference": [],
+      "source": "exec-ca488d0e-1db7-482c-8f56-f22e439f6914.png",
+      "conversion": "cwebp -resize 360 0 -q 90"
+    }
+  ]
+}

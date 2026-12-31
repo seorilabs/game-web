@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "game": "bunker-shift",
+  "verbs": [
+    {"id":"pick","importance":"small","anchor":{"kind":"input","target":"pick-bunker"}},
+    {"id":"hire","importance":"core","anchor":{"kind":"input","target":"hire"}},
+    {"id":"transfer","importance":"core","anchor":{"kind":"input","target":"move"},"intended_delay":true,"ack":"reserve-seat","why":"이동을 명령하면 도착 자리에 얼굴이 먼저 보인다. 전투에서는 도착까지 45틱 동안 사격할 수 없다."},
+    {"id":"boost","importance":"major","anchor":{"kind":"input","target":"boost"}},
+    {"id":"win","importance":"major","anchor":{"kind":"phase","name":"won"}}
+  ],
+  "sequences":[]
+}
