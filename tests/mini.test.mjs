@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 nineteen direct entry points and daily challenge',()=>{
+test('AC-1 twenty direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1418,7 +1418,7 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
-  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap'].includes(id))) assert.equal((await load(id)).hold,undefined)
+  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge'].includes(id))) assert.equal((await load(id)).hold,undefined)
 })
 
 test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
@@ -2766,4 +2766,252 @@ test('leaf heap AC-1 review fix: the picked leaf and its group show from the hea
   const big=heapOf(g.create(),[...Array(9)].map(()=>'000000'))
   g.move(big,'pick',0)
   assert.match(g.message(big,k=>k),/54장을 쓸어 2,862점!/)
+})
+
+const nudge=()=>load('acorn-nudge')
+const WAYS4=['left','up','right','down']
+// Read a yard drawn as text: # bush, . hole, $ acorn, * acorn in a hole, @ squirrel, + squirrel on a hole.
+const yardOf=text=>{
+  const cells=text.split('\n').map(r=>r.padEnd(7)).join('')
+  const find=chars=>[...cells].flatMap((c,i)=>chars.includes(c)?[i]:[])
+  return {wall:[...cells].map(c=>c==='#'),holes:find('.*+'),acorns:find('$*'),me:find('@+')[0]}
+}
+// The fewest moves that fill every hole, found breadth first; returns the ways to go.
+function shortest(y){
+  const D={left:-1,up:-7,right:1,down:7}
+  const key=(me,a)=>me+':'+[...a].sort((x,z)=>x-z).join()
+  const back=new Map([[key(y.me,y.acorns),null]])
+  let queue=[{me:y.me,a:y.acorns}]
+  for(const here of queue){
+    if(here.a.every(i=>y.holes.includes(i))){
+      const path=[]
+      for(let k=key(here.me,here.a);back.get(k);k=back.get(k)[0]) path.unshift(back.get(k)[1])
+      return path
+    }
+    for(const way of WAYS4){
+      const n=here.me+D[way]
+      if(y.wall[n]) continue
+      let a=here.a
+      if(a.includes(n)){
+        const b=n+D[way]
+        if(y.wall[b]||a.includes(b)) continue
+        a=a.map(i=>i===n?b:i)
+      }
+      const k=key(n,a)
+      if(!back.has(k)){ back.set(k,[key(here.me,here.a),way]); queue.push({me:n,a}) }
+    }
+  }
+  return null
+}
+const walk=(g,s,ways)=>{ for(const w of ways) g.move(s,'pick',w) }
+// The first yard: squirrel at 23, acorn at 24, hole at 12.
+const FIRST=['right','right','down','right','up','up']
+
+test('acorn nudge AC-1 starts still in yard 1 of 5, every yard can be cleared at its stated par',async()=>{
+  const g=await nudge()
+  assert.deepEqual([g.lower,g.action,g.tick,g.slide,g.settle,g.hold,g.points,g.why],[true,undefined,undefined,true,600,600,undefined,undefined])
+  assert.equal(g.yards.length,5)
+  assert.deepEqual(g.pars,[6,16,20,30,37])
+  g.yards.forEach((text,k)=>{
+    const y=yardOf(text)
+    assert.equal(y.wall.length,49,'7 by 7, yard '+k)
+    assert.ok(y.wall.every((w,i)=>w||(i%7&&i%7<6&&i>6&&i<42)),'bushes all round, yard '+k)
+    assert.equal(y.acorns.length,y.holes.length,'as many acorns as holes, yard '+k)
+    assert.ok(y.acorns.some(i=>!y.holes.includes(i)),'something to do, yard '+k)
+    assert.equal(shortest(y).length,g.pars[k],'par of yard '+k)
+  })
+  const s=g.create()
+  assert.deepEqual([s.phase,s.yard,s.me,s.acorns,s.moves,s.total,s.score,s.trail.length],['running',0,23,[24],0,0,0,0])
+  assert.deepEqual(s.holes,[12])
+  assert.equal(JSON.stringify(g.create()),JSON.stringify(s),'the same first yard every time, no random')
+})
+
+test('acorn nudge AC-2 the squirrel walks, bushes stop it, it pushes one acorn and never pulls',async()=>{
+  const g=await nudge(),s=g.create()
+  g.move(s,'pick','left')
+  assert.deepEqual([s.me,s.moves,s.score],[22,1,1])
+  g.move(s,'pick','left')
+  assert.deepEqual([s.me,s.moves,s.note],[22,1,'wall'],'a bush stops it and costs nothing')
+  g.move(s,'pick','right')
+  g.move(s,'pick','right')
+  assert.deepEqual([s.me,s.acorns,s.moves],[24,[25],3],'walking into the acorn pushes it')
+  g.move(s,'pick','left')
+  assert.deepEqual([s.me,s.acorns],[23,[25]],'walking away leaves the acorn')
+  g.move(s,'pick','right')
+  g.move(s,'pick','right')
+  g.move(s,'pick','right')
+  assert.deepEqual([s.me,s.acorns,s.moves,s.note],[25,[26],6,'blocked'],'an acorn against a bush stays')
+  const two=g.create()
+  two.acorns=[24,25]
+  g.move(two,'pick','right')
+  assert.deepEqual([two.me,two.acorns,two.moves,two.note],[23,[24,25],0,'blocked'],'two acorns in a row are too heavy')
+})
+
+test('acorn nudge AC-2 a tap in line with the squirrel takes one step that way, others only explain',async()=>{
+  const g=await nudge(),s=g.create()
+  g.move(s,'pick',23)
+  assert.deepEqual([s.me,s.moves,s.note],[23,0,'here'])
+  g.move(s,'pick',8)
+  assert.deepEqual([s.me,s.moves,s.note],[23,0,'far'],'not in line')
+  g.move(s,'pick',2)
+  assert.deepEqual([s.me,s.moves],[16,1],'a far spot straight up takes one step up')
+  g.move(s,'pick',15)
+  assert.deepEqual([s.me,s.moves],[15,2])
+  g.move(s,'pick',14)
+  assert.deepEqual([s.me,s.moves,s.note],[15,2,'wall'],'a bush in line answers like the arrow')
+})
+
+test('acorn nudge AC-2 undo takes back one move, start over returns to the yard as it began',async()=>{
+  const g=await nudge(),s=g.create()
+  g.move(s,'undo')
+  assert.deepEqual([s.me,s.moves,s.note],[23,0,'none'])
+  g.move(s,'reset')
+  assert.deepEqual([s.me,s.moves,s.note],[23,0,'none'])
+  walk(g,s,['right','right','down'])
+  g.move(s,'undo')
+  assert.deepEqual([s.me,s.acorns,s.moves,s.score,s.note],[25,[26],2,2,'undo'])
+  g.move(s,'pick','undo')
+  assert.deepEqual([s.me,s.acorns,s.moves],[24,[25],1],'undo pulls the pushed acorn back')
+  g.move(s,'pick','right')
+  g.move(s,'reset')
+  assert.deepEqual([s.me,s.acorns,s.moves,s.score,s.trail.length,s.note],[23,[24],0,0,0,'reset'])
+  g.move(s,'undo')
+  assert.equal(s.note,'none','start over cannot be undone into the old moves')
+})
+
+test('acorn nudge AC-2 filling every hole opens the next yard, the fifth one wins once with the total',async()=>{
+  const g=await nudge(),s=g.create()
+  walk(g,s,['left','right',...FIRST])
+  assert.deepEqual([s.yard,s.moves,s.total,s.score,s.phase,s.note],[1,0,8,8,'running','cleared'])
+  assert.deepEqual(s.cleared,{yard:0,moves:8,par:6})
+  const y=yardOf(g.yards[1])
+  assert.deepEqual([s.me,s.acorns,s.holes],[y.me,y.acorns,y.holes])
+  g.move(s,'undo')
+  assert.equal(s.note,'none','undo does not reach back into the yard before')
+  for(let k=1;k<5;k++){
+    s.since=-1e9
+    walk(g,s,shortest(yardOf(g.yards[k])))
+    assert.equal(s.yard,k<4?k+1:4)
+  }
+  assert.deepEqual([s.phase,s.score,s.total],['won',8+16+20+30+37,111])
+  const before=JSON.stringify(s)
+  for(const [a,c] of [['pick','left'],['undo'],['reset'],['pick',10],['left']]) g.move(s,a,c)
+  assert.equal(JSON.stringify(s),before,'nothing moves after the end')
+  assert.equal(g.display(s,k=>k),'마당 5/5 · 111번')
+  assert.equal(g.result(s,k=>k),'모두 111번 움직였어요\n최소 109번')
+  assert.equal(g.result(s,(_,e)=>e),'111 moves in all\nFewest 109')
+})
+
+test('acorn nudge AC-2 an acorn stuck in a corner off its hole says to undo or start over',async()=>{
+  const g=await nudge(),s=g.create()
+  assert.equal(g.corner(s),false)
+  walk(g,s,['right','right','right'])
+  assert.equal(g.corner(s),false,'against one bush it can still slide along')
+  s.acorns=[40]
+  assert.equal(g.corner(s),true)
+  assert.match(g.message(s,k=>k),/구석.*되돌리기.*처음부터/)
+  assert.match(g.message(s,(_,e)=>e),/corner.*Undo.*Start over/)
+  s.acorns=[12]
+  s.holes=[12]
+  assert.equal(g.corner(s),false,'an acorn in its hole is home, corner or not')
+})
+
+test('acorn nudge AC-2 a quick second tap right after a yard is cleared does not move the squirrel',async()=>{
+  const g=await nudge(),s=g.create()
+  walk(g,s,FIRST)
+  const news=g.message(s,k=>k)
+  g.move(s,'pick',s.me-7)
+  assert.deepEqual([s.yard,s.moves,s.note],[1,0,'cleared'])
+  assert.equal(g.message(s,k=>k),news)
+  g.move(s,'pick','up')
+  assert.notEqual(s.note,'cleared','arrows are never held back')
+  const t=g.create()
+  walk(g,t,FIRST)
+  t.since=-1e9
+  const me=t.me
+  g.move(t,'pick',me+1)
+  assert.notEqual(t.note,'cleared','a later tap moves or explains as usual')
+})
+
+test('acorn nudge AC-2 bad input changes nothing',async()=>{
+  const g=await nudge(),s=g.create()
+  for(const [a,c] of [['pick',-1],['pick',49],['pick',2.5],['pick','23'],['pick',null],['pick','north'],['start'],['flap'],['pad',3],['drop'],['pick']]){
+    const before=JSON.stringify(s)
+    g.move(s,a,c)
+    assert.equal(JSON.stringify(s),before,a+' '+c)
+  }
+})
+
+test('acorn nudge AC-3 arrows and WASD move, Backspace Delete and Z undo, other keys are free',async()=>{
+  const g=await nudge(),s=g.create()
+  const key=code=>g.key({code,key:code,target:{}},s)
+  assert.deepEqual(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','KeyA','KeyW','KeyD','KeyS'].map(key),['left','up','right','down','left','up','right','down'])
+  assert.deepEqual(['Backspace','Delete','KeyZ'].map(key),['undo','undo','undo'])
+  for(const code of ['Digit1','Enter','Space','KeyP','KeyR','Tab','Escape']) assert.equal(key(code),undefined,code)
+})
+
+test('acorn nudge AC-1 labels, display, units, buttons and hints in both languages',async()=>{
+  const g=await nudge(),s=g.create()
+  const ko=k=>k,en=(_,e)=>e
+  assert.equal(g.display(s,ko),'마당 1/5 · 0번')
+  assert.equal(g.display(s,en),'Yard 1/5 · 0 moves')
+  assert.deepEqual([g.units(1,ko),g.units(1,en),g.units(12,en)],['1번','1 move','12 moves'])
+  assert.match(g.message(s,ko),/도토리를 밀어 구멍에/)
+  assert.match(g.message(s,en),/Push the acorns into the holes/)
+  const html=g.paint(s,ko)
+  assert.equal((html.match(/data-pick="/g)||[]).length,49)
+  assert.match(html,/aria-label="4줄 3칸 · 다람쥐"/)
+  assert.match(html,/aria-label="4줄 4칸 · 도토리"/)
+  assert.match(html,/aria-label="2줄 6칸 · 구멍"/)
+  assert.match(html,/aria-label="1줄 1칸 · 덤불"/)
+  assert.match(html,/aria-label="2줄 2칸 · 빈 땅"/)
+  assert.match(g.paint(s,en),/aria-label="Row 4, spot 3 · squirrel"/)
+  assert.match(html,/마당 1 \/ 5 · 구멍 0\/1 · 0번 · 최소 6번/)
+  for(const act of ['left','up','right','down','undo','reset']) assert.match(html,new RegExp('data-act="'+act+'"[^>]*aria-label="'),act)
+  assert.match(html,/data-act="undo"[^>]*disabled/,'nothing to undo yet')
+  walk(g,s,['right','right'])
+  assert.match(g.paint(s,ko),/aria-label="4줄 6칸 · 도토리"/)
+  assert.doesNotMatch(g.paint(s,ko),/data-act="undo"[^>]*disabled/)
+  assert.match(g.message(s,ko),/도토리를 밀었어요/)
+  walk(g,s,['down','right','up','up'])
+  assert.match(g.message(s,ko),/마당 1 끝! 6번\(최소 6번\)\. 마당 2는 최소 16번이에요/)
+  assert.match(g.message(s,en),/Yard 1 done! 6 moves \(fewest 6\)\. Yard 2 takes at least 16/)
+  assert.match(g.paint(s,ko),/aria-label="[^"]*구멍에 든 도토리"|구멍 0\/2/)
+  s.since=-1e9
+  g.move(s,'pick','up')
+  assert.match(g.message(s,ko),/다람쥐가 \d줄 \d칸으로 갔어요/)
+  g.move(s,'pick','up')
+  g.move(s,'pick','up')
+  assert.match(g.message(s,ko),/덤불|도토리 뒤/)
+  s.phase='won'
+  assert.match(g.paint(s,ko),/data-pick="0"[^>]*disabled/)
+})
+
+test('acorn nudge AC-1 a note said twice is read again, the Korean particle fits each yard',async()=>{
+  const g=await nudge(),s=g.create()
+  g.move(s,'pick',8)
+  const a=g.message(s,k=>k)
+  g.move(s,'pick',8)
+  assert.notEqual(g.message(s,k=>k),a)
+  // Back and forth: every step changes what is read.
+  let last=g.message(s,k=>k)
+  for(const way of ['up','down','up','down']){
+    g.move(s,'pick',way)
+    assert.notEqual(g.message(s,k=>k),last,way)
+    last=g.message(s,k=>k)
+  }
+  const said=[]
+  for(let k=0;k<4;k++){
+    const t=g.create()
+    for(let j=0;j<=k;j++){ t.since=-1e9; walk(g,t,shortest(yardOf(g.yards[j]))) }
+    said.push(g.message(t,x=>x).match(/마당 \d[은는]/)[0])
+  }
+  assert.deepEqual(said,['마당 2는','마당 3은','마당 4는','마당 5는'])
+})
+
+test('acorn nudge AC-1 the page and cover draw everything themselves',()=>{
+  const page=files('play/acorn-nudge/index.html')
+  assert.match(page,/data-game="acorn-nudge"/)
+  assert.doesNotMatch(page,/https?:\/\/(?!www\.w3\.org)/)
+  assert.doesNotMatch(files('assets/acorn-nudge.svg'),/https?:\/\/(?!www\.w3\.org)|<image/)
 })

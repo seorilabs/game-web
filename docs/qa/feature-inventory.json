@@ -27,6 +27,7 @@
     { "id": "life-ladder", "core": true, "paths": ["play/life-ladder/**", "src/mini/life-ladder*", "assets/life-ladder.svg", "assets/share/life-ladder.png"] },
     { "id": "tally-pads", "core": true, "paths": ["play/tally-pads/**", "src/mini/tally-pads*", "assets/tally-pads.svg", "assets/share/tally-pads.png"] },
     { "id": "leaf-heap", "core": true, "paths": ["play/leaf-heap/**", "src/mini/leaf-heap*", "assets/leaf-heap.svg", "assets/share/leaf-heap.png"] },
+    { "id": "acorn-nudge", "core": true, "paths": ["play/acorn-nudge/**", "src/mini/acorn-nudge*", "assets/acorn-nudge.svg", "assets/share/acorn-nudge.png"] },
     { "id": "board-table", "core": true, "paths": ["src/board/*", "assets/board/**"] },
     { "id": "gomoku", "core": true, "paths": ["play/gomoku/**", "src/board/gomoku/**", "assets/gomoku.svg", "assets/share/gomoku.png"] },
     { "id": "chess", "core": true, "paths": ["play/chess/**", "src/board/chess/**", "assets/chess.svg", "assets/share/chess.png"] },

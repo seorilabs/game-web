@@ -1,4 +1,4 @@
-"""Nineteen games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Twenty games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -51,7 +51,8 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'firefly-wake':('28 presses · least 6','28번 누름 · 최소 6번'),'burrow-line':('88 steps · 44 back','88걸음 · 되돌림 44'),
   'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점'),
   'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더'),
-  'leaf-heap':('2,962 pts · 54 left','2,962점 · 남은 잎 54')}
+  'leaf-heap':('2,962 pts · 54 left','2,962점 · 남은 잎 54'),
+  'acorn-nudge':('Yard 5/5 · 888 moves','마당 5/5 · 888번')}
 
 
 def still(browser,name):
@@ -292,7 +293,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all nineteen games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all twenty games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -2431,6 +2432,197 @@ def leaf(browser,name):
     p.close()
     print(name,'PASS leaf heap first tap, lone leaf, sweep, keys, language, round end, win, new round, record and blocked storage',flush=True)
 
+
+STEP={'left':-1,'up':-7,'right':1,'down':7}
+KEYS={'left':'ArrowLeft','up':'ArrowUp','right':'ArrowRight','down':'ArrowDown'}
+
+
+def nudges(walls,holes,acorns,me):
+    """The fewest ways to go that fill every hole, as the yards in src/mini/acorn-nudge.mjs are pushed."""
+    start=(me,tuple(sorted(acorns)))
+    back={start:None}
+    queue=[start]
+    for here in queue:
+        at,a=here
+        if all(i in holes for i in a):
+            path=[]
+            while back[here]:
+                here,way=back[here]
+                path.append(way)
+            return path[::-1]
+        for way,d in STEP.items():
+            n=at+d
+            if walls[n]:
+                continue
+            nxt=list(a)
+            if n in a:
+                b=n+d
+                if walls[b] or b in a:
+                    continue
+                nxt=[b if i==n else i for i in a]
+            key=(n,tuple(sorted(nxt)))
+            if key not in back:
+                back[key]=(here,way)
+                queue.append(key)
+    raise AssertionError((walls,holes,acorns,me))
+
+
+def nudge(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    tab=p.locator
+    cell=lambda n:tab('#mini-board [data-pick="'+str(n)+'"]')
+    yard=lambda:tab('#mini-board .yard')
+    me=lambda:int(yard().get_attribute('data-me'))
+    def plan():
+        y=yard()
+        walls=[c=='1' for c in y.get_attribute('data-walls')]
+        holes=[int(i) for i in y.get_attribute('data-holes').split(',')]
+        acorns=[int(i) for i in y.get_attribute('data-acorns').split(',')]
+        return nudges(walls,holes,acorns,me())
+    def tap_way(way):
+        cell(me()+STEP[way]).tap()
+    p.goto(BASE+'/play/acorn-nudge/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-pick]')).to_have_count(49)
+    expect(tab('#score')).to_contain_text('마당 1/5 · 0번')
+    expect(tab('#help')).to_contain_text('도토리를 밀어')
+    expect(tab('.nudge-head')).to_contain_text('최소 6번')
+    start=yard().get_attribute('data-acorns')
+    p.wait_for_timeout(600)
+    assert me()==23 and yard().get_attribute('data-acorns')==start,'nothing moves before the first tap'
+    # Cells are at least 40px on a 390px phone, and the arrows under the yard are 44px tall.
+    box=cell(24).bounding_box()
+    assert box['width']>=40 and box['height']>=40,box
+    assert tab('[data-act="up"]').bounding_box()['height']>=44
+    # The help under the yard is on screen, so every tap's answer can be seen.
+    help_box=tab('#help').bounding_box()
+    assert help_box['y']+help_box['height']<=844,help_box
+    capture(p,name+'-nudge-ready')
+    # A spot out of line only explains; the spot next door takes the squirrel there and pushes the acorn.
+    cell(8).tap()
+    expect(tab('#help')).to_contain_text('같은 줄')
+    assert me()==23
+    cell(24).tap()
+    expect(yard()).to_have_attribute('data-me','24')
+    expect(yard()).to_have_attribute('data-acorns','25')
+    expect(tab('.nudge-head')).to_contain_text('1번')
+    expect(tab('#help')).to_contain_text('도토리를 밀었어요')
+    # The language changes and the yard stays.
+    tab('#language').click()
+    expect(tab('.nudge-head')).to_contain_text('1 move')
+    assert me()==24
+    tab('#language').click()
+    # Undo pulls the acorn back; the arrow buttons move; start over returns to the beginning.
+    tab('[data-act="undo"]').tap()
+    expect(yard()).to_have_attribute('data-me','23')
+    expect(yard()).to_have_attribute('data-acorns','24')
+    expect(tab('#help')).to_contain_text('되돌렸어요')
+    tab('[data-act="up"]').tap()
+    tab('[data-act="left"]').tap()
+    expect(yard()).to_have_attribute('data-me','15')
+    tab('[data-act="reset"]').tap()
+    expect(yard()).to_have_attribute('data-me','23')
+    expect(tab('.nudge-head')).to_contain_text('0번')
+    expect(tab('#help')).to_contain_text('처음부터')
+    # A held arrow key moves once, Backspace undoes.
+    tab('#mini-board').focus()
+    for _ in range(3):
+        p.keyboard.down('ArrowLeft')
+    p.keyboard.up('ArrowLeft')
+    expect(yard()).to_have_attribute('data-me','22')
+    p.keyboard.press('Backspace')
+    expect(yard()).to_have_attribute('data-me','23')
+    # Yard 1 by taps.
+    for way in plan():
+        tap_way(way)
+    expect(yard()).to_have_attribute('data-yard','1')
+    expect(tab('#help')).to_contain_text('마당 1 끝')
+    expect(tab('#score')).to_contain_text('마당 2/5 · 6번')
+    capture(p,name+'-nudge-next')
+    # Yards 2 to 4 by keys, one wasted step in yard 2.
+    p.keyboard.press('Backspace')
+    expect(tab('#help')).to_contain_text('되돌릴')
+    for k in range(1,4):
+        ways=plan()
+        if k==1:
+            p.keyboard.press(KEYS[ways[0]])
+            p.keyboard.press('Backspace')
+        for way in ways:
+            p.keyboard.press(KEYS[way])
+        expect(yard()).to_have_attribute('data-yard',str(k+1))
+    assert not tab('dialog').is_visible()
+    # A quick second tap on the last spot must not press the result dialog that opens under the finger.
+    ways=plan()
+    tab('#mini-board').focus()
+    for way in ways[:-1]:
+        p.keyboard.press(KEYS[way])
+    target=cell(me()+STEP[ways[-1]])
+    target.scroll_into_view_if_needed()
+    box=target.bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/acorn-nudge/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('모두 109번')
+    capture(p,name+'-nudge-result')
+    p.wait_for_timeout(400)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('마당 1/5 · 0번')
+    expect(tab('#best')).to_contain_text('109번')
+    p.reload()
+    expect(tab('#best')).to_contain_text('109번')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('109 moves')
+    tab('#language').click()
+    # A worse round on a narrow screen keeps the best; a quick second Enter does not press Play again.
+    p.set_viewport_size({'width':320,'height':568})
+    layout(p)
+    tab('#mini-board').focus()
+    p.keyboard.press('ArrowLeft')
+    p.keyboard.press('ArrowRight')
+    for k in range(5):
+        ways=plan()
+        for way in ways:
+            p.keyboard.press(KEYS[way])
+        if k<4:
+            expect(yard()).to_have_attribute('data-yard',str(k+1))
+        else:
+            p.keyboard.press('Enter')
+    p.wait_for_timeout(200)
+    expect(tab('dialog')).to_be_visible()
+    expect(tab('#result')).to_contain_text('모두 111번')
+    layout(p)
+    p.wait_for_timeout(600)
+    p.set_viewport_size({'width':390,'height':844})
+    expect(tab('#best')).to_contain_text('109번')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('마당 1/5 · 0번')
+    # A blocked store still lets the round run.
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    cell(24).tap()
+    expect(tab('.nudge-head')).to_contain_text('1번')
+    # On a short landscape screen the yard and its arrows fit, and so does the result dialog.
+    p.set_viewport_size({'width':844,'height':390})
+    p.reload()
+    box=tab('#mini-board').bounding_box()
+    assert box['y']+box['height']<=390,box
+    assert not errors,errors
+    p.close()
+    print(name,'PASS acorn nudge first tap, far spot, push, undo, arrows, start over, keys, language, five yards, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -2451,5 +2643,6 @@ if __name__=='__main__':
                 ladder(browser,engine.name)
                 tally(browser,engine.name)
                 leaf(browser,engine.name)
+                nudge(browser,engine.name)
             finally:
                 browser.close()
