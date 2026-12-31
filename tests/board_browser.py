@@ -62,6 +62,8 @@ class Player:
         spot.tap() if self.touch else spot.click()
 
     def act(self, name):
+        if self.p.locator('#sheet[data-page=end][open]').count():
+            self.p.wait_for_timeout(300)  # Any sooner, a press was aimed at what was there before.
         self.press(f'#sheet [data-act={name}]' if self.p.locator('#sheet[open]').count() else f'[data-act={name}]:visible')
 
     def begin(self, foe, side=0):
@@ -450,6 +452,7 @@ def senses(browser, game):
     assert '전적' in p.evaluate('document.querySelector("#sheet").getAttribute("aria-describedby").split(" ").map(id=>document.getElementById(id).textContent).join(" ")')
     assert p.locator('[data-spot][aria-label$="마지막 수"]').count() == 1
     # A double click on Play again or Start is not a move.
+    p.wait_for_timeout(300)
     p.locator('[data-act=again]').last.dblclick()
     expect(p.locator('#sheet')).not_to_be_visible()
     assert s.moves() == [] and p.locator('#cells [aria-label*="골랐어요"]').count() == 0
@@ -586,6 +589,13 @@ def gomoku(browser, game):
         if len(s.moves()) > 2:
             break
     assert s.moves()[2] == 'a1'
+    # The first press on your turn counts, however soon it follows one that came too early.
+    expect(s.p.locator('#foe .dots')).to_be_visible()
+    late = s.p.evaluate('''()=>new Promise(done=>{let from=0;const spot=document.querySelector('[data-spot=o1]'),timer=setInterval(()=>{
+      if(document.querySelector('#mine.on')) from||=performance.now()
+      spot.click()
+      if(from&&!spot.classList.contains('free')){ clearInterval(timer); done(performance.now()-from) }},100)})''')
+    assert late < 300 and s.moves()[4] == 'o1', late
     s.close()
     # The computer wins while the visitor is being asked about resigning: one loss, for the reason it really ended.
     s = Player(browser, game, 'ko', touch=True)
@@ -612,6 +622,20 @@ def gomoku(browser, game):
         expect(p.locator('#sheet[data-page=end]')).to_be_visible()
         p.keyboard.press('Escape')
         p.wait_for_function('document.activeElement.matches("#cells button")')
+    # The computer wins just as a button is pressed. What takes its place, the result included, is not pressed instead.
+    p.add_init_script('''new MutationObserver((_,o)=>{const it=document.querySelector('#sheet[data-page=end][open] [data-act=again]');if(it){o.disconnect();it.click()}}).observe(document,{attributes:true,childList:true,subtree:true})''')
+    for button in ('undo', 'resign'):
+        s.store({'settings': {}, 'record': [], 'game': {'foe': 2, 'side': 0, 'options': {}, 'moves': 'a1 h8 c2 i8 e1 j8 g2 k8'.split()}})
+        s.go()
+        s.play('o15')
+        box = p.locator(f'[data-act={button}]').bounding_box()
+        p.locator('#acts [data-act=again]').wait_for()
+        p.touchscreen.tap(box['x']+box['width']/2, box['y']+box['height']/2)
+        expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+        p.wait_for_timeout(400)
+        expect(p.locator('#sheet[data-page=end]')).to_be_visible()
+        assert s.saved()['record'][2] == [0, 0, 1] and p.locator('#acts :disabled').count() == 0
+        s.act('close')
     # A spot that was only picked is not a stone.
     s.act('again')
     s.press('[data-spot=h8]')
