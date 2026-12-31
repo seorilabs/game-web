@@ -65,12 +65,12 @@ export default {
     :state.check?t('체크예요! 킹을 지키세요.','Check! Protect your king.'):t('옮길 말을 누르세요.','Choose a piece to move.'),
   reason:({reason})=>({mate:t('체크메이트예요.','Checkmate.'),stalemate:t('둘 수 있는 수가 없어요. 스테일메이트예요.','Stalemate: no legal move is left.'),repetition:t('같은 국면이 세 번 나왔어요.','The same position came up three times.'),
     fifty:t('50수 동안 잡은 말도, 움직인 폰도 없어요.','Fifty moves passed without a capture or a pawn move.'),material:t('어느 쪽도 이길 수 있는 말이 없어요.','Neither side has enough pieces to win.')})[reason],
-  rules:()=>[t('상대 킹이 피할 수 없게 공격하면(체크메이트) 이겨요. 백이 먼저 둬요.','Attack the enemy king so it cannot escape: checkmate. White goes first.'),
+  rules:()=>[t('상대 킹이 피할 수 없게 공격하면 체크메이트로 이겨요. 백이 먼저 둬요.','Attack the enemy king so it cannot escape: checkmate. White goes first.'),
     t('룩은 가로와 세로, 비숍은 대각선, 퀸은 여덟 방향으로 끝까지 가요. 킹은 한 칸씩 가요.','Rooks move in straight lines, bishops diagonally, queens both ways. Kings move one square.'),
     t('나이트는 두 칸 가고 옆으로 한 칸 꺾어요. 다른 말을 뛰어넘어요.','Knights go two squares and one to the side, jumping over pieces.'),
     t('폰은 앞으로 한 칸(처음에는 두 칸까지) 가고 대각선 앞을 잡아요. 끝까지 가면 다른 말로 바뀌어요.','Pawns go one square forward, or two at first, and capture diagonally. At the far end they become another piece.'),
     t('킹과 룩이 안 움직였고 사이가 비었으면 킹을 두 칸 옮겨 캐슬링해요. 체크를 받고 있거나 킹이 지나는 칸이 공격받으면 못 해요.','Castle by moving the king two squares toward a rook, if neither has moved and the way is clear. Not while in check, or across an attacked square.'),
-    t('옆으로 두 칸 지나온 폰은 바로 다음 수에만 지나간 칸에서 잡을 수 있어요(앙파상).','A pawn that just moved two squares past yours can be taken on the square it skipped, on the very next move (en passant).'),
+    t('옆으로 두 칸 지나온 폰은 바로 다음 수에만 지나간 칸에서 잡을 수 있어요. 앙파상이라고 해요.','A pawn that just moved two squares past yours can be taken on the square it skipped, on the very next move (en passant).'),
     t('둘 수가 없거나, 같은 국면이 세 번 나오거나, 50수 동안 변화가 없거나, 이길 말이 없으면 무승부예요.','No legal move, the same position three times, fifty quiet moves, or too few pieces to win is a draw.')],
   css:'.man{--light:#fbf3df;--dark:#33210f}.man.dark{--light:#e7cf9f;--dark:#22160d}text{font:700 9px sans-serif}'
 }

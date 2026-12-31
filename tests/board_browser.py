@@ -555,6 +555,7 @@ def gomoku(browser, game):
 
 
 # Fourteen pieces taken by White and twelve by Black. After the last move Black is to think.
+PROMOTE = 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()  # Next, b7 takes a8.
 TAKEN = ('b1c3 c7c6 h2h3 b7b5 c3b5 c6b5 e2e4 e7e5 g1e2 g8f6 h3h4 f6e4 b2b3 e4f2 a2a4 f2h1 a4b5 d8h4 g2g3 h1g3 a1a7 g3e2 e1e2 a8a7 '
          'c2c3 h4b4 c3b4 f8b4 b5b6 b4d2 b6a7 d2c1 d1c1 d7d6 a7b8b f7f5 b8d6 e5e4 c1c8 e8f7 c8f5 f7e8 f5e4 e8d7 e4h7 d7d6 h7g7').split()
 
@@ -563,18 +564,30 @@ def crowded(browser, game):
     # However many pieces were taken, each player's strip stays one row high and nothing runs over anything else.
     look = """()=>{const tall=e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)
       return {over:[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth],bad:['#foe','#mine'].flatMap(id=>{
-        const strip=document.querySelector(id),box=strip.getBoundingClientRect(),kids=[...strip.children].map(e=>e.getBoundingClientRect()),pile=[...strip.querySelectorAll('.pile svg')].map(e=>e.getBoundingClientRect()),taken=strip.querySelector('.taken').getBoundingClientRect()
-        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>taken.right+.5))&&id+' pile',pile.length&&(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)-Math.max(...pile.map(k=>k.right))>9*parseFloat(getComputedStyle(document.documentElement).fontSize)/16&&id+' gap'].filter(Boolean)})}}"""
+        const strip=document.querySelector(id),box=strip.getBoundingClientRect(),kids=[...strip.children].map(e=>e.getBoundingClientRect()),pile=[...strip.querySelectorAll('.pile svg')].map(e=>e.getBoundingClientRect()),taken=strip.querySelector('.taken')?.getBoundingClientRect()
+        if(!taken) return []
+        return [[...strip.querySelectorAll('strong,small,b')].some(tall)&&id+' wraps',strip.querySelector('div').scrollWidth>Math.ceil(kids[1].width)+1&&id+' name cut',kids.some((k,i)=>k.right>(kids[i+1]?.left??box.right)+.5)&&id+' overlap',pile.some(k=>k.width&&(k.left<taken.left-.5||k.right>(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)+.5))&&id+' pile',pile.length&&(strip.querySelector('.taken b')?.getBoundingClientRect().left??taken.right)-Math.max(...pile.map(k=>k.right))>9*parseFloat(getComputedStyle(document.documentElement).fontSize)/16&&id+' gap'].filter(Boolean)})}}"""
     for lang in ('ko', 'en'):
-        for w, h, px in ((320, 568, 16), (360, 740, 16), (390, 844, 16), (390, 844, 24), (412, 915, 16), (568, 320, 16), (640, 400, 24), (844, 390, 16), (768, 1024, 16), (1280, 800, 16)):
+        for w, h, px in ((320, 568, 16), (320, 568, 24), (340, 740, 24), (360, 740, 24), (360, 740, 16), (390, 844, 16), (390, 844, 24), (412, 915, 16), (568, 320, 16), (640, 400, 24), (844, 390, 16), (768, 1024, 16), (1280, 800, 16)):
             s = Player(browser, game, lang, size=(w, h))
             s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
+            s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))  # The computer stays thinking.
             s.go()
-            for count in (12, 30, 46, 47):
-                s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {}, 'moves': TAKEN[:count]}})
-                s.go()
-                seen = s.p.evaluate(look)
-                assert seen == {'over': [min(seen['over'][0], 0), 0], 'bad': []}, (lang, w, h, px, count, seen)
+            large = px == 24 and w < 390  # There the page may scroll down.
+            for foe in (0, 1, 2) if large else (1,):
+                for moves in ('e2e4 d7d5 g1f3 d5e4'.split(), 'e2e4 d7d5 e4d5'.split(), TAKEN[:12], TAKEN[:30], TAKEN[:46], TAKEN[:47]):
+                    s.store({'settings': {}, 'record': [], 'game': {'foe': foe, 'side': 0, 'options': {}, 'moves': moves}})
+                    s.go()
+                    seen = s.p.evaluate(look)
+                    assert (large or seen['over'][0] <= 0) and seen['over'][1] == 0 and not seen['bad'], (lang, w, h, px, foe, len(moves), seen)
+            # All four choices of a promotion are whole, two by two where there is room.
+            s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': PROMOTE}})
+            s.go()
+            s.press('[data-spot=b7]')
+            s.press('[data-spot=a8]')
+            cut, rows = s.p.evaluate('''()=>{const box=document.querySelector('#sheet').getBoundingClientRect(),all=[...document.querySelectorAll('#sheet [data-move]')],at=all.map(e=>e.getBoundingClientRect())
+              return [all.filter((e,i)=>at[i].left<box.left+8||at[i].right>box.right-8||e.scrollWidth>e.clientWidth+1).length,new Set(at.map(r=>r.top)).size]}''')
+            assert not cut and rows in ((2, 4) if px == 24 else (2,)), (lang, w, h, px, cut, rows)
             s.close()
 
 
@@ -600,7 +613,7 @@ def chess(browser, game):
     expect(p.locator('#news')).to_contain_text('킹 e1에서 g1, 캐슬링')
     s.act('undo')
     assert p.locator('[data-spot=h1]').get_attribute('aria-label') == 'h1, 백 룩'
-    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': 'a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 b8c6'.split()}})
+    s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {}, 'moves': PROMOTE}})
     s.go()
     expect(p.locator('#mine .taken')).to_have_attribute('aria-label', '잡은 말: 비숍, 폰, 폰, +5')
     s.press('[data-spot=b7]')
