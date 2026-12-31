@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 const [game,games='40',limit='',pair]=process.argv.slice(2)
 const {start,play,result}=await import(`../src/board/${game}/rules.mjs`)
 const {think}=await import(`../src/board/${game}/engine.mjs`)
-const openings=await import(`../src/board/${game}/rules.mjs`).then(m=>m.openings?.()??[{}])
+const openings=game==='janggi'?Array.from({length:16},(_,n)=>({setup:[n%4,n>>2]})):[{}]
 
 if(!pair){
   const parts=4

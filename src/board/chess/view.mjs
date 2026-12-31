@@ -46,7 +46,7 @@ export default {
   size:[WIDTH,WIDTH],columns:8,step:STEP,settings:{},flips:true,spots,place,draw,side,
   split:move=>[move.slice(0,2),move.slice(2,4)],
   own:(state,at)=>Boolean(state.at(at))&&sideOf(state.at(at))===state.turn,
-  hero:'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4 c5b4 c2c3 b4a5 d2d4',
+  hero:()=>({moves:'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4 c5b4 c2c3 b4a5 d2d4'.split(' ')}),
   chip:n=>picture(n?'k':'K'),
   label:(state,at)=>{ const letter=state.at(at); return letter?`${side(sideOf(letter))} ${kind(letter)}`:t('빈칸','empty') },
   say:(before,text,after)=>{

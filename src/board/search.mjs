@@ -1,14 +1,15 @@
 // Looks ahead for chess and janggi: deeper and deeper until time runs out, then the best move so far.
-// game: moves(captures), make(move) which says whether it was allowed, unmake(), pass(), check(), value(), gain(move), hash().
+// game: moves(captures), make(move) which says whether it was allowed, unmake(), pass(), check(), value(), gain(move), hash(), repeat().
+// bias(move) is taken off the score of a first move.
 export const MATE=30000
 const STOP=Symbol('time')
 const BITS=17,SLOTS=1<<BITS
 const [EXACT,AT_LEAST,AT_MOST]=[1,2,3]
 
-export function search(game,root,{limit,depth:deepest=40,past=[],now=()=>performance.now()}){
+export function search(game,root,{limit,depth:deepest=40,bias=()=>0,now=()=>performance.now()}){
   const end=now()+limit
   const keys=new Int32Array(SLOTS),best=new Int32Array(SLOTS),facts=new Int32Array(SLOTS) // score, depth and kind together
-  const killers=new Int32Array(256),history=new Int32Array(1<<14),trail=[...past]
+  const killers=new Int32Array(256),history=new Int32Array(1<<14),trail=[]
   let nodes=0
   const tick=()=>{ if((++nodes&127)===0&&now()>end) throw STOP }
 
@@ -42,7 +43,7 @@ export function search(game,root,{limit,depth:deepest=40,past=[],now=()=>perform
     tick()
     const key=game.hash(),slot=(key[0]>>>0)&(SLOTS-1),check=game.check()
     // Coming back to an earlier position gains nothing.
-    if(ply&&trail.includes(key[1])) return 0
+    if(ply&&trail.includes(key[1])) return game.repeat()
     if(check&&ply<50) depth++
     if(depth<=0) return settle(low,high,ply)
     let first=0
@@ -96,6 +97,7 @@ export function search(game,root,{limit,depth:deepest=40,past=[],now=()=>perform
           score=!seen.length||deepest<5?-look(depth-1,-MATE,deepest<5?MATE:-low,1):-look(depth-1,-low-1,-low,1)
           if(seen.length&&deepest>4&&score>low) score=-look(depth-1,-MATE,-low,1)
         }finally{ game.unmake() }
+        score-=bias(move)
         seen.push([move,score])
         if(score>low){
           low=score
