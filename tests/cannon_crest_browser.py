@@ -23,18 +23,48 @@ def assert_clean_page(page, lang, label):
     assert not overflow, f'{label}: horizontal overflow detected'
     clipped = page.evaluate("""() => {
       const bad = [];
-      for (const b of document.querySelectorAll('#top-hud button, #top-hud .hud-chip, #deck button')) {
+      for (const b of document.querySelectorAll('#top-hud button, #top-hud .hud-chip, #deck button, .jump-pill, #minimap-wrap')) {
         const st = getComputedStyle(b);
         if (st.display === 'none' || st.visibility === 'hidden') continue;
         const r = b.getBoundingClientRect();
         if (r.width === 0 || r.height === 0) continue;
-        if (r.left < -1 || r.right > window.innerWidth + 1) {
-          bad.push({ text: b.innerText.trim(), left: Math.round(r.left), right: Math.round(r.right), vw: window.innerWidth });
+        if (r.left < -1 || r.right > window.innerWidth + 1 || r.top < -1 || r.bottom > window.innerHeight + 1) {
+          bad.push({ id: b.id, text: b.innerText.trim(), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), vw: window.innerWidth, vh: window.innerHeight });
         }
       }
       return bad;
     }""")
     assert not clipped, f'{label}: clipped controls outside viewport: {clipped}'
+    overlap = page.evaluate("""() => {
+      const rects = [];
+      const mini = document.getElementById('minimap-wrap');
+      const hud = document.getElementById('top-hud');
+      const overlaps = [];
+      const hit = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      for (const pill of document.querySelectorAll('.jump-pill')) {
+        if (pill.hidden) continue;
+        const pr = pill.getBoundingClientRect();
+        if (pr.width === 0 || pr.height === 0) continue;
+        if (pr.height < 43.5) overlaps.push({ issue: 'jump-pill-too-small', id: pill.id, h: pr.height });
+        if (mini && !mini.hidden && hit(pr, mini.getBoundingClientRect())) {
+          overlaps.push({ issue: 'jump-pill-overlaps-minimap', id: pill.id });
+        }
+        if (hud && !hud.hidden) {
+          for (const chip of hud.querySelectorAll('.hud-chip')) {
+            if (getComputedStyle(chip).display === 'none') continue;
+            if (hit(pr, chip.getBoundingClientRect())) {
+              overlaps.push({ issue: 'jump-pill-overlaps-hud', id: pill.id, chip: chip.id });
+            }
+          }
+        }
+        rects.push({ id: pill.id, r: pr });
+      }
+      if (rects.length === 2 && hit(rects[0].r, rects[1].r)) {
+        overlaps.push({ issue: 'jump-pills-overlap-each-other' });
+      }
+      return overlaps;
+    }""")
+    assert not overlap, f'{label}: HUD/minimap/jump-pill overlap detected: {overlap}'
     card_overflow = page.evaluate("""() => {
       const bad = [];
       for (const c of document.querySelectorAll('.tank-card')) {
@@ -300,6 +330,202 @@ def test_corrupted_storage_resilience(browser):
     print('ok: corrupted_storage_resilience')
 
 
+def test_camera_pan_minimap_and_jump_pills(browser):
+    # Verify 100% conflict-free drag-to-pan (even directly over own tank!), minimap scrubbing,
+    # clickable off-screen jump pills, auto-return on act, and clean hide on Title Screen.
+    for mode_name, vp, lang, path in [
+        ('desktop-pan', {'width': 1280, 'height': 800}, 'ko', '/ko/play/cannon-crest/?seed=5150'),
+        ('mobile-pan', {'width': 390, 'height': 844}, 'en', '/play/cannon-crest/?seed=5150'),
+    ]:
+        ctx = browser.new_context(viewport=vp, locale='ko-KR' if lang == 'ko' else 'en-US')
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(ORIGIN + path, wait_until='networkidle')
+
+        # Minimap and jump pills must stay hidden on Title Screen
+        assert page.locator('#minimap-wrap').is_hidden(), f'{mode_name}: minimap visible on title'
+        assert page.locator('#jump-p0').is_hidden() and page.locator('#jump-p1').is_hidden()
+
+        page.locator('#btn-campaign').click()
+        page.locator('#deck').wait_for(state='visible')
+        page.wait_for_timeout(160)
+        expect(page.locator('#minimap-wrap')).to_be_visible()
+        expect(page.locator('#jump-p1')).to_be_visible()
+        assert_clean_page(page, lang, f'{mode_name}-start')
+
+        # 1. Drag DIRECTLY OVER player's own tank on #view: must pan camera WITHOUT twisting aim angle!
+        tank_screen = page.evaluate("""() => {
+          const m = window.__cannonCrest.match;
+          const t = m.tanks[0];
+          const cam = window.__cannonCrest.cam;
+          const r = document.getElementById('view').getBoundingClientRect();
+          return {
+            x: r.left + (t.x - cam.x) * cam.scale + cam.viewW * 0.5,
+            y: r.top + (t.y - 20 - cam.y) * cam.scale + cam.viewH * 0.5,
+            angle: t.angle,
+            camX: cam.x,
+          };
+        }""")
+        page.mouse.move(tank_screen['x'], tank_screen['y'])
+        page.mouse.down()
+        for step in range(1, 7):
+            page.mouse.move(tank_screen['x'] - step * 35, tank_screen['y'])
+            page.wait_for_timeout(15)
+        page.mouse.up()
+        page.wait_for_timeout(240)
+        after_drag = page.evaluate("""() => ({
+          angle: window.__cannonCrest.match.tanks[0].angle,
+          camX: window.__cannonCrest.cam.x,
+          offX: window.__cannonCrest.cam.manualOffsetX,
+        })""")
+        assert after_drag['angle'] == tank_screen['angle'], (
+            f"{mode_name}: dragging over tank changed aim angle ({tank_screen['angle']} -> {after_drag['angle']})!"
+        )
+        assert after_drag['camX'] > tank_screen['camX'] + 55, (
+            f"{mode_name}: dragging canvas did not pan right ({tank_screen['camX']} -> {after_drag['camX']})"
+        )
+
+        # 2. Click enemy jump pill (#jump-p1) -> glides camera directly to enemy, shows #jump-p0!
+        if page.locator('#jump-p1').is_visible():
+            page.locator('#jump-p1').click()
+        else:
+            # Already panned partway; click minimap left first to ensure jump-p1 appears
+            mb = page.locator('#minimap').bounding_box()
+            page.mouse.click(mb['x'] + mb['width'] * 0.12, mb['y'] + mb['height'] * 0.5)
+            page.wait_for_timeout(420)
+            expect(page.locator('#jump-p1')).to_be_visible()
+            page.locator('#jump-p1').click()
+        page.wait_for_timeout(650)
+        cam_at_enemy = page.evaluate('window.__cannonCrest.cam.x')
+        assert cam_at_enemy > 760, f'{mode_name}: jump-p1 did not focus enemy side (cam.x={cam_at_enemy})'
+        expect(page.locator('#jump-p0')).to_be_visible()
+        assert_clean_page(page, lang, f'{mode_name}-focused-enemy')
+        if mode_name == 'mobile-pan':
+            snap(page, 'mobile-focused-enemy')
+        else:
+            snap(page, 'desktop-focused-enemy')
+
+        # 3. Click own jump pill (#jump-p0) -> glides back to active tank!
+        page.locator('#jump-p0').click()
+        page.wait_for_timeout(650)
+        cam_back = page.evaluate('window.__cannonCrest.cam.x')
+        assert cam_back < cam_at_enemy - 180, f'{mode_name}: jump-p0 did not return to self ({cam_at_enemy} -> {cam_back})'
+
+        # 4. Tap & drag minimap right edge -> camera scrubs right; then press angle button -> auto-returns to self!
+        mb = page.locator('#minimap').bounding_box()
+        page.mouse.move(mb['x'] + mb['width'] * 0.85, mb['y'] + mb['height'] * 0.5)
+        page.mouse.down()
+        page.wait_for_timeout(60)
+        page.mouse.move(mb['x'] + mb['width'] * 0.90, mb['y'] + mb['height'] * 0.5)
+        page.mouse.up()
+        page.wait_for_timeout(550)
+        cam_mini = page.evaluate('window.__cannonCrest.cam.x')
+        assert cam_mini > 760, f'{mode_name}: minimap scrub did not pan to enemy (cam.x={cam_mini})'
+
+        # R1 M-1 regression: toggling Scout ON then clicking minimap right edge must still reach enemy side!
+        page.locator('#scout-btn').click()
+        page.wait_for_timeout(280)
+        mb2 = page.locator('#minimap').bounding_box()
+        page.mouse.click(mb2['x'] + mb2['width'] * 0.90, mb2['y'] + mb2['height'] * 0.5)
+        page.wait_for_timeout(750)
+        cam_scout_mini = page.evaluate('window.__cannonCrest.cam.x')
+        min_expect = 835 if mode_name == 'desktop-pan' else 1080
+        assert cam_scout_mini >= min_expect, f'{mode_name}: Scout -> minimap click truncated cam.x={cam_scout_mini} (expected >= {min_expect})'
+
+        # Pressing angle button while panned to enemy auto-returns to active tank & steps by EXACT 1°!
+        ang_start = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+        page.locator('#btn-ang-up').click(delay=80)
+        page.wait_for_timeout(650)
+        assert page.evaluate('window.__cannonCrest.match.tanks[0].angle') == ang_start + 1, (
+            f'{mode_name}: 80ms tap on #btn-ang-up jumped more than 1 deg'
+        )
+        # R2-M1 regression: 5x realistic 90ms taps on +/- buttons must each step exactly 1°, and 400ms hold repeats!
+        for expected_delta in range(2, 6):
+            page.locator('#btn-ang-up').click(delay=90)
+            page.wait_for_timeout(30)
+            got = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+            assert got == ang_start + expected_delta, (
+                f'{mode_name}: 90ms tap #{expected_delta} on #btn-ang-up gave {got}, expected {ang_start + expected_delta}'
+            )
+        page.locator('#btn-ang-down').click(delay=90)
+        assert page.evaluate('window.__cannonCrest.match.tanks[0].angle') == ang_start + 4
+        ang_before_hold = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+        up_box = page.locator('#btn-ang-up').bounding_box()
+        page.mouse.move(up_box['x'] + up_box['width'] * 0.5, up_box['y'] + up_box['height'] * 0.5)
+        page.mouse.down()
+        page.wait_for_timeout(420)
+        page.mouse.up()
+        ang_after_hold = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+        assert ang_after_hold >= ang_before_hold + 4, (
+            f'{mode_name}: 420ms hold on #btn-ang-up did not repeat ({ang_before_hold} -> {ang_after_hold})'
+        )
+        cam_after_act = page.evaluate('window.__cannonCrest.cam.x')
+        assert cam_after_act < cam_scout_mini - 180, f'{mode_name}: aiming did not return camera to active tank ({cam_scout_mini} -> {cam_after_act})'
+        assert page.locator('#jump-p0').is_hidden(), f'{mode_name}: own jump pill still visible after auto-return'
+        expect(page.locator('#jump-p1')).to_be_visible()
+
+        # R1 M-3 & M-2 regressions: quick single-tap keyboard aim/auto-return + centered flight camera tracking
+        if mode_name == 'desktop-pan':
+            a_before = page.evaluate('window.__cannonCrest.match.tanks[0].angle')
+            for _ in range(5):
+                page.keyboard.press('ArrowUp')
+            assert page.evaluate('window.__cannonCrest.match.tanks[0].angle') == a_before + 5, 'quick ArrowUp taps were dropped'
+            page.locator('#jump-p1').click()
+            page.wait_for_timeout(550)
+            page.evaluate('window.__cannonCrest.match.tanks[0].fuel = 0')
+            page.keyboard.press('ArrowRight')
+            page.wait_for_timeout(650)
+            assert page.evaluate('window.__cannonCrest.cam.manual') is False, 'fuel=0 ArrowRight single-tap did not reset manual pan'
+            assert page.evaluate('window.__cannonCrest.cam.x') < 620, 'fuel=0 ArrowRight single-tap did not return camera to active tank'
+
+            # R1 M-2 regression: shell in flight must stay centered on projectile without boundary-clamp bias!
+            page.evaluate("""() => {
+              const m = window.__cannonCrest.match;
+              m.wind = 0;
+              m.tanks[0].angle = 48;
+            }""")
+            page.keyboard.down('Space')
+            page.wait_for_timeout(620)
+            page.keyboard.up('Space')
+            max_err = 0
+            for _ in range(25):
+                page.wait_for_timeout(40)
+                st = page.evaluate("""() => {
+                  const m = window.__cannonCrest.match;
+                  const c = window.__cannonCrest.cam;
+                  const p = m.projectiles[0];
+                  if (!p || m.phase !== 'flight') return null;
+                  const halfW = (c.viewW * 0.5) / c.scale;
+                  const ideal = Math.max(halfW, Math.min(1400 - halfW, p.x));
+                  return { manual: c.manual, err: Math.abs(c.x - ideal), px: p.x, cx: c.x, ideal };
+                }""")
+                if st and st['px'] > 560 and st['px'] < 840:
+                    assert st['manual'] is False, 'cam.manual turned true during flight'
+                    max_err = max(max_err, st['err'])
+            assert max_err < 110, f'flight camera drifted too far from projectile (max_err={max_err})'
+            page.wait_for_function("() => window.__cannonCrest.match.phase === 'aim' && window.__cannonCrest.match.activeIndex === 0", timeout=10000)
+
+        # R1 m-2 regression: minimap keyboard Enter/Space while paused must NOT move camera!
+        page.locator('#pause-btn').click()
+        page.locator('#modal').wait_for(state='visible')
+        cam_paused = page.evaluate('window.__cannonCrest.cam.x')
+        page.evaluate("document.getElementById('minimap').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))")
+        page.wait_for_timeout(200)
+        assert page.evaluate('window.__cannonCrest.cam.manual') is False, f'{mode_name}: paused minimap keydown enabled manual pan'
+        assert abs(page.evaluate('window.__cannonCrest.cam.x') - cam_paused) < 1, f'{mode_name}: paused minimap keydown moved camera'
+
+        # 5. Returning to Title hides minimap & jump pills cleanly
+        page.locator('#btn-title').click()
+        page.locator('#title-screen').wait_for(state='visible')
+        assert page.locator('#minimap-wrap').is_hidden()
+        assert page.locator('#jump-p0').is_hidden() and page.locator('#jump-p1').is_hidden()
+
+        assert not errors, f'{mode_name}: page errors {errors}'
+        ctx.close()
+    print('ok: camera_pan_minimap_and_jump_pills')
+
+
 def main():
     with sync_playwright() as p:
         browser_type = getattr(p, BROWSER_NAME)
@@ -307,6 +533,7 @@ def main():
         try:
             test_viewports_and_sprites(browser)
             test_core_gameplay_keyboard_and_touch(browser)
+            test_camera_pan_minimap_and_jump_pills(browser)
             test_narrow_reverse_turn_hud(browser)
             test_versus_and_victory_flow(browser)
             test_corrupted_storage_resilience(browser)
