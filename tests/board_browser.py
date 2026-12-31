@@ -445,7 +445,7 @@ def senses(browser, game):
         assert p.evaluate('(r=>r.top>=0&&r.bottom<=innerHeight)(document.activeElement.getBoundingClientRect())')
         s.close()
     # The board stays where it is while the computer thinks, however large the text.
-    for lang, w, h, px in (('en', 320, 568, 24), ('en', 360, 740, 20), ('en', 390, 844, 24), ('ko', 390, 844, 24), ('en', 390, 844, 16)):
+    for lang, w, h, px in (('en', 320, 568, 24), ('en', 360, 740, 24), ('ko', 375, 667, 24), ('en', 390, 844, 24), ('ko', 390, 844, 20), ('en', 390, 844, 16)):
         s = Player(browser, game, lang, size=(w, h))
         s.p.add_init_script(f"document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='{px}px')")
         s.context.route('**/src/board/brain.mjs', lambda route: route.fulfill(content_type='text/javascript', body=''))
@@ -457,12 +457,14 @@ def senses(browser, game):
                 s.go()
                 assert s.p.locator('#foe .dots').count() == 2 - moves
                 tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+            assert w == 320 or s.p.evaluate('document.documentElement.scrollHeight<=innerHeight'), (lang, w, px, foe) # Only the narrowest scrolls.
             # A hint of two lines does not move it either: here the end of the game, below the computer giving no answer.
             s.act('resign')
             s.act('give')
             s.act('close')
             tops.append(s.p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
             assert max(tops) - min(tops) < .5, (lang, w, px, foe, tops)
+            assert w == 320 or s.p.evaluate('document.documentElement.scrollHeight<=innerHeight'), (lang, w, px, foe, 'end')
         s.context.unroute('**/src/board/brain.mjs')
         s.context.route('**/src/board/brain.mjs', lambda route: route.abort())
         s.store({'settings': {}, 'record': [], 'game': {'foe': 1, 'side': 0, 'options': {'setup': [3, 3]} if game == 'janggi' else {}, 'moves': GAMES[game]['moves'].split()[:1]}})
@@ -905,6 +907,24 @@ def janggi(browser, game):
                 bad = s.p.evaluate('''()=>[...document.querySelectorAll('.strip strong')].filter(e=>e.getBoundingClientRect().height>1.7*parseFloat(getComputedStyle(e).fontSize)).map(e=>e.textContent)''')
                 assert not bad, (lang, w, h, foe, bad)
             s.close()
+    # The longest hints and result fit the smallest screens with large text too.
+    for w, h in ((568, 320), (320, 568)):
+        s = Player(browser, game, 'en', size=(w, h))
+        p = s.p
+        p.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.fontSize='24px')")
+        s.go()
+        tops = []
+        for setup, moves in (([3, 3], []), ([3, 3], 'a1a2 a10a9 a2a1 a9a10 a1a2 a10a9 a2a1'.split()), ([2, 2], FACING)):
+            s.store({'settings': {}, 'record': [], 'game': {'foe': 3, 'side': 0, 'options': {'setup': setup}, 'moves': moves}})
+            s.go()
+            if len(moves) == 7:
+                s.press('[data-spot=a9]')
+            tops.append(p.evaluate('scrollY+document.querySelector("#board").getBoundingClientRect().top'))
+        s.play('d3d2')
+        p.locator('#sheet[data-page=end]').wait_for()
+        assert p.evaluate('document.querySelector("#sheet").scrollHeight<=document.querySelector("#sheet").clientHeight+1'), w
+        assert max(tops) - min(tops) < 1, (w, tops)
+        s.close()
     # Resting on the first move only passes the turn, and the narrowest screen has room for all of it.
     s = Player(browser, game, 'en', size=(320, 568)).go()
     p = s.p
