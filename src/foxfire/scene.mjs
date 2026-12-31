@@ -1,11 +1,11 @@
 // The maze as the fox sees it. Reads the rules' state every frame and never changes it.
 import * as T from '../../assets/foxfire/three.mjs'
 import {cell,dirs,open,random} from './maze.mjs'
-import {crumble,dart as rounds,here} from './rules.mjs'
+import {TURN,clear,crumble,dart as rounds,here} from './rules.mjs'
 import {block,fuse,glow,group,halo,part,stone,stoneTexture} from './kit.mjs'
 import * as M from './models.mjs'
 
-const P=2.62,HALL=1.9,WALL=.72,TALL=2.6,EYE=1.36,SIGHT=17 // one cell, a hall, a wall, its height, the eye, the end of the dark
+const P=2.62,HALL=1.9,WALL=.72,TALL=2.6,EYE=1.36,SIGHT=17,ROOM=1.15 // one cell, a hall, a wall, its height, the eye, the end of the dark, the least view ahead
 const looks=[
   {wall:['#6d645e','#7b716a','#5c544f'],floor:['#4b4643','#55504c','#413c3a'],moss:'#4c6b3a',dark:'#060405',sky:'#8a7a9a'},
   {wall:['#4f6b48','#5e7d54','#425a3d'],floor:['#3d4a38','#475642','#343f30'],moss:'#4f9a34',dark:'#030604',sky:'#6fae7a'},
@@ -72,7 +72,7 @@ export function view(canvas,{calm=()=>false}={}){
   hero.getObjectByName('head').add(prize)
 
   let floor,maze,tiles,heaps,look,items=[],torches=[],traps=[],seen=new Set(),from=new T.Vector3(1e9,0,0)
-  let yaw=0,shake=0,drop=0,stride=0,room=6,ratio=weak?.35:Math.min(devicePixelRatio,2),slow=0,frames=0,clock=0,wide=false,jump=false,behind=0,glance=0
+  let yaw=0,shake=0,drop=0,stride=0,room=6,ratio=weak?.35:Math.min(devicePixelRatio,2),slow=0,frames=0,clock=0,wide=false,jump=false,behind=0,slip=0,sway=0,apart=1,thrown=false
   const spot=new T.Object3D(),tint=new T.Color(),pick=list=>list[Math.floor(r()*list.length)],shade=(c,k)=>tint.set(c).multiplyScalar(k).clone()
   const at=g=>(g-1)/2*P,span=g=>g%2?HALL:WALL
   const passage=(gx,gz)=>{
@@ -267,7 +267,8 @@ export function view(canvas,{calm=()=>false}={}){
     // Every surface is made ready now, so nothing stalls the first time it comes into view.
     gl.compile(scene,camera)
     if(old) free(old)
-    yaw=turned(maze.facing+s.turns)
+    yaw=turned(s.angle)
+    slip=sway=behind=0
     camera.position.set(s.x*P,EYE,s.z*P)
     hero.visible=false
   }
@@ -290,8 +291,8 @@ export function view(canvas,{calm=()=>false}={}){
     if(e.type==='key'||e.type==='chest') burst('#ffa020',18)
     if(e.type==='hurt') shake=.32
     if(e.type==='fell') drop=1
+    if(e.type==='back'||e.type==='fell') thrown=true
     if(e.type==='back'&&e.by==='boulder') jump=true // never through the stone
-    if(e.type==='wall') glance=-e.by*.22
   }
 
   function lick(f,size,wave=0){ f.scale.set(size*(.94+Math.sin(clock*13+wave)*.07),size*(1+Math.sin(clock*17+wave)*.1+Math.sin(clock*7.3+wave)*.06),1); f.material.rotation=Math.sin(clock*6+wave)*.06 }
@@ -367,16 +368,22 @@ export function view(canvas,{calm=()=>false}={}){
     }
   }
   // show: the fox faces us between the heights top and bottom (0 to 1), crowned after a win, head down after a loss.
-  function draw(s,dt,{show=null}={}){
+  function draw(s,dt,{show=null,late=0}={}){
     clock+=dt
-    const still=calm(),p=camera.position,goal=turned(maze.facing+s.turns)
-    yaw+=(goal-yaw)*(still||jump?1:1-Math.exp(-dt*11))
-    glance*=Math.exp(-dt*8)
-    // Before a wall the eye hangs back, still inside the same cell, so the floor and the sides stay in view.
-    const i=here(s),q=cell(maze,i),[dx,dz]=dirs[s.dir],shut=!show&&!s.away&&!open(maze,i,s.dir)&&!(i===maze.door&&s.dir===maze.gate&&s.gate>0)
-    const lean=shut?P*(open(maze,i,(s.dir+2)%4)?.34:.24)*Math.min(1,Math.max(0,((s.x-q.x)*dx+(s.z-q.z)*dz+.5)/.4)):0
+    const still=calm(),p=camera.position,goal=turned(s.angle+s.spin*TURN*late),was=yaw // late: time since the last step, so a turn is even on any screen
+    // The view follows the hand without delay. Only a fox thrown back and turned around by a trap sees the hall swing past.
+    if(thrown&&!still&&!jump) slip=yaw-goal
+    thrown=false
+    slip*=Math.exp(-dt*11)
+    yaw=goal+slip
+    sway+=((dt?Math.max(-3,Math.min(3,(yaw-was)/dt)):0)*.03-sway)*(1-Math.exp(-dt*9))
+    // The eye keeps further from the walls than the feet, so nothing on them comes through the view.
+    const [ex,ez]=s.away?[s.x,s.z]:clear(s,s.x,s.z,.23)
+    // Before a wall the eye hangs back as far as the hall behind allows, so the floor and the sides stay in view.
+    const hx=-Math.sin(yaw),hz=-Math.cos(yaw),reach=(x,z,most)=>{ let far=0; while(far<most&&passage(tileAt(ex*P+x*far),tileAt(ez*P+z*far))) far+=.05; return far }
+    const lean=show||s.away?0:Math.max(0,Math.min(ROOM-reach(hx,hz,ROOM),reach(-hx,-hz,ROOM)-.3))
     behind+=(lean-behind)*(1-Math.exp(-dt*9))
-    const tx=s.x*P+Math.sin(yaw)*behind,tz=s.z*P+Math.cos(yaw)*behind
+    const tx=ex*P+Math.sin(yaw)*behind,tz=ez*P+Math.cos(yaw)*behind
     if(jump||Math.hypot(tx-p.x,tz-p.z)>P*1.6) p.set(tx,EYE,tz)
     jump=false
     const ease=1-Math.exp(-dt*24)
@@ -396,18 +403,21 @@ export function view(canvas,{calm=()=>false}={}){
       camera.setViewOffset(1,h,wide?-.2:0,tall?(sits-(show.top+show.bottom)/2)*h:0,1,h)
     }
     else camera.clearViewOffset()
-    camera.rotation.set((tall?-.135:-.15)+(Math.random()-.5)*rattle,yaw+(still?0:glance)+(Math.random()-.5)*rattle+(show&&!still?Math.sin(clock*.35)*.05:0),0,'YXZ')
+    camera.rotation.set((tall?-.135:-.15)+(Math.random()-.5)*rattle,yaw+(Math.random()-.5)*rattle+(show&&!still?Math.sin(clock*.35)*.05:0),0,'YXZ')
     const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=-fz,rz=fx
-    lamp.position.set(p.x+rx*.34+fx*.12,p.y-.12,p.z+rz*.34+fz*.12)
+    // Beside a wall the light moves in and sinks, so stone at the elbow does not burn white.
+    const elbow=show?1:Math.min(reach(rx,rz,1),reach(-rx,-rz,1),reach(rx*.7+fx*.7,rz*.7+fz*.7,1)),away=Math.min(1,Math.max(0,(elbow-.35)/.6))
+    apart+=(away-apart)*Math.min(1,dt*9)
+    lamp.position.set(p.x+rx*.34*apart+fx*.12,p.y-.12,p.z+rz*.34*apart+fz*.12)
     lamp.target.position.set(p.x+fx*6,.55,p.z+fz*6)
-    near.position.set(p.x+rx*.2+fx*.2,p.y+.1,p.z+rz*.2+fz*.2)
+    near.position.set(p.x+(rx*.2+fx*.2)*apart,p.y+.1,p.z+(rz*.2+fz*.2)*apart)
     // The lantern turns down in front of a wall, so stone up close keeps its color.
     let free=.3
     while(free<6&&passage(tileAt(p.x+fx*free),tileAt(p.z+fz*free))) free+=.3
     room+=(free-room)*Math.min(1,dt*7)
     const flick=1+Math.sin(clock*11)*.03+Math.sin(clock*27)*.02
-    lamp.intensity=(show?11:Math.min(24,5+room*5))*flick
-    near.intensity=show?1:2.4
+    lamp.intensity=(show?11:Math.min(24,5+room*5)*(.55+.45*apart))*flick
+    near.intensity=show?1:.7+1.7*apart
     dust.position.set(0,0,0)
     const pos=dust.geometry.attributes.position
     for(let i=0;i<motes.length;i+=3){
@@ -433,7 +443,7 @@ export function view(canvas,{calm=()=>false}={}){
     gl.clear()
     gl.render(scene,camera)
     if(!show){
-      const lag=(goal-yaw)*.1
+      const lag=still?0:sway
       paw.scale.setScalar(tall?.66:.86)
       paw.position.set((tall?.145:.4)+lag*.4+(still?0:Math.cos(stride*1.95)*.012),(tall?.0:-.06)+(still?0:Math.abs(Math.cos(stride*1.95))*.014)-drop*.2,tall?-1.18:-1.05)
       paw.rotation.set(0,0,lag*.4)

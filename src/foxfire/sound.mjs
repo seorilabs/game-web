@@ -74,7 +74,6 @@ const all={
   key(){ [659,880,1319].forEach((f,i)=>tone(f,f,.4,.13,{wait:i*.1,type:'triangle'})) },
   chest(){ noise(260,.35,.16,{q:5,to:520}); [523,659,784,1047].forEach((f,i)=>tone(f,f,.35,.1,{wait:.22+i*.08,type:'triangle'})) },
   heart(){ tone(440,880,.3,.14,{wait:.55}); tone(660,1320,.35,.1,{wait:.68}) },
-  wall(){ noise(220,.09,.3,{type:'lowpass',to:110}) },
   locked(){ tone(150,110,.12,.22,{type:'square'}); tone(140,100,.14,.2,{wait:.14,type:'square'}) },
   gate(){ noise(120,1.15,.42,{type:'lowpass',to:190}); tone(52,64,1.1,.3); [523,784,1047].forEach((f,i)=>tone(f,f,.7,.07,{wait:.7+i*.12})) },
   leave(){ tone(300,120,1.2,.14); noise(500,1.2,.14,{to:180}) },

@@ -1,6 +1,6 @@
 // A careful explorer for the tests: it looks ahead at the traps, waits when it has to, and takes every treasure.
 import {beside,cell,dirs,exits,open,route} from '../src/foxfire/maze.mjs'
-import {boulder,dart,here,spike,step,turn} from '../src/foxfire/rules.mjs'
+import {aim as look,boulder,dart,here,spike,step,toward} from '../src/foxfire/rules.mjs'
 
 const TICK=.05,PACE=18 // one cell takes 18 ticks
 const sum=o=>o.rest+o.warn+(o.up??o.fire)
@@ -61,13 +61,14 @@ export function goals(s,greedy=true){
   if(!list.length) return f.door
   return list.reduce((a,b)=>route(f,here(s),b).length<route(f,here(s),a).length?b:a)
 }
+// It looks at the very spot it walks to, as a player with a mouse would.
+export const heading=(s,p)=>Math.atan2(p.x-s.x,s.z-p.z)/Math.PI*2
 // Plays one floor. careful: false walks straight through everything, the way a hurried player might.
 export function explore(s,{careful=true,greedy=true,limit=400,each=()=>{}}={}){
   const floor=s.floor,until=s.time+limit
   let aim=-1,moves=[]
   const go=w=>{ step(s,w); each(s); s.events.length=0 }
-  // Just after a bend the same turn counts as done, so a real change of mind takes a moment.
-  const face=d=>{ while(s.dir!==d&&['ready','running'].includes(s.phase)){ const by=(d-s.dir+4)%4; turn(s,by===3?-1:by); if(s.dir!==d) go(0) } }
+  const face=d=>look(s,toward(s,d))
   while(['ready','running'].includes(s.phase)&&s.floor===floor){
     if(s.time>until) throw Error(`stuck on floor ${floor} of seed ${s.seed} at ${here(s)}`)
     if(s.away||s.halt){ go(0); continue }
@@ -84,8 +85,8 @@ export function explore(s,{careful=true,greedy=true,limit=400,each=()=>{}}={}){
     const d=moves.shift()
     if(d<0){ for(let k=0;k<9;k++) go(0); continue }
     face(d)
-    const next=beside(s.maze,i,d),p=cell(s.maze,next),hearts=s.hearts,near=s.maze.chests.some(c=>c.cell===next)?.3:open(s.maze,next,d)?.02:.105 // the fox stops short of a wall
-    while(['ready','running'].includes(s.phase)&&s.hearts===hearts&&Math.hypot(s.x-p.x,s.z-p.z)>near&&open(s.maze,i,d)&&s.time<until) go(1)
+    const next=beside(s.maze,i,d),p=cell(s.maze,next),hearts=s.hearts,near=s.maze.chests.some(c=>c.cell===next)?.3:.03
+    while(['ready','running'].includes(s.phase)&&s.hearts===hearts&&Math.hypot(s.x-p.x,s.z-p.z)>near&&open(s.maze,i,d)&&s.time<until){ look(s,toward(s,heading(s,p))); go(1) }
   }
   return s
 }
