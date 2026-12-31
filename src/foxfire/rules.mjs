@@ -4,8 +4,10 @@ import {FLOORS,beside,build,cell,dirs,exits,open} from './maze.mjs'
 export const STEP=1/60
 export const HEARTS=3
 export const HALF=.363 // half the width of a hall
-// Facing a wall the fox stops a little short of the middle, so the wall does not fill the view.
-const WALK=1.12,WALL=-.1,REACH=.3,ECHO=.8,LATE=.25
+// The fox is a circle this wide in cells. It walks where it looks, slides along walls, and never comes so close that a wall fills the view.
+export const BODY=.23
+export const TURN=1.75 // quarter turns in a second, with the key held down
+const WALK=1.12,SIDE=.85,BACK=.75,SWING=8,REACH=.36
 // Seconds in each part of a trap's round.
 export const spike={rest:1.7,warn:.7,up:.9}
 export const dart={rest:1.6,warn:.8,fire:1.1}
@@ -22,15 +24,15 @@ export function start({seed,floor=1,hearts=HEARTS,score=0}){
 }
 function enter(s,n){
   const f=build(s.seed,n),{x,z}=cell(f,f.start)
-  Object.assign(s,{floor:n,maze:f,x,z,dir:f.facing,turns:0,wait:null,bent:null,at:f.start,heading:f.facing,corner:-1,walking:0,halt:0,safe:0,last:f.start,key:false,gate:0,away:0,
+  Object.assign(s,{floor:n,maze:f,x,z,dir:f.facing,angle:f.facing,swing:0,spin:0,pace:[0,0],moved:0,halt:false,safe:0,last:f.start,key:false,gate:0,away:0,
     gems:f.gems.map(()=>false),coins:f.coins.map(()=>false),opened:f.chests.map(()=>false),seen:new Set(),known:new Set(),locked:0,
     traps:f.traps.map(t=>({...t,clock:t.phase*(t.kind==='spikes'?total(spike):t.kind==='darts'?total(dart):1),state:'rest',place:0,going:1,...(t.kind==='boulder'?{clock:0}:{})}))})
-  look(s)
+  light(s)
 }
 export const here=s=>Math.round(s.z)*s.maze.size+Math.round(s.x)
 const ahead=(s,i,d)=>open(s.maze,i,d)||(i===s.maze.door&&d===s.maze.gate&&s.gate>=1)
 // The map shows cells the fox has stood in and those its lantern reached down the hall.
-function look(s){
+function light(s){
   let i=here(s)
   if(i<0||i>=s.maze.ways.length) return
   s.seen.add(i)
@@ -46,75 +48,57 @@ function hurt(s,by){
   return true
 }
 
-// Just after the fox took a bend by itself.
-const echo=(s,by)=>s.bent?.by===by&&s.time-s.bent.at<ECHO
-// Turns are always a quarter: 1 right, -1 left, 2 around. While walking, a turn waits for the next opening on that side, however far it is.
-// With no opening there the fox only glances: a late or stray press must not leave it facing a wall. Standing still, it turns freely.
-export function turn(s,by){
+// Where the fox looks: angle counts quarter turns to the right without wrapping, dir is the nearest of the four ways.
+export function aim(s,by){
   if(!['ready','running'].includes(s.phase)||s.away) return
-  const set=()=>{ s.dir=(s.dir+by+4)%4; s.turns+=by; s.wait=null; s.events.push({type:'turn',by}); look(s) }
-  const i=here(s),[dx,dz]=dirs[s.dir],past=(s.x-Math.round(s.x))*dx+(s.z-Math.round(s.z))*dz,to=(s.dir+by+4)%4
-  // The same turn is already done. Turning again would send the fox back. A press a little later is for the next opening on that side.
-  const again=echo(s,by),bend=again&&s.bent.cell===i
-  if(again&&(bend?s.walking<=0||s.time-s.bent.at<LATE:!ahead(s,i,to))) return
-  if(by===2||s.walking<=0||(!ahead(s,i,s.dir)&&past>=WALL-1e-6)) return set()
-  if(!bend&&ahead(s,i,to)&&past>-.12&&past<.4) return set()
-  const on=c=>open(s.maze,c,s.dir)?beside(s.maze,c,s.dir):-1
-  for(let c=!bend&&past<=-.12?i:on(i);c>=0;c=on(c)) if(ahead(s,c,to)){ s.wait={cell:c,by}; return }
-  s.wait=null // the other side takes back a turn still to come
-  s.events.push({type:'wall',by})
+  s.angle+=by
+  s.dir=(Math.round(s.angle)%4+4)%4
 }
+// Turns by itself over the next moment: 2 is right around.
+export function swing(s,by){ if(['ready','running'].includes(s.phase)&&!s.away){ s.swing+=by; s.events.push({type:'turn'}) } }
+// The short way round from where the fox looks to one of the four ways, or to any angle.
+export const toward=(s,angle)=>((angle-s.angle+2)%4+4)%4-2
 
-const solid=(s,x,z)=>s.maze.chests.some(c=>{
-  const p=cell(s.maze,c.cell),[dx,dz]=dirs[c.dir]
-  return Math.hypot(p.x+dx*.2-x,p.z+dz*.2-z)<.42
-})
-function walk(s,sign){
-  const d=sign>0?s.dir:(s.dir+2)%4,[dx,dz]=dirs[d],i=here(s),p={x:Math.round(s.x),z:Math.round(s.z)}
-  let left=WALK*STEP*(sign>0?1:.75)
-  // Drift back to the middle of the hall first: this is what makes an early or late turn still find the way.
-  const side=dx?'z':'x',off=s[side]-p[side]
-  if(off){
-    const move=Math.min(Math.abs(off),left)
-    s[side]-=Math.sign(off)*move
-    left-=move*.6
+const LOW=HALF,HIGH=1-HALF
+// Pushed out of every wall and chest it touches, the fox slides along instead of sticking.
+function clear(s,x,z){
+  const out=(px,pz,far)=>{ const dx=x-px,dz=z-pz,d=Math.hypot(dx,dz); if(d<far&&d>1e-9){ x=px+dx/d*far; z=pz+dz/d*far } }
+  const box=(x0,x1,z0,z1)=>out(Math.min(x1,Math.max(x0,x)),Math.min(z1,Math.max(z0,z)),BODY)
+  const i=here(s),c=cell(s.maze,i)
+  // Walls come last: between a chest and a wall the wall holds.
+  for(let k=0;k<6;k++){
+    for(const o of s.maze.chests){ const p=cell(s.maze,o.cell),[dx,dz]=dirs[o.dir]; out(p.x+dx*.2,p.z+dz*.2,.42) }
+    for(let d=0;d<4;d++) if(!ahead(s,i,d)){
+      const [dx,dz]=dirs[d]
+      if(dx) x=dx>0?Math.min(x,c.x+HALF-BODY):Math.max(x,c.x-HALF+BODY)
+      else z=dz>0?Math.min(z,c.z+HALF-BODY):Math.max(z,c.z-HALF+BODY)
+    }
+    // The four posts between this cell and its neighbours.
+    for(const [px,pz] of [[0,0],[-1,0],[0,-1],[-1,-1]]) box(c.x+px+LOW,c.x+px+HIGH,c.z+pz+LOW,c.z+pz+HIGH)
   }
-  const along=dx?'x':'z',way=dx||dz,past=(s[along]-p[along])*way
-  if(!ahead(s,i,d)) left=Math.min(left,WALL-past)
-  if(left<=0) return
-  const x=s.x+dx*left,z=s.z+dz*left
-  if(solid(s,x,z)&&!solid(s,s.x,s.z)) return
+  return [x,z]
+}
+// walk and side run from -1 to 1, forward and to the right. Starting and stopping take a tenth of a second.
+function move(s,walk,side){
+  const long=Math.max(1,Math.hypot(walk,side)),want=[walk/long*(walk<0?BACK:1),side/long*SIDE],a=s.angle*Math.PI/2,sin=Math.sin(a),cos=Math.cos(a)
+  want.forEach((v,k)=>{ s.pace[k]+=(v-s.pace[k])*.25; if(!v&&Math.abs(s.pace[k])<.02) s.pace[k]=0 })
+  const [f,r]=s.pace
+  if(!f&&!r) return
+  const [x,z]=clear(s,s.x+(sin*f+cos*r)*WALK*STEP,s.z+(sin*r-cos*f)*WALK*STEP)
+  s.moved=Math.hypot(x-s.x,z-s.z)
   s.x=x
   s.z=z
-  s.moved=left
-}
-
-// Where the hall only bends, the fox follows it. It still stops at every fork, at dead ends, and before a trap around the corner.
-function plain(s){
-  const i=here(s),all=exits(s.maze,i),ways=all.filter(d=>d!==(s.dir+2)%4)
-  // Only the way it came in tells which way is on. Turned to a side wall by hand, the fox waits to be told.
-  if(s.walking<=0||s.wait||ahead(s,i,s.dir)||ways.length!==1||all.length>1&&s.heading!==s.dir||s.traps.some(t=>t.cells.includes(i))) return 0
-  if(!s.traps.some(t=>t.cells.includes(beside(s.maze,i,ways[0])))) return (ways[0]-s.dir+4)%4===1?1:-1
-  if(s.corner!==i){ s.corner=i; s.events.push({type:'corner'}) }
-  return 0
-}
-function bend(s){
-  const i=here(s),p=cell(s.maze,i),[dx,dz]=dirs[s.dir],by=plain(s)
-  if(s.bent&&!echo(s,s.bent.by)) s.bent=null
-  if(!by||(s.x-p.x)*dx+(s.z-p.z)*dz<WALL-1e-6||s.x-p.x&&s.z-p.z) return
-  s.dir=(s.dir+by+4)%4
-  s.turns+=by
-  s.bent={cell:i,by,at:s.time}
-  s.events.push({type:'turn',by,own:true})
 }
 
 function traps(s){
   // Whoever is hit steps back to firm ground, and is not hit again while catching their breath.
-  // It faces the trap again, so the way on is where it was.
+  // Thrown where it no longer sees the trap, it is turned to face it: the way on is where it was.
   const back=(t,type='back')=>{
-    const d=exits(s.maze,s.last).find(d=>t.cells.includes(beside(s.maze,s.last,d)))??s.dir,by=(d-s.dir+4)%4
+    const d=exits(s.maze,s.last).find(d=>t.cells.includes(beside(s.maze,s.last,d)))??s.dir,by=toward(s,d)
     if(!s.hearts&&type==='back') return
-    Object.assign(s,{...cell(s.maze,s.last),wait:null,dir:d,turns:s.turns+(by===3?-1:by)})
+    Object.assign(s,{...cell(s.maze,s.last),pace:[0,0],swing:0})
+    ;[s.x,s.z]=clear(s,s.x,s.z) // a chest may stand there
+    if(Math.abs(by)>.6) aim(s,by)
     s.events.push({type,by:t.kind})
   }
   for(const t of s.traps){
@@ -151,7 +135,7 @@ function traps(s){
         if(t.place<=0||t.place>=end){ t.place=Math.max(0,Math.min(end,t.place)); t.going*=-1; t.clock=boulder.wait; t.state='rest' }
       }
       const [dx,dz]=dirs[t.dir]
-      if(Math.hypot(p.x+dx*t.place-s.x,p.z+dz*t.place-s.z)<boulder.size+.12&&hurt(s,'boulder')){ s.halt=s.walking; back(t) }
+      if(Math.hypot(p.x+dx*t.place-s.x,p.z+dz*t.place-s.z)<boulder.size+.12&&hurt(s,'boulder')){ s.halt=true; back(t) }
     }
     if(was!==t.state) s.events.push({type:'trap',kind:t.kind,state:t.state,trap:t})
   }
@@ -181,19 +165,20 @@ function collect(s){
   }else if(here(s)!==f.door) s.locked=0
 }
 
-// One sixtieth of a second. walk is 1 forward, -1 back, 0 still. Nothing moves until the first call.
-export function step(s,walking=0){
+// One sixtieth of a second. walk, side and spin run from -1 to 1: forward, to the right, and turning right. Nothing moves until the first call.
+export function step(s,walk=0,side=0,spin=0){
   if(s.phase==='ready') s.phase='running'
   if(s.phase!=='running') return
   s.time+=STEP
   s.safe=Math.max(0,s.safe-STEP)
   s.moved=0
   if(s.away){
-    // Past the open door the fox keeps walking on its own until the next floor.
-    const [dx,dz]=dirs[s.maze.gate]
+    // Past the open door the fox keeps walking on its own until the next floor, down the middle of the stairs.
+    const [dx,dz]=dirs[s.maze.gate],p=cell(s.maze,s.maze.door)
     s.away+=STEP
-    s.x+=dx*WALK*STEP*.6
-    s.z+=dz*WALK*STEP*.6
+    s.angle+=toward(s,s.maze.gate)*STEP*6
+    s.x+=dx*WALK*STEP*.6+(dx?0:(p.x-s.x)*STEP*5)
+    s.z+=dz*WALK*STEP*.6+(dz?0:(p.z-s.z)*STEP*5)
     if(s.away<LEAVE) return
     if(s.floor===FLOORS){
       gain(s,'crown',1000)
@@ -203,32 +188,22 @@ export function step(s,walking=0){
     }else{ enter(s,s.floor+1); s.events.push({type:'floor',n:s.floor}) }
     return
   }
+  // A light press turns a little, a long one keeps turning.
+  s.spin+=(spin-s.spin)*.22
+  if(!spin&&Math.abs(s.spin)<.02) s.spin=0
+  const swung=Math.sign(s.swing)*Math.min(Math.abs(s.swing),SWING*STEP)
+  s.swing-=swung
+  if(s.spin||swung) aim(s,s.spin*TURN*STEP+swung)
   // Knocked back by the boulder, the fox walks again only when told anew: the boulder may be resting right there.
-  if(walking===s.halt) walking=0
-  else s.halt=0
-  s.walking=walking
-  if(!walking) s.wait=null
-  if(walking) walk(s,walking)
-  if(here(s)!==s.at){ s.at=here(s); s.corner=-1; s.heading=walking<0?(s.dir+2)%4:s.dir }
-  if(s.wait&&here(s)===s.wait.cell){
-    const [dx,dz]=dirs[s.dir],p=cell(s.maze,s.wait.cell)
-    if((s.x-p.x)*dx+(s.z-p.z)*dz>=WALL-1e-6){ const {by}=s.wait; s.dir=(s.dir+by+4)%4; s.turns+=by; s.wait=null; s.events.push({type:'turn',by}) }
-  }
-  bend(s)
+  if(!walk&&!side) s.halt=false
+  move(s,s.halt?0:walk,s.halt?0:side)
   const i=here(s),p=cell(s.maze,i)
   if(i===s.maze.door&&s.gate>=1){
     const [dx,dz]=dirs[s.maze.gate]
     if((s.x-p.x)*dx+(s.z-p.z)*dz>.3){ s.away=STEP; s.events.push({type:'leave'}); return }
   }
   if(!s.traps.some(t=>t.cells.includes(i))) s.last=i
-  look(s)
+  light(s)
   traps(s)
   if(s.phase==='running') collect(s)
-}
-// Where there is something to choose: not at a bend the fox takes by itself, nor back the way it just came.
-export function sides(s){
-  if(s.away) return {left:false,right:false,front:false,back:false}
-  const i=here(s),own=plain(s),side=by=>!own&&!(s.bent?.cell===i&&echo(s,by))&&ahead(s,i,(s.dir+by+4)%4),left=side(-1),right=side(1),front=ahead(s,i,s.dir)
-  // At a dead end the way on is back.
-  return {left,right,front,back:!own&&!left&&!right&&!front&&!(s.key&&i===s.maze.door&&s.dir===s.maze.gate)}
 }

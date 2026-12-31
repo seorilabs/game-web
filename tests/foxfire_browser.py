@@ -16,13 +16,13 @@ OUT = os.environ.get('QA_SHOTS')
 KEY = 'seori:foxfire:v1'
 URL = BASE+'/ko/play/foxfire-maze/'
 HERE = Path(__file__).resolve().parent
-# The same explorer the Node tests use, holding the real keys of the real page.
+# The same explorer the Node tests use: it looks around as a mouse does and walks with the real key of the real page.
 DRIVE = """async ({careful,greedy,hearts})=>{
-  const {plan,goals}=await import('/foxfire_bot.mjs'),{beside,cell,dirs,exits,open,route}=await import('/src/foxfire/maze.mjs'),{here}=await import('/src/foxfire/rules.mjs')
+  const {plan,goals,heading}=await import('/foxfire_bot.mjs'),{beside,cell,dirs,exits,open,route}=await import('/src/foxfire/maze.mjs'),{aim:look,here,toward}=await import('/src/foxfire/rules.mjs')
   const s=board.look().s,floor=s.floor,most={calls:0,triangles:0},frame=()=>new Promise(r=>requestAnimationFrame(t=>{ const o=board.look(); for(const k in most) most[k]=Math.max(most[k],o[k]); r(t) })),end=performance.now()+75000
   const key=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,bubbles:true})),on=()=>['ready','running'].includes(s.phase)&&s.floor===floor&&s.hearts>=hearts
-  const face=async d=>{ await frame(); while(s.dir!==d&&on()&&performance.now()<end){ const by=(d-s.dir+4)%4; key('keydown',by===1?'ArrowRight':by===3?'ArrowLeft':'KeyX'); await frame() } }
-  const walk=async(d,until)=>{ await face(d); key('keydown','ArrowUp'); while(on()&&!until()&&performance.now()<end) await frame(); key('keyup','ArrowUp'); await frame() }
+  const face=d=>look(s,toward(s,d))
+  const walk=async(d,until,p)=>{ await frame(); face(d); key('keydown','ArrowUp'); while(on()&&!until()&&performance.now()<end){ if(p) face(heading(s,p)); await frame() } key('keyup','ArrowUp'); await frame() }
   key('keydown','ArrowUp'); await frame(); await frame(); key('keyup','ArrowUp') // the traps start with the first step
   let aim=-1,moves=[]
   while(on()&&performance.now()<end){
@@ -37,19 +37,16 @@ DRIVE = """async ({careful,greedy,hearts})=>{
     const d=moves.shift()
     if(d<0){ const t=s.time; while(on()&&s.time<t+.15&&performance.now()<end) await frame(); continue }
     // Measured along the hall, so a slow screen that steps past the middle still arrives.
-    const next=beside(s.maze,i,d),p=cell(s.maze,next),[dx,dz]=dirs[d],was=s.hearts,far=()=>(p.x-s.x)*dx+(p.z-s.z)*dz,near=s.maze.chests.some(c=>c.cell===next)?.3:open(s.maze,next,d)?.04:.12
-    await walk(d,()=>s.hearts!==was||far()<near)
+    const next=beside(s.maze,i,d),p=cell(s.maze,next),[dx,dz]=dirs[d],was=s.hearts,far=()=>(p.x-s.x)*dx+(p.z-s.z)*dz,near=s.maze.chests.some(c=>c.cell===next)?.3:.04
+    await walk(d,()=>s.hearts!==was||far()<near,far()>.2?p:null)
   }
   return {...most,phase:s.phase,floor:s.floor,hearts:s.hearts,score:s.score,late:performance.now()>=end}
 }"""
 
 
-# One finger, all in one go: how fast this computer happens to be must not change the gesture.
-SWIPE = """([id,...moves])=>{ const v=document.getElementById('view'); for(const [type,x,y] of moves)
-  v.dispatchEvent(new PointerEvent('pointer'+type,{pointerId:id,clientX:195+x,clientY:400+y,bubbles:true})) }"""
-# The same while walking, and what the game heard: a turn at once at an opening, one kept for the next opening, or a glance at the wall.
-# The maze is a new one each time, so a bend the fox has just taken by itself is put out of mind first.
-ASK = "a=>{ const s=board.look().s; s.bent=s.wait=null; s.events.length=0; ("+SWIPE+")(a); return s.wait?.by??s.events.at(-1)?.by }"
+# Fingers, all in one go: how fast this computer happens to be must not change the gesture.
+TOUCH = """moves=>{ const v=document.getElementById('view'); for(const [type,id,x,y] of moves)
+  v.dispatchEvent(new PointerEvent('pointer'+type,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,bubbles:true})) }"""
 
 
 def save(**more):
@@ -93,7 +90,12 @@ def begin(p, which='new'):
 
 
 def spot(p):
-    return p.evaluate('(()=>{ const {s}=board.look(); return {x:s.x,z:s.z,dir:s.dir,phase:s.phase,time:s.time,hearts:s.hearts} })()')
+    return p.evaluate('(()=>{ const {s}=board.look(); return {x:s.x,z:s.z,angle:s.angle,dir:s.dir,phase:s.phase,time:s.time,hearts:s.hearts} })()')
+
+
+def room(p):
+    """Every inner wall gone and the traps with them, and the fox in the middle looking north: space to move in any way."""
+    p.evaluate("()=>{ const s=board.look().s,n=s.maze.size,k=n>>1; s.maze.ways.fill(15); s.traps.length=0; s.maze.chests.length=0; s.opened.length=0; Object.assign(s,{x:k,z:k,angle:0,dir:0,spin:0,swing:0,pace:[0,0]}) }")
 
 
 def kept(p):
@@ -165,81 +167,57 @@ def steer(lab):
     # Nothing moves until the first move, however long the player looks around.
     p.wait_for_timeout(700)
     assert spot(p)['phase'] == 'ready' and spot(p)['time'] == 0
-    # Held: walk. Lifted: stand.
-    p.mouse.move(195, 400)
-    p.mouse.down()
-    p.wait_for_timeout(700)
+    room(p)
+    # The left thumb is a stick: up walks, sideways steps aside, and the view stays where it was.
     a = spot(p)
-    p.mouse.up()
-    p.wait_for_timeout(80)
+    p.evaluate(TOUCH, [['down', 1, 90, 560], ['move', 1, 93, 500]])
+    p.wait_for_function('a=>board.look().s.z<a.z-.3', arg=a)
     b = spot(p)
-    p.wait_for_timeout(300)
-    c = spot(p)
-    assert a['phase'] == 'running' and (b['x'], b['z']) == (c['x'], c['z']), (a, b, c)
-    # A quick swipe turns and does not walk.
-    for dx, dy, by in ((70, 4, 1), (-70, -4, 3), (3, 90, 2)):
+    assert abs(b['x']-a['x']) < .01 and b['angle'] == a['angle'], (a, b)
+    expect(p.locator('#stick')).to_be_visible()
+    # The right thumb looks around at the same time, as far as it slides, and the walk goes on that way.
+    p.evaluate(TOUCH, [['down', 2, 300, 500], ['move', 2, 335, 505], ['move', 2, 375, 500]])
+    assert abs(spot(p)['angle']-a['angle']-.5) < .01, spot(p)
+    p.wait_for_function('b=>board.look().s.x>b.x+.2', arg=b)
+    p.evaluate(TOUCH, [['up', 2, 375, 500], ['move', 1, 150, 560]])
+    # Lifted, the fox stands, and the stick is gone.
+    p.evaluate(TOUCH, [['up', 1, 150, 560]])
+    p.wait_for_function("board.look().s.pace.every(v=>!v)")
+    expect(p.locator('#stick')).to_be_hidden()
+    room(p)
+    a = spot(p)
+    p.evaluate(TOUCH, [['down', 3, 90, 560], ['move', 3, 150, 562]])
+    p.wait_for_function('a=>board.look().s.x>a.x+.3', arg=a)
+    b = spot(p)
+    assert abs(b['z']-a['z']) < .01 and b['angle'] == a['angle'], (a, b)
+    p.evaluate(TOUCH, [['up', 3, 150, 562]])
+    # One thumb on the buttons: the middle one walks, and sliding sideways on it turns as well.
+    room(p)
+    box = p.locator('#go').bounding_box()
+    a = spot(p)
+    p.mouse.move(box['x']+40, box['y']+30)
+    p.mouse.down()
+    p.wait_for_function('a=>board.look().s.z<a.z-.2', arg=a)
+    assert spot(p)['angle'] == a['angle']
+    p.mouse.move(box['x']+90, box['y']+30)
+    p.wait_for_function('a=>board.look().s.angle>a.angle+.4', arg=a)
+    assert p.evaluate('board.look().s.pace[0]') > .5
+    p.mouse.up()
+    p.wait_for_function('!board.look().s.spin&&board.look().s.pace.every(v=>!v)')
+    # The side buttons turn for as long as they are held, and the last one looks back.
+    for by, sign in ((1, 1), (-1, -1)):
         a = spot(p)
-        p.evaluate(SWIPE, [7, ['down', 0, 0], ['move', dx*.4, dy*.4], ['move', dx, dy], ['up', dx, dy]])
-        p.wait_for_timeout(60)
+        box = p.locator(f'[data-turn="{by}"]').bounding_box()
+        p.mouse.move(box['x']+30, box['y']+30)
+        p.mouse.down()
+        p.wait_for_function('([a,sign])=>(board.look().s.angle-a.angle)*sign>.8', arg=[a, sign])
+        p.mouse.up()
+        p.wait_for_function('!board.look().s.spin')
         b = spot(p)
-        assert b['dir'] == (a['dir']+by) % 4 and (a['x'], a['z']) == (b['x'], b['z']), (dx, dy, a, b)
-    # A swipe in the middle of a hold turns without breaking the walk.
-    p.mouse.move(195, 400)
-    p.mouse.down()
-    p.wait_for_timeout(250)
-    assert p.evaluate(ASK, [1, *(['move', -15*k, k] for k in range(1, 10))]) == -1
-    assert p.evaluate('board.look().s.walking') == 1
-    p.wait_for_timeout(200)
-    assert p.evaluate(ASK, [1, *(['move', -135+14*k, 9] for k in range(1, 6))]) == 1, 'a second swipe in the same hold turns back'
-    p.mouse.up()
-    # Two fingers: a swipe beside the held button turns, and lifting it leaves the button's walk alone.
-    box = p.locator('#go').bounding_box()
-    p.mouse.move(box['x']+30, box['y']+30)
-    p.mouse.down()
-    p.wait_for_timeout(100)
-    p.evaluate(SWIPE, [9, ['down', 0, 0], ['move', 60, 2], ['up', 60, 2]])
-    p.wait_for_function('board.look().s.walking===1', timeout=4000)
-    p.mouse.up()
-    p.wait_for_timeout(80)
-    # Two thumbs on the picture itself: one holds, the other swipes.
-    p.evaluate(SWIPE, [11, ['down', -100, 200]])
-    p.wait_for_timeout(220)
-    assert p.evaluate(ASK, [12, ['down', 60, 100], ['move', 130, 102], ['up', 130, 102]]) == 1
-    p.wait_for_function('board.look().s.walking===1', timeout=4000)
-    p.evaluate(SWIPE, [11, ['up', -100, 200]])
-    p.wait_for_function('board.look().s.walking===0', timeout=4000)
-    # The buttons do the same, and a hold on the middle one walks. A bend just taken by itself does not count twice, so let that pass.
-    p.wait_for_function('!board.look().s.bent||board.look().s.time-board.look().s.bent.at>.9')
-    for by in (1, -1, 2):
-        a = spot(p)
-        p.locator(f'[data-turn="{by}"]').click()
-        p.wait_for_timeout(60)
-        assert spot(p)['dir'] == (a['dir']+by) % 4
-    box = p.locator('#go').bounding_box()
-    t = spot(p)['time']
-    p.mouse.move(box['x']+30, box['y']+30)
-    p.mouse.down()
-    p.wait_for_function('board.look().s.walking===1', timeout=4000)
-    p.mouse.up()
-    p.wait_for_function('board.look().s.walking===0', timeout=4000)
-    assert spot(p)['time'] > t
-    p.context.close()
-
-    # The hall bends left soon after the start. A left button pressed late, just after the fox took the bend itself, must not send it back.
-    p = lab.page(390, 844, run_at(19, 1))
-    ready(p)
-    begin(p, 'resume')
-    box = p.locator('#go').bounding_box()
-    p.mouse.move(box['x']+30, box['y']+30)
-    p.mouse.down()
-    # All in the page, so that the press comes within a few frames of the bend.
-    late = p.evaluate('''async()=>{ const s=board.look().s,left=document.querySelector('[data-turn="-1"]'),frame=()=>new Promise(requestAnimationFrame)
-      let lit=false; while(!s.bent&&s.time<20){ await frame(); lit||=left.classList.contains('open') }
-      for(let k=0;k<3;k++) await frame()
-      const {dir,bent}=s; left.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true})); return {lit,bent,same:s.dir===dir,wait:s.wait} }''')
-    assert late['same'] and not late['lit'] and not late['wait'] and late['bent']['by'] == -1, late
-    expect(p.locator('#tell')).to_contain_text('외길은 저절로 따라가요')
-    p.mouse.up()
+        assert (a['x'], a['z']) == (b['x'], b['z']), (a, b)
+    a = spot(p)
+    p.locator('[data-turn="2"]').click()
+    p.wait_for_function('a=>Math.abs(board.look().s.angle-a.angle-2)<1e-6', arg=a)
     p.context.close()
 
     # Keys, on a computer.
@@ -250,12 +228,53 @@ def steer(lab):
     p.locator('#start .main').focus()
     p.keyboard.press('Enter')
     expect(p.locator('#tell')).to_contain_text('↑')
-    for key, by in (('ArrowRight', 1), ('ArrowLeft', 3), ('d', 1), ('a', 3), ('x', 2), ('x', 2)):
+    room(p)
+    # A tap turns a little, a held key goes on turning, and letting go stops it.
+    for key, sign in (('ArrowRight', 1), ('ArrowLeft', -1)):
         a = spot(p)
-        p.keyboard.press(key)
-        p.wait_for_function('d=>board.look().s.dir===d', arg=(a['dir']+by) % 4, timeout=4000)
+        p.keyboard.down(key)
+        p.wait_for_function('([a,sign])=>(board.look().s.angle-a.angle)*sign>.7', arg=[a, sign])
+        p.keyboard.up(key)
+        p.wait_for_function('!board.look().s.spin')
+        b = spot(p)
+        assert (a['x'], a['z']) == (b['x'], b['z']), (a, b)
+    # W, A, S and D: forward, back and to the sides, without turning.
+    for key, way in (('w', [0, -1]), ('s', [0, 1]), ('d', [1, 0]), ('a', [-1, 0])):
+        room(p)
+        a = spot(p)
+        p.keyboard.down(key)
+        p.wait_for_function('([a,[x,z]])=>{ const {s}=board.look(); return (s.x-a.x)*x+(s.z-a.z)*z>.25 }', arg=[a, way])
+        p.keyboard.up(key)
+        assert spot(p)['angle'] == a['angle']
+    # Two arrows together walk a curve.
+    room(p)
+    a = spot(p)
     p.keyboard.down('ArrowUp')
-    p.wait_for_function('board.look().s.walking===1', timeout=4000)
+    p.keyboard.down('ArrowRight')
+    p.wait_for_function('a=>{ const {s}=board.look(); return s.angle>a.angle+.6&&s.x>a.x+.1&&s.z<a.z-.1 }', arg=a)
+    p.keyboard.up('ArrowRight')
+    p.keyboard.up('ArrowUp')
+    a = spot(p)
+    p.keyboard.press('x')
+    p.wait_for_function('a=>!board.look().s.swing&&board.look().s.angle>a.angle+1.9', arg=a)
+    # The mouse: held, it drags the view. Once the browser hands it over, every move looks around, and losing it pauses.
+    a = spot(p)
+    p.mouse.move(500, 300)
+    p.mouse.down()
+    p.mouse.move(575, 300)
+    p.mouse.up()
+    if not p.evaluate('!!document.pointerLockElement'):
+        assert abs(spot(p)['angle']-a['angle']-.5) < .02, (a, spot(p))
+        p.evaluate("()=>{ window.lock=document.getElementById('view'); Object.defineProperty(document,'pointerLockElement',{get:()=>window.lock,configurable:true}); document.exitPointerLock=()=>{ window.lock=null }; document.dispatchEvent(new Event('pointerlockchange')) }")
+        a = spot(p)
+        p.evaluate("document.getElementById('view').dispatchEvent(new PointerEvent('pointermove',{movementX:190,pointerType:'mouse',bubbles:true}))")
+        assert abs(spot(p)['angle']-a['angle']-.5) < .01, (a, spot(p))
+        p.evaluate("()=>{ window.lock=null; document.dispatchEvent(new Event('pointerlockchange')) }")
+        expect(p.locator('dialog.pause')).to_be_visible()
+        p.locator('dialog [data-do=close]').click()
+        expect(p.locator('dialog')).to_be_hidden()
+    p.keyboard.down('ArrowUp')
+    p.wait_for_function('board.look().s.pace[0]>.5', timeout=4000)
     # The pause stops everything, and a key still held does not walk on afterwards.
     p.keyboard.press('p')
     expect(p.locator('dialog')).to_be_visible()
@@ -282,7 +301,7 @@ def steer(lab):
     p.keyboard.down('ArrowUp')
     p.keyboard.down('w')
     p.keyboard.up('w')
-    p.wait_for_function('board.look().s.walking===1', timeout=4000)
+    p.wait_for_function('board.look().s.pace[0]>.5', timeout=4000)
     p.keyboard.up('ArrowUp')
     # A change of language says the words on the screen again.
     p.keyboard.press('p')
@@ -296,7 +315,7 @@ def steer(lab):
     p.keyboard.down('ArrowUp')
     p.wait_for_timeout(100)
     p.evaluate("dispatchEvent(new Event('blur'))")
-    p.wait_for_function('board.look().s.walking===0', timeout=4000)
+    p.wait_for_function('board.look().s.pace[0]===0', timeout=4000)
     p.keyboard.up('ArrowUp')
     # Hiding the tab pauses.
     p.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")

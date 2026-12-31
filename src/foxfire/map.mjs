@@ -50,7 +50,7 @@ export function chart(canvas,s,big=false){
   const [x,y]=[pad+(s.x+.5)*u,pad+(s.z+.5)*u],r=u*(big?.3:.4)
   pen.save()
   pen.translate(x,y)
-  pen.rotate(s.dir*Math.PI/2)
+  pen.rotate(s.angle*Math.PI/2)
   pen.fillStyle='#ff8a35'
   pen.strokeStyle='#1a0d08'
   pen.lineWidth=Math.max(1.5,u*.07)
