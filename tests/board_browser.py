@@ -374,6 +374,13 @@ def settings(browser, game):
     s.press('#menu')
     expect(p.locator('#sheet #stats-open')).to_be_visible()
     expect(p.locator('#sheet [data-act=sound]')).to_have_text('소리 켜기')
+    # Every link leads somewhere in both languages, the ones the script writes included.
+    for start in ('/ko', ''):
+        p.goto(f'{ORIGIN}{start}/play/{game}/')
+        s.press('#menu')
+        links = [link for link in p.locator('a').evaluate_all('all=>all.map(a=>a.href)') if link.startswith(ORIGIN)]
+        assert any('licenses' in link for link in links)
+        assert [link for link in links if not p.request.get(link).ok] == []
     s.close()
 
 
