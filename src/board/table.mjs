@@ -31,7 +31,7 @@ el('menu').innerHTML=icon('menu')
 
 let round=save.game,state=null,end=null
 let picked='',fresh=false,touch=matchMedia('(any-pointer:coarse)').matches
-let worker=null,asked=0,clock=0,thinking=false,stuck=false,page=''
+let worker=null,asked=0,clock=0,thinking=false,stuck=false,ending=false,sprung={at:-600},page=''
 
 // Sound is shared with the mini games.
 let sound=true,audio
@@ -114,10 +114,17 @@ function finish(said=''){
   const outcome=end.winner===null?1:end.winner===round.side?0:2
   if(alone()) save.count(round.foe,outcome)
   save.keep(null)
+  ending=true
   render()
   tell(`${said} ${verdict()} ${reason()}`.trim())
   if(outcome!==1) setTimeout(tune,250,!alone()||!outcome)
-  clock=setTimeout(open,900,'end') // Late enough to see how it ended.
+  // Late enough to see how it ended. Until then the buttons that take the place of the old ones wait too.
+  clock=setTimeout(()=>{
+    ending=false
+    for(const it of el('acts').children) it.disabled=false
+    open('end')
+    sprung={at:performance.now(),where:'#sheet'}
+  },900)
 }
 
 // The computer's turn. An answer to a position that has changed since is thrown away.
@@ -143,9 +150,9 @@ function stop(){
   asked++
   clearTimeout(clock)
   if(thinking){ worker?.terminate(); worker=null }
-  thinking=stuck=false
+  thinking=stuck=ending=false
 }
-function fail(){ thinking=true; stop(); stuck=true; render(); tell(trouble()+' '+t('다시 생각하기를 눌러 주세요.','Press Try again.')) }
+function fail(){ thinking=true; stop(); stuck=true; render(); sprung={at:performance.now(),where:'#acts'}; tell(trouble()+' '+t('다시 생각하기를 눌러 주세요.','Press Try again.')) }
 const trouble=()=>t('컴퓨터가 답하지 못했어요. 판은 그대로예요.','No answer came. The board is safe.')
 
 // Against the computer, take back to your own last turn. With a friend, take back one move.
@@ -207,7 +214,7 @@ function table(){
   el('hint').textContent=stuck?trouble()
     :end?`${verdict()} ${reason()}`:mine()?view.hint({state,picked,touch}):t(`${subject(who(state.turn))} 생각하고 있어요.`,`${who(state.turn)} is thinking.`)
   // The same buttons stay in place, so a press that began before the computer moved still counts.
-  const html=end?button('again',t('다시 두기','Play again'),{cls:'main'})+button('leave',t('상대 바꾸기','Change opponent'))
+  const wait=ending?'disabled':'',html=end?button('again',t('다시 두기','Play again'),{cls:'main',more:wait})+button('leave',t('상대 바꾸기','Change opponent'),{more:wait})
     :(stuck?button('retry',t('다시 생각하기','Try again'),{cls:'main'}):touch&&stones?button('place',t('두기','Place'),{cls:'main',more:picked?'':'disabled'}):'')
     +button('undo',t('무르기','Undo'),{art:'undo',more:back()?'':'disabled'})+(!stuck&&view.acts?.({state,mine:mine(),button})||'')+button('resign',t('기권','Resign'),{art:'flag'})
   const acts=el('acts'),next=document.createElement('div'),names=box=>[...box.children].map(it=>it.dataset.act).join()
@@ -291,14 +298,16 @@ el('menu').onclick=()=>open('menu')
 // The second half of a double press, less than .6 seconds after the first, may find something new in the same place: a window
 // that has opened, or the board behind one that has closed. It was not meant for that, so it is dropped here.
 // Pressing the same button twice counts twice. Pressing the same spot of the board, or the board of a page just opened, does not.
+// A press on what came up by itself less than .3 seconds ago was meant for what was there before. One on the board while the
+// computer thinks is nothing at all, so the next one counts.
 const nameOf=at=>{ const it=at?.closest('button,a'); return it?JSON.stringify([it.id,{...it.dataset}]):at?.closest('dialog')?'window':'' }
 const under=(x,y)=>nameOf(document.elementFromPoint(x,y))
 let tap={at:-600}
 addEventListener('click',event=>{
   const {target,clientX:x,clientY:y,detail,timeStamp:at}=event,name=nameOf(target),key=!detail,spot=target.closest('[data-spot]')
   const again=at-tap.at<600&&key===tap.key&&(key||Math.hypot(x-tap.x,y-tap.y)<40)
-  if(spot&&at<600||again&&(name===tap.name?spot:key||under(tap.x,tap.y)!==tap.under)){ event.stopImmediatePropagation(); event.preventDefault() }
-  else tap={at,x,y,key,name,under:under(x,y)}
+  if(spot&&at<600||at-sprung.at<300&&target.closest(sprung.where)||again&&(name===tap.name?spot:key||under(tap.x,tap.y)!==tap.under)){ event.stopImmediatePropagation(); event.preventDefault() }
+  else tap=spot&&!mine()?{at:-600}:{at,x,y,key,name,under:under(x,y)}
 },true)
 document.addEventListener('click',({target})=>{
   const it=target.closest('[data-act],[data-set],[data-spot]')
