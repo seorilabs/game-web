@@ -60,8 +60,10 @@ body.keys #cells button:focus { outline:3px solid #14322e;outline-offset:-1px;bo
 small { font-size:.82rem;font-weight:500;color:var(--soft) }
 .chip { width:1.9rem;flex:none;background:var(--maple);border-radius:7px;padding:2px;box-shadow:0 0 0 1px var(--edge) }
 i { font-style:normal }
-.dots::after { content:"…";animation:wait 1.2s steps(3) infinite;display:inline-block;overflow:hidden;vertical-align:bottom;width:1em }
-@keyframes wait { from { width:.2em } }
+/* The dots keep their full width all the time, so the line never wraps halfway through. */
+.dots { white-space:nowrap }
+.dots::after { content:"…";animation:wait 1.2s steps(3) infinite;display:inline-block;width:1em }
+@keyframes wait { from { clip-path:inset(0 80% 0 0) } }
 #hint { font-size:.9rem;line-height:1.35;color:#e8d5ae;text-align:center;text-wrap:balance;padding:0 .7rem;min-height:1.3rem }
 #acts { display:flex;flex-wrap:wrap;gap:7px;width:min(100% - 20px,34rem);container-type:inline-size }
 @container (max-width:17rem) { #acts svg { display:none } } /* Three words fit on one line without pictures. */
