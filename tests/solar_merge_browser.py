@@ -19,7 +19,7 @@ def checkpoint(page, scene):
       const scenes={
         sun:[[8,71],[7,202],[6,202],[5,202],[4,202]],
         dark:[[9,82],[8,289],[7,131],[6,301],[5,246],[4,227]],
-        high:[[8,180],[7,180],[6,180],[5,180]],
+        high:[[8,82],[7,82],[6,82],[5,82]],
         recover:[],
         middle:[[7,65],[4,171],[8,287],[5,132],[2,218],[3,40],[1,180],[4,245],[6,87],[0,182],[3,327],[2,305],[1,28],[0,137],[2,168]]
       }
@@ -28,7 +28,7 @@ def checkpoint(page, scene):
       if(scene==='recover')g.p=[{...piece(4,160,102),touched:true}]
       if(!['high','recover'].includes(scene))for(let i=0;i<280;i++)advance(g)
       Object.assign(g,{aim:({dark:206,sun:202,middle:300})[scene]??180,
-        up:scene==='middle'?[2,3]:[4,3],score:scene==='dark'?5000:scene==='sun'?2480:1420,
+        up:scene==='middle'?[2,3]:scene==='high'?[0,3]:[4,3],score:scene==='dark'?5000:scene==='sun'?2480:1420,
         danger:scene==='recover'?60:0,best:scene==='dark'?9:8,turn:80,
         last:-999,chain:0,swap:true,events:[]})
       localStorage.setItem(key,JSON.stringify({version:1,record:2840,game:g,sound:true,reduced:false}))
@@ -78,6 +78,14 @@ def journey(browser, phone, capture):
             rect = get(sel).bounding_box()
             assert rect and rect['x'] >= 0 and rect['x']+rect['width'] <= width+1, (sel, rect)
             assert rect['y'] >= 0 and rect['y']+rect['height'] <= height+1, (width, sel, rect)
+        if width == 844:
+            click('help')
+            expect(get('dialogTitle')).to_be_in_viewport(ratio=1)
+            expect(p.locator('.entries div').first).to_be_in_viewport(ratio=1)
+            expect(p.locator('.entries div').last).to_be_in_viewport(ratio=1)
+            expect(get('back')).to_be_in_viewport(ratio=1)
+            snap('short-guide')
+            click('back')
     p.set_viewport_size({'width': 390, 'height': 844} if phone else {'width': 1280, 'height': 720})
     click('help')
     assert p.locator('.entries div').count() == 11
@@ -163,6 +171,10 @@ def journey(browser, phone, capture):
     expect(get('field')).to_have_attribute('data-phase', 'play')
     checkpoint(p, 'high')
     expect(get('msg')).to_have_class("alert")
+    expect(get('send')).to_be_enabled()
+    warning = get('msg').bounding_box()
+    frame = get('field').bounding_box()
+    assert warning['y'] >= frame['y'] + frame['height'] or warning['x'] >= frame['x'] + frame['width']
     click('pause')
     danger = saved()['game']['danger']
     p.wait_for_timeout(2150)
@@ -179,6 +191,11 @@ def journey(browser, phone, capture):
     q.goto(ORIGIN+prefix+path)
     q.locator('#send').click()
     expect(q.locator('#notice')).to_be_visible()
+    for width, height in [(320, 568), (844, 390), (1280, 720), (390, 844)]:
+        q.set_viewport_size({'width':width,'height':height})
+        expect(q.locator('#notice')).to_be_in_viewport(ratio=1)
+        expect(q.locator('#send')).to_be_in_viewport(ratio=1)
+        assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
     expect(q.locator('#field')).to_have_attribute('data-turn','1')
     q.close()
     assert not errors, errors

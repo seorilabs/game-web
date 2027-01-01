@@ -11,7 +11,7 @@
 </head>
 <body>
 <main id="board">
-<div class="site"><a class="brand" href="../../">‹ Seori Arcade</a><button id="language" type="button" lang="en" data-en="한국어">English</button></div>
+<div class="site"><a class="brand" href="../../">‹ Seori Arcade</a><span id="notice" role="status" hidden></span><button id="language" type="button" lang="en" data-en="한국어">English</button></div>
 <section id="cabin">
 <div id="controls">
 <header>
@@ -41,7 +41,7 @@
 </div>
 <div class="frame">
  <canvas id="field" tabindex="0" width="720" height="980" aria-label="행성을 떨어뜨릴 위치를 선택하세요"></canvas>
- <div id="msg" role="status"></div>
+ <span id="msg" role="status"></span>
 </div>
 <button id="stages" class="strip" aria-label="천체 도감 열기"></button>
 <nav class="commands">
@@ -52,7 +52,6 @@
 </div>
 <dialog id="panel" aria-labelledby="dialogTitle"><div class="box"></div></dialog>
 </section>
-<p id="notice" role="status" hidden></p>
 </main>
 <footer id="privacy"></footer>
 <script type="module" src="../../src/solar-merge/game.mjs"></script>

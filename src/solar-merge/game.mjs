@@ -52,7 +52,13 @@ function update(){
   const label=high?t('한계선 초과 · '+secs+'초','Overflow · '+secs+' s'):
     !ready&&!g.lock&&g.phase==='play'?t('빈 곳으로 옮겨 주세요','Aim for an open spot'):
     g.tick<expiry?note:''
-  el('msg').classList.toggle('alert',high)
+  // Keep the rescue countdown off the piece and the landing guide.
+  const msg=el('msg')
+  if(high!==msg.classList.contains('alert')){
+    msg.classList.toggle('alert',high)
+    const target=high?el('stages'):field.parentElement
+    target.append(msg)
+  }
   setText('msg',label)
   const key=[g.turn,k,next,g.swap,g.score,g.best,ready,g.phase].join('/')
   if(key===hudKey)return
@@ -106,6 +112,7 @@ function openBox(id,title,copy,items,extra){
   })
   if(!panel.open)panel.showModal()
   box.querySelector('button').focus({preventScroll:true})
+  panel.scrollTop=0
 }
 function resume(){
   if(game.phase!=='play')return
@@ -191,11 +198,11 @@ window.addEventListener('pagehide',save)
 
 function shoot(){
   if(panel.open||!drop(game))return
-  sound(560,175,.12)
   expiry=0
   if(game.turn===1)announce(t('첫 달 위에 한 번 더!','Place the next moon on top!'),230)
   save()
   update()
+  sound(560,175,.12)
 }
 function swap(){
   if(panel.open||!exchange(game))return
@@ -297,7 +304,8 @@ language(()=>{
   el('help').setAttribute('aria-label',t('게임 방법','How to play'))
   el('pause').setAttribute('aria-label',t('일시 정지','Pause'))
   el('stages').setAttribute('aria-label',t('천체 도감','Planet guide'))
-  setText('notice',t('저장할 수 없어 이 탭에서만 진행돼요.','Storage unavailable. Progress lasts for this tab only.'))
+  setText('notice',t('저장 불가','Can’t save'))
+  el('notice').title=t('이 창을 나가면 진행과 기록이 사라져요.','Leaving this page will lose your progress and score.')
   announce(game.turn?'':t('달 두 개를 같은 자리에 놓아 보세요','Drop two moons in the same spot'))
   update()
 })
