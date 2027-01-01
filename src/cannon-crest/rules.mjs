@@ -42,14 +42,16 @@ function makeTankActor(spec, x, terrain, teamIndex, facing, hpScale = 1, champio
   }
 }
 
-export function rollWind(stage, rng, prevWind = 0) {
-  const max = stage.windMax
-  // Mix fresh gust with mild shift so wind stays dramatic and varied
-  const raw = Math.round((rng() * 2 - 1) * max)
-  if (Math.abs(raw - prevWind) < 2 && max >= 6) {
-    return Math.max(-max, Math.min(max, raw + (rng() < 0.5 ? 3 : -3)))
-  }
-  return raw
+// The wind heads for a target strength by 1..2 per turn and picks a new target on arrival,
+// so a breeze builds up, fades, and turns over several turns.
+const rollWind = (max, rng) => Math.round((rng() * 2 - 1) * max)
+
+function driftWind(match) {
+  const { stage, rng } = match
+  if (match.wind === match.windTarget) match.windTarget = rollWind(stage.windMax, rng)
+  const gap = match.windTarget - match.wind
+  const step = rng() * stage.windMax < 8 ? 1 : 2
+  match.wind += Math.sign(gap) * Math.min(Math.abs(gap), step)
 }
 
 export function createMatch({
@@ -82,7 +84,8 @@ export function createMatch({
     tanks: [p0, p1],
     activeIndex: 0,
     turnNumber: 1,
-    wind: rollWind(stage, rng, 0),
+    wind: rollWind(stage.windMax * 0.6, rng),
+    windTarget: rollWind(stage.windMax, rng),
     phase: 'aim', // 'aim' | 'flight' | 'impact' | 'ended'
     projectiles: [],
     pendingShots: [],
@@ -540,8 +543,7 @@ function advanceTurn(match) {
   const foe = match.tanks[1 - nextIndex]
   if (foe.alive) active.facing = foe.x >= active.x ? 1 : -1
 
-  // Roll fresh wind each turn
-  match.wind = rollWind(match.stage, match.rng, match.wind)
+  driftWind(match)
   match.phase = 'aim'
   match.cameraFocus = { x: active.x, y: active.y - 30 }
 

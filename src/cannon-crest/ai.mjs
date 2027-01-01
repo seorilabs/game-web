@@ -2,10 +2,21 @@
 import {simulateShot} from './physics.mjs'
 
 const ERROR_BANDS = {
-  1: { angleErr: 4.5, powerErr: 0.085, itemChance: 0.25 },
-  2: { angleErr: 2.6, powerErr: 0.052, itemChance: 0.5 },
-  3: { angleErr: 1.5, powerErr: 0.032, itemChance: 0.72 },
-  4: { angleErr: 0.9, powerErr: 0.02, itemChance: 0.88 },
+  1: { angleErr: 8, powerErr: 0.22, itemChance: 0.1 },
+  2: { angleErr: 6, powerErr: 0.16, itemChance: 0.25 },
+  3: { angleErr: 4, powerErr: 0.11, itemChance: 0.45 },
+  4: { angleErr: 3, powerErr: 0.08, itemChance: 0.65 },
+}
+const RANGING_SHOTS = 3
+
+// Aiming error for the next shot. The opening shot is twice as loose and settles by the fourth.
+export function aimError(level, shotsFired, rng) {
+  const band = ERROR_BANDS[level] ?? ERROR_BANDS[2]
+  const loose = 1 + Math.max(0, RANGING_SHOTS - shotsFired) / RANGING_SHOTS
+  return {
+    angle: (rng() * 2 - 1) * band.angleErr * loose,
+    power: (rng() * 2 - 1) * band.powerErr * loose,
+  }
 }
 
 export function chooseAiMove(match, rng = match.rng) {
@@ -35,10 +46,10 @@ export function chooseAiMove(match, rng = match.rng) {
   return { facing, moveDir, moveDist }
 }
 
-export function chooseAiShot(match, level = 2, rng = match.rng) {
+// Best weapon, angle, and power for the current terrain and wind, before any aiming error.
+export function solveAiShot(match, level = 2) {
   const ai = match.tanks[match.activeIndex]
   const foe = match.tanks[1 - match.activeIndex]
-  const band = ERROR_BANDS[level] ?? ERROR_BANDS[2]
   const facing = foe.x >= ai.x ? 1 : -1
 
   const candidates = []
@@ -98,6 +109,14 @@ export function chooseAiShot(match, level = 2, rng = match.rng) {
       }
     }
   }
+  return { ...best, facing }
+}
+
+export function chooseAiShot(match, level = 2, rng = match.rng) {
+  const ai = match.tanks[match.activeIndex]
+  const foe = match.tanks[1 - match.activeIndex]
+  const band = ERROR_BANDS[level] ?? ERROR_BANDS[2]
+  const best = solveAiShot(match, level)
 
   const items = []
   if (ai.items.repair && ai.hp <= ai.maxHp * 0.48 && rng() < band.itemChance + 0.15) {
@@ -108,13 +127,12 @@ export function chooseAiShot(match, level = 2, rng = match.rng) {
     else if (ai.items.double && foe.hp > 260) items.push('double')
   }
 
-  const jitterA = (rng() * 2 - 1) * band.angleErr
-  const jitterP = (rng() * 2 - 1) * band.powerErr
-  const finalAngle = Math.max(minA, Math.min(maxA, Math.round(best.angle + jitterA)))
-  const finalPower = Math.max(0.12, Math.min(1.0, Number((best.power + jitterP).toFixed(3))))
+  const err = aimError(level, match.stats.shotsFired[match.activeIndex], rng)
+  const finalAngle = Math.max(ai.spec.minAngle, Math.min(ai.spec.maxAngle, Math.round(best.angle + err.angle)))
+  const finalPower = Math.max(0.12, Math.min(1.0, Number((best.power + err.power).toFixed(3))))
 
   return {
-    facing,
+    facing: best.facing,
     weaponIndex: best.weaponIndex,
     angle: finalAngle,
     power: finalPower,

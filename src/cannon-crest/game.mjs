@@ -11,10 +11,13 @@ import {
   toggleItem, fireShot, passTurn, advanceProjectileStep, computeBattleScore,
 } from './rules.mjs'
 import {chooseAiMove, chooseAiShot} from './ai.mjs'
+import {aimGuide, widestBand} from './guide.mjs'
 import {createRenderer} from './render.mjs'
 import {createSound} from './sound.mjs'
 import {loadState, saveState} from './save.mjs'
 import {WORDS} from './words.mjs'
+
+const CHARGE_RATE = 0.5 // gauge share per second; a typical range band stays under the needle for about 0.16s
 
 const W = key => (WORDS[key] ? WORDS[key][lang] : key)
 const tankName = tk => (lang === 'ko' ? tk.nameKo : tk.nameEn)
@@ -87,11 +90,44 @@ function computeDeckMode() {
   return 'desktop'
 }
 
-function isHumanTurn() {
-  if (ui.screen !== 'battle' || ui.paused || match.phase !== 'aim') return false
+function isHumanAiming() {
+  if (ui.screen !== 'battle' || match.phase !== 'aim') return false
   if (getActiveTank(match)?.falling) return false
   if (match.mode === 'versus') return true
   return match.activeIndex === 0
+}
+const isHumanTurn = () => !ui.paused && isHumanAiming()
+
+// Sweeping every power is only needed when something that bends the shot changes
+const idleGuide = { key: null, value: null }
+function currentGuide() {
+  if (!saved.guide || !isHumanAiming()) return null
+  const tank = getActiveTank(match)
+  const foe = match.tanks[1 - match.activeIndex]
+  const key = [
+    match.stage.id, match.terrain.revision, match.wind, match.armed.teleport, match.armed.power,
+    tank.spec.id, tank.weaponIndex, tank.angle, tank.facing, tank.x, tank.y, tank.slope, tank.lastPower, foe.x, foe.y,
+  ].join()
+  if (key !== idleGuide.key) {
+    idleGuide.key = key
+    idleGuide.value = aimGuide(match)
+  }
+  return ui.charging ? aimGuide(match, ui.chargePower, idleGuide.value.bands) : idleGuide.value
+}
+
+let shownRange = null
+function updateRangeUi(guide) {
+  const track = el('range-bands'), read = el('range-read')
+  if (!track || !read) return
+  track.classList.toggle('on-target', Boolean(guide && ui.charging && guide.onTarget))
+  const usable = guide && !match.armed.teleport
+  const key = usable ? guide.bands.map(b => `${b.from}:${b.to}`).join() || 'none' : ''
+  if (key === shownRange) return
+  shownRange = key
+  const best = usable ? widestBand(guide.bands) : null
+  track.innerHTML = usable ? guide.bands.map(b => `<i style="left:${b.from * 100}%;width:${(b.to - b.from) * 100}%"></i>`).join('') : ''
+  read.textContent = best ? `${W('range')} ${(best.from * 4).toFixed(1)}–${(best.to * 4).toFixed(1)}` : usable ? W('outOfReach') : ''
+  read.classList.toggle('none', !best)
 }
 
 function resumeBattle() {
@@ -316,10 +352,12 @@ function buildDeckLayout() {
     <div class="col-power">
       <div class="power-head">
         <span>${W('power')} <b id="power-read">0.0 / 4.0</b></span>
+        <span id="range-read"></span>
         <span id="prev-read"></span>
       </div>
       <div class="power-track" aria-hidden="true">
         <div id="power-fill"></div>
+        <div id="range-bands"></div>
         <div class="tick" style="left:25%"></div>
         <div class="tick" style="left:50%"></div>
         <div class="tick" style="left:75%"></div>
@@ -403,6 +441,7 @@ function buildDeckLayout() {
       <button type="button" id="fire-btn" class="deck-interactive"><span id="fire-lbl">${W('fire')}</span><small id="fire-sub">SPACE</small></button>`
   }
 
+  shownRange = null
   wireDeckEvents()
   updateHud()
 }
@@ -567,7 +606,7 @@ function updateHud() {
   const w = match.wind
   el('wind-arrow').textContent = w === 0 ? '•' : (w > 0 ? '→' : '←')
   el('wind-num').textContent = w === 0 ? W('calm') : String(Math.abs(w))
-  const wPct = Math.min(50, (Math.abs(w) / 25) * 50)
+  const wPct = Math.min(50, (Math.abs(w) / 20) * 50)
   const wf = el('wind-fill')
   wf.style.width = `${wPct}%`
   wf.style.left = w >= 0 ? '50%' : `${50 - wPct}%`
@@ -1230,7 +1269,7 @@ function loop(ts) {
 
     // Power gauge smooth oscillation while charging
     if (ui.charging) {
-      ui.chargePower += ui.chargeDir * dt * 0.72
+      ui.chargePower += ui.chargeDir * dt * CHARGE_RATE
       if (ui.chargePower >= 1.0) { ui.chargePower = 1.0; ui.chargeDir = -1 }
       if (ui.chargePower <= 0.08) { ui.chargePower = 0.08; ui.chargeDir = 1 }
       updateChargeUi()
@@ -1246,10 +1285,12 @@ function loop(ts) {
     consumeEvents()
   }
 
+  const guide = currentGuide()
+  updateRangeUi(guide)
   renderer.render(match, {
     dt: ui.paused ? 0 : dt,
-    chargingPower: ui.charging ? ui.chargePower : 0,
-    showGuide: saved.guide,
+    guide,
+    charging: ui.charging,
     lang,
     words: WORDS,
     tSec: simTime,
@@ -1257,7 +1298,7 @@ function loop(ts) {
     reducedMotion: saved.reducedMotion,
   })
   if (ui.screen === 'battle') {
-    renderer.renderMinimap(miniCanvas, match, simTime)
+    renderer.renderMinimap(miniCanvas, match, simTime, guide)
     updateJumpPills()
   }
   requestAnimationFrame(loop)

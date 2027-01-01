@@ -5,7 +5,8 @@ import {STAGES, getStage} from '../src/cannon-crest/stages.mjs'
 import {WORLD_W, WORLD_H, createTerrain} from '../src/cannon-crest/terrain.mjs'
 import {createRng, simulateShot} from '../src/cannon-crest/physics.mjs'
 import {createMatch, moveActiveTank, adjustAngle, selectWeapon, toggleItem, fireShot, advanceProjectileStep, getTurnPreview, computeBattleScore} from '../src/cannon-crest/rules.mjs'
-import {chooseAiAction} from '../src/cannon-crest/ai.mjs'
+import {chooseAiAction, solveAiShot, aimError} from '../src/cannon-crest/ai.mjs'
+import {aimGuide, powerBands, predictVolley} from '../src/cannon-crest/guide.mjs'
 import {loadState, saveState, DEFAULT_STATE} from '../src/cannon-crest/save.mjs'
 import {WORDS} from '../src/cannon-crest/words.mjs'
 
@@ -326,3 +327,187 @@ test('review R1 fixes: walking off ledges settles by gravity or bungees, champio
 })
 
 
+
+// Copies a match without rebuilding its terrain (building one takes longer than a whole shot).
+const pristine = new WeakMap()
+function fork(base) {
+  if (!pristine.has(base)) pristine.set(base, base.terrain.mask.slice())
+  base.terrain.mask.set(pristine.get(base))
+  return {
+    ...base,
+    tanks: base.tanks.map(t => ({ ...t, items: { ...t.items } })),
+    stats: structuredClone(base.stats),
+    armed: { ...base.armed },
+    projectiles: [], pendingShots: [], explosions: [], callouts: [], events: [],
+  }
+}
+
+test('wind drifts: each turn moves at most 2 and keeps its course instead of jumping across the range', () => {
+  for (const st of STAGES) {
+    let turns = 0, turned = 0, low = Infinity, high = -Infinity
+    for (let seed = 1; seed <= 30; seed++) {
+      const m = createMatch({ mode: 'versus', stageId: st.id, seed })
+      let prev = m.wind, lastDir = 0
+      for (let t = 0; t < 40; t++) {
+        // Skip the shot and hand the turn over, so only the wind changes
+        m.phase = 'impact'
+        m.impactTimer = 1
+        advanceProjectileStep(m)
+        const step = m.wind - prev
+        assert.ok(Number.isInteger(m.wind) && Math.abs(m.wind) <= st.windMax, `${st.id} wind ${m.wind}`)
+        assert.ok(Math.abs(step) <= 2, `${st.id} wind jumped ${prev} -> ${m.wind}`)
+        const dir = Math.sign(step)
+        if (dir && lastDir && dir !== lastDir) turned++
+        if (dir) lastDir = dir
+        low = Math.min(low, m.wind); high = Math.max(high, m.wind)
+        prev = m.wind
+        turns++
+      }
+    }
+    assert.ok(turned / turns < 0.25, `${st.id} wind keeps reversing (${turned}/${turns})`)
+    assert.ok(low < 0 && high > 0, `${st.id} wind must still visit both sides (${low}..${high})`)
+  }
+})
+
+test('every tank can still reach the rival from its spawn in the strongest headwind', () => {
+  for (const st of STAGES) for (const tk of TANKS) {
+    const m = createMatch({ mode: 'versus', stageId: st.id, playerTankId: tk.id, seed: 3 })
+    m.wind = -st.windMax
+    let reached = false
+    for (let a = tk.minAngle; a <= tk.maxAngle && !reached; a += 3) {
+      m.tanks[0].angle = a
+      reached = powerBands(m).length > 0
+    }
+    assert.ok(reached, `${tk.id} cannot reach on ${st.id} at wind ${m.wind}`)
+  }
+})
+
+test('aim guide: predicted impact matches the real shell for all 12 weapons', () => {
+  const rng = createRng(4321)
+  for (const tk of TANKS) for (const weaponIndex of [0, 1]) {
+    let close = 0, total = 0
+    for (let i = 0; i < 24; i++) {
+      const m = createMatch({ mode: 'versus', stageId: STAGES[i % STAGES.length].id, playerTankId: tk.id, seed: 60 + i })
+      m.wind = Math.round((rng() * 2 - 1) * m.stage.windMax)
+      selectWeapon(m, weaponIndex)
+      adjustAngle(m, Math.round(tk.minAngle + rng() * (tk.maxAngle - tk.minAngle)) - m.tanks[0].angle)
+      const power = 0.3 + rng() * 0.6
+      const shot = predictVolley(m, power)
+      fireShot(m, power)
+      const blasts = []
+      for (let s = 0; s < 900 && m.phase === 'flight'; s++) {
+        advanceProjectileStep(m)
+        for (const ev of m.events.splice(0)) if (ev.type === 'explode') blasts.push(ev)
+      }
+      total++
+      const main = shot.impacts[0]
+      if (!main || main.out) { if (blasts.length < 3) close++; continue }
+      if (blasts.some(b => Math.hypot(b.x - main.x, b.y - main.y) <= 10)) close++
+    }
+    assert.ok(close / total >= 0.9, `${tk.id} weapon ${weaponIndex + 1}: ${close}/${total} predictions close`)
+  }
+})
+
+test('aim guide: firing inside a marked power band damages the rival, well outside it does not', () => {
+  let inside = 0, insideHits = 0, outside = 0, outsideHits = 0
+  for (const st of STAGES) for (const tk of TANKS) {
+    const base = createMatch({ mode: 'versus', stageId: st.id, playerTankId: tk.id, seed: 9 })
+    for (const [weaponIndex, angle] of [[0, 40], [0, 52], [0, 64], [1, 40], [1, 52], [1, 64]]) {
+      const setup = () => {
+        const m = fork(base)
+        selectWeapon(m, weaponIndex)
+        adjustAngle(m, angle - m.tanks[0].angle)
+        return m
+      }
+      const bands = powerBands(setup())
+      const fire = power => {
+        const m = setup()
+        fireShot(m, power)
+        for (let s = 0; s < 900 && m.phase === 'flight'; s++) advanceProjectileStep(m)
+        return m.stats.damageDealt[0] > 0
+      }
+      for (const b of bands) {
+        assert.ok(b.from >= 0.06 && b.to <= 1 && b.to > b.from, JSON.stringify(b))
+        inside++
+        if (fire((b.from + b.to) / 2)) insideHits++
+      }
+      for (const power of [0.15, 0.95]) {
+        if (bands.some(b => power > b.from - 0.06 && power < b.to + 0.06)) continue
+        outside++
+        if (fire(power)) outsideHits++
+      }
+    }
+  }
+  assert.ok(inside > 100, `too few bands to judge: ${inside}`)
+  assert.ok(insideHits / inside >= 0.93, `band centre hit ${insideHits}/${inside}`)
+  assert.ok(outsideHits / outside <= 0.03, `outside hit ${outsideHits}/${outside}`)
+})
+
+test('aim guide: shows the landing zone while charging, falls back when out of reach, and has no band for warp shots', () => {
+  const m = createMatch({ mode: 'versus', stageId: 'twin-hills', playerTankId: 'ironclad', seed: 2 })
+  m.wind = 0
+  const idle = aimGuide(m, 0)
+  assert.ok(idle.bands.length >= 1)
+  assert.equal(idle.onTarget, true, 'idle guide previews the shot that reaches the rival')
+  assert.ok(Math.abs(idle.zones[0].x - m.tanks[1].x) < 90)
+  const weak = aimGuide(m, 0.2)
+  assert.equal(weak.onTarget, false)
+  assert.ok(weak.zones[0].x < idle.zones[0].x - 300, 'less power lands much shorter')
+  assert.ok(weak.points.length > 4)
+
+  m.tanks[0].angle = m.tanks[0].spec.minAngle
+  m.wind = -25
+  const blocked = aimGuide(m, 0)
+  assert.deepEqual(blocked.bands, [])
+  assert.equal(blocked.onTarget, false)
+
+  m.wind = 0
+  m.tanks[0].angle = 48
+  toggleItem(m, 'teleport')
+  const warp = aimGuide(m, 0.5)
+  assert.deepEqual(warp.bands, [], 'a warp beacon never damages, so no power is recommended')
+  assert.equal(warp.zones.length, 1)
+  assert.equal(warp.onTarget, false)
+
+  // Split shots show every warhead, and the one that reaches the rival is labelled first
+  const split = createMatch({ mode: 'versus', stageId: 'twin-hills', playerTankId: 'striker', seed: 2 })
+  split.wind = 0
+  selectWeapon(split, 1)
+  const volley = aimGuide(split, 0)
+  assert.equal(volley.zones.length, 3)
+  assert.equal(volley.zones[0].hit, true)
+})
+
+test('AI skill: rookies miss often, veterans stay sharp, and the opening shot is the least accurate', () => {
+  const duels = TANKS.map((tk, i) => {
+    const m = createMatch({ mode: 'skirmish', stageId: 'twin-hills', playerTankId: TANKS[(i + 2) % 6].id, enemyTankId: tk.id, seed: 300 + i })
+    m.activeIndex = 1
+    return m
+  })
+  const rate = (level, shotsFired) => {
+    const rng = createRng(7000)
+    let hits = 0, total = 0
+    for (const m of duels) {
+      const plan = solveAiShot(m, level)
+      const ai = m.tanks[1]
+      ai.weaponIndex = plan.weaponIndex
+      ai.facing = plan.facing
+      for (let i = 0; i < 60; i++) {
+        const err = aimError(level, shotsFired, rng)
+        ai.angle = Math.max(ai.spec.minAngle, Math.min(ai.spec.maxAngle, Math.round(plan.angle + err.angle)))
+        const { impacts } = predictVolley(m, Math.max(0.12, Math.min(1, plan.power + err.power)))
+        const range = ai.spec.weapons[ai.weaponIndex].radius + 20
+        if (impacts.some(p => !p.out && Math.hypot(p.x - m.tanks[0].x, p.y - m.tanks[0].y + 16) <= range)) hits++
+        total++
+      }
+    }
+    return hits / total
+  }
+  const settled = [1, 2, 3, 4].map(level => rate(level, 5))
+  const opening = [1, 2, 3, 4].map(level => rate(level, 0))
+  const seen = `settled ${settled.map(x => x.toFixed(2))} opening ${opening.map(x => x.toFixed(2))}`
+  assert.ok(settled[0] >= 0.3 && settled[0] <= 0.5, `rookie accuracy out of range: ${seen}`)
+  assert.ok(settled[3] >= 0.65, `champion too weak: ${seen}`)
+  for (let i = 0; i < 3; i++) assert.ok(settled[i + 1] > settled[i] + 0.05, `levels must be distinct: ${seen}`)
+  for (let i = 0; i < 4; i++) assert.ok(opening[i] < settled[i] - 0.05, `opening shot must be a ranging shot: ${seen}`)
+})

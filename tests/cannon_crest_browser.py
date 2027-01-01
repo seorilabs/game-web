@@ -222,6 +222,111 @@ def test_core_gameplay_keyboard_and_touch(browser):
     print('ok: core_gameplay_keyboard_and_touch')
 
 
+def test_aim_guide(browser):
+    # Range band on the gauge, landing zone, charging camera, hit on release inside the band, and the off switch.
+    both_visible = """(() => {
+      const g = window.__cannonCrest, c = g.cam;
+      return g.match.tanks.every(t => {
+        const x = (t.x - c.x) * c.scale + c.viewW / 2;
+        return x > 10 && x < c.viewW - 10;
+      });
+    })"""
+    for name, vp, lang, path in [
+        ('guide-desktop', {'width': 1280, 'height': 800}, 'ko', '/ko/play/cannon-crest/?seed=77'),
+        ('guide-phone', {'width': 390, 'height': 844}, 'en', '/play/cannon-crest/?seed=77'),
+    ]:
+        ctx = browser.new_context(viewport=vp, locale='ko-KR' if lang == 'ko' else 'en-US')
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(ORIGIN + path, wait_until='networkidle')
+        page.locator('#btn-campaign').click()
+        page.locator('#deck').wait_for(state='visible')
+        expect(page.locator('#range-bands i')).to_have_count(1)
+        label = '사정권' if lang == 'ko' else 'RANGE'
+        expect(page.locator('#range-read')).to_contain_text(re.compile(label + r' \d\.\d–\d\.\d'))
+        assert not page.evaluate(both_visible), f'{name}: rival should start off screen'
+
+        # Out of reach: the lowest angle into a strong headwind
+        page.evaluate("() => { const m = window.__cannonCrest.match; m.wind = -20; m.tanks[0].angle = m.tanks[0].spec.minAngle; }")
+        expect(page.locator('#range-read')).to_have_text('이 각도로는 안 닿음' if lang == 'ko' else 'OUT OF REACH')
+        expect(page.locator('#range-bands i')).to_have_count(0)
+        snap(page, f'{name}-out-of-reach')
+        page.evaluate("() => { const m = window.__cannonCrest.match; m.wind = 4; m.tanks[0].angle = 48; }")
+        expect(page.locator('#range-bands i')).to_have_count(1)
+
+        # Hold until the gauge reaches the middle of the band: both tanks on screen, band lights up, release hits the rival.
+        # The key is released inside the page on that very frame; a remote key-up arrives late on a busy machine.
+        hp = page.evaluate('window.__cannonCrest.match.tanks[1].hp')
+        wind = page.evaluate('window.__cannonCrest.match.wind')
+        page.keyboard.down('Space')
+        seen = page.evaluate("""bothVisible => new Promise(done => {
+          const tick = () => {
+            const g = window.__cannonCrest, t = document.querySelector('#range-bands'), b = t.firstElementChild;
+            const mid = (parseFloat(b.style.left) + parseFloat(b.style.width) / 2) / 100;
+            if (g.ui.chargeDir > 0 && g.ui.chargePower >= mid) {
+              const state = { lit: t.classList.contains('on-target'), both: (0, eval)(bothVisible)() };
+              window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space' }));
+              done({ ...state, phase: g.match.phase });
+            } else requestAnimationFrame(tick);
+          };
+          tick();
+        })""", both_visible)
+        page.keyboard.up('Space')
+        assert seen['both'], f'{name}: charging camera must show both tanks'
+        assert seen['lit'], f'{name}: band must light up while the needle is inside it'
+        assert seen['phase'] == 'flight', f"{name}: releasing must fire, phase is {seen['phase']}"
+        expect(page.locator('#range-bands i')).to_have_count(0)
+        page.wait_for_function(f'() => window.__cannonCrest.match.tanks[1].hp < {hp}', timeout=8000)
+
+        # The rival's turn has no guide; back on my turn the wind moved at most 2 per turn
+        page.wait_for_function("() => window.__cannonCrest.match.phase === 'aim' && window.__cannonCrest.match.activeIndex === 1", timeout=8000)
+        page.wait_for_timeout(60)
+        assert page.locator('#range-bands i').count() == 0, f'{name}: guide must not show on the rival turn'
+        page.wait_for_function("() => window.__cannonCrest.match.phase === 'aim' && window.__cannonCrest.match.activeIndex === 0", timeout=15000)
+        now = page.evaluate('({wind: window.__cannonCrest.match.wind, turn: window.__cannonCrest.match.turnNumber})')
+        assert abs(now['wind'] - wind) <= 2 * (now['turn'] - 1), f'{name}: wind jumped {wind} -> {now}'
+
+        # Turning the guide off removes every hint and keeps the close camera; the choice is saved
+        page.locator('#pause-btn').click()
+        page.locator('#opt-guide').click()
+        page.locator('#btn-resume').click()
+        expect(page.locator('#range-bands i')).to_have_count(0)
+        expect(page.locator('#range-read')).to_have_text('')
+        page.keyboard.down('Space')
+        page.wait_for_timeout(600)
+        assert not page.evaluate(both_visible), f'{name}: camera must stay close with the guide off'
+        page.keyboard.press('Escape')
+        page.keyboard.up('Space')
+        assert page.evaluate("JSON.parse(localStorage.getItem('seori:cannon-crest:v1')).guide") is False
+        assert not errors, f'{name}: page errors {errors}'
+        ctx.close()
+
+    # Longest gauge captions never spill out, from 320px phones to enlarged text
+    for lang, path in [('ko', '/ko/play/cannon-crest/'), ('en', '/play/cannon-crest/')]:
+        ctx = browser.new_context(viewport={'width': 320, 'height': 640}, locale='ko-KR' if lang == 'ko' else 'en-US')
+        page = ctx.new_page()
+        page.goto(ORIGIN + path, wait_until='networkidle')
+        page.locator('#btn-campaign').click()
+        page.locator('#deck').wait_for(state='visible')
+        page.evaluate("() => { const m = window.__cannonCrest.match, t = m.tanks[0]; t.lastPower = 0.72; t.angle = t.spec.minAngle; m.wind = -20; }")
+        for w, h in [(320, 640), (360, 740), (390, 844), (560, 360), (667, 375), (844, 390), (768, 1024), (981, 700), (1280, 800)]:
+            page.set_viewport_size({'width': w, 'height': h})
+            for root in (16, 24, 32):
+                page.evaluate(f"document.documentElement.style.fontSize = '{root}px'; window.dispatchEvent(new Event('resize'))")
+                page.wait_for_timeout(40)
+                bad = page.evaluate("""() => {
+                  const h = document.querySelector('.power-head'), box = h.getBoundingClientRect();
+                  return [...h.children].filter(c => c.textContent).filter(c => {
+                    const r = c.getBoundingClientRect();
+                    return r.left < box.left - 1 || r.right > box.right + 1 || r.right > innerWidth || r.bottom > innerHeight;
+                  }).map(c => c.textContent);
+                }""")
+                assert not bad, f'{lang} {w}x{h} root {root}px: gauge captions spill: {bad}'
+        ctx.close()
+    print('ok: aim_guide')
+
+
 def test_narrow_reverse_turn_hud(browser):
     # R2-M1 regression: 320x640 EN & KO with reverse-turn badge & 4-digit delay never clips #pause-btn!
     for lang, path in [('en', '/play/cannon-crest/'), ('ko', '/ko/play/cannon-crest/')]:
@@ -486,9 +591,9 @@ def test_camera_pan_minimap_and_jump_pills(browser):
               m.tanks[0].angle = 48;
             }""")
             page.keyboard.down('Space')
-            page.wait_for_timeout(620)
+            page.wait_for_function('() => window.__cannonCrest.ui.chargePower >= 0.52', timeout=5000)
             page.keyboard.up('Space')
-            max_err = 0
+            max_err, tracked = 0, 0
             for _ in range(25):
                 page.wait_for_timeout(40)
                 st = page.evaluate("""() => {
@@ -502,7 +607,8 @@ def test_camera_pan_minimap_and_jump_pills(browser):
                 }""")
                 if st and st['px'] > 560 and st['px'] < 840:
                     assert st['manual'] is False, 'cam.manual turned true during flight'
-                    max_err = max(max_err, st['err'])
+                    max_err, tracked = max(max_err, st['err']), tracked + 1
+            assert tracked > 0, 'shell never crossed the tracked span, camera check did not run'
             assert max_err < 110, f'flight camera drifted too far from projectile (max_err={max_err})'
             page.wait_for_function("() => window.__cannonCrest.match.phase === 'aim' && window.__cannonCrest.match.activeIndex === 0", timeout=10000)
 
@@ -527,16 +633,24 @@ def test_camera_pan_minimap_and_jump_pills(browser):
 
 
 def main():
+    only = os.getenv('ONLY')  # run one check by name, e.g. ONLY=aim_guide
+    checks = [
+        test_viewports_and_sprites,
+        test_core_gameplay_keyboard_and_touch,
+        test_aim_guide,
+        test_camera_pan_minimap_and_jump_pills,
+        test_narrow_reverse_turn_hud,
+        test_versus_and_victory_flow,
+        test_corrupted_storage_resilience,
+    ]
+    checks = [c for c in checks if not only or c.__name__ == f'test_{only}']
+    assert checks, f'unknown check {only}'
     with sync_playwright() as p:
         browser_type = getattr(p, BROWSER_NAME)
         browser = browser_type.launch()
         try:
-            test_viewports_and_sprites(browser)
-            test_core_gameplay_keyboard_and_touch(browser)
-            test_camera_pan_minimap_and_jump_pills(browser)
-            test_narrow_reverse_turn_hud(browser)
-            test_versus_and_victory_flow(browser)
-            test_corrupted_storage_resilience(browser)
+            for check in checks:
+                check(browser)
         finally:
             browser.close()
     print(f'ALL PASS ({BROWSER_NAME})')
