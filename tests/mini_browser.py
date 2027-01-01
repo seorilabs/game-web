@@ -2692,7 +2692,8 @@ def glade(browser,name):
     assert help_box['y']+help_box['height']<=844,help_box
     capture(p,name+'-glade-ready')
     # The first tap only uncovers the seeds and starts the clock.
-    blank=given.index(0)
+    # An empty spot in a row that has a given seed.
+    blank=next(i for i in range(36) if not given[i] and any(given[i//6*6:i//6*6+6]))
     spot(blank).tap()
     expect(tab('#mini-board .seed.fixed')).to_have_count(16)
     assert cells()==given
@@ -2703,8 +2704,10 @@ def glade(browser,name):
     # A seed that repeats in its row is marked in both spots and explained.
     row=blank//6
     twin=next(i for i in range(row*6,row*6+6) if given[i])
+    # The same seed may also sit in the column or the bed: every spot that holds it there is marked too.
+    rivals={i for i in range(36) if given[i]==given[twin] and (i//6==row or i%6==blank%6 or (i//12,i%6//3)==(blank//12,blank%6//3))}
     tab('[data-pick="'+str(100+given[twin])+'"]').tap()
-    expect(tab('#mini-board .clash')).to_have_count(2)
+    expect(tab('#mini-board .clash')).to_have_count(1+len(rivals))
     expect(tab('#help')).to_contain_text('가로줄')
     # Erase, then a given spot cannot change.
     tab('[data-pick="100"]').tap()
