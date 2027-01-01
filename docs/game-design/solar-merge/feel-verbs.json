@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "game": "solar-merge",
+  "verbs": [
+    {
+      "id": "aim",
+      "importance": "core",
+      "anchor": {
+        "kind": "input",
+        "target": "aim"
+      },
+      "why": "좌우 이동에 점선과 착지 원이 따라간다."
+    },
+    {
+      "id": "drop",
+      "importance": "core",
+      "anchor": {
+        "kind": "input",
+        "target": "drop"
+      },
+      "why": "투입과 동시에 대기열이 바뀌고 낙하음이 난다."
+    },
+    {
+      "id": "swap",
+      "importance": "core",
+      "anchor": {
+        "kind": "input",
+        "target": "swap"
+      },
+      "why": "두 종류가 바뀌고 교환 개수가 줄어든다."
+    },
+    {
+      "id": "merge",
+      "importance": "core",
+      "anchor": {
+        "kind": "phase",
+        "name": "merge"
+      },
+      "why": "충돌 위치에 새 단계와 점수를 표시한다."
+    },
+    {
+      "id": "sun",
+      "importance": "major",
+      "anchor": {
+        "kind": "phase",
+        "name": "sun"
+      },
+      "why": "태양을 만들면 판을 유지하며 다음 목표를 제시한다."
+    },
+    {
+      "id": "black-hole",
+      "importance": "major",
+      "anchor": {
+        "kind": "phase",
+        "name": "black-hole"
+      },
+      "why": "블랙홀에서는 결과 그림과 최종 점수를 확인한다."
+    }
+  ],
+  "sequences": []
+}

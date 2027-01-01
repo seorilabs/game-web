@@ -176,3 +176,10 @@ PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 �
 - `node --test tests/bunker-shift.test.mjs tests/build.test.mjs`로 전투와 저장, 사이트 빌드를 검사한다.
 - 빌드 폴더를 로컬에서 제공하고 `GAME_ORIGIN`을 해당 주소로 지정한 뒤 공용 Playwright 환경에서 `python tests/bunker_shift_browser.py`를 실행한다.
 - [설계와 테스트 계획](docs/design/2026-12-31-bunker-shift/design.md)과 [효과음 출처](docs/design/2026-12-31-bunker-shift/audio-sources.md)를 참고한다.
+
+## 달에서 태양까지 (Solar Merge)
+
+[한국어](https://game.seorilabs.com/ko/play/solar-merge/)와 [영어](https://game.seorilabs.com/play/solar-merge/)에서 같은 천체를 합친다. 손을 떼거나 클릭해 놓는다. 좌우 방향키로 이동하고 스페이스로 놓고 X로 교환한다. 금성 두 개로 지구를 만들면 교환권 한 장이 들어온다. 목성 두 개가 만나면 태양이 되고 태양 둘을 합치면 성공한다.
+
+- [설계와 지름표](docs/design/2027-01-01-solar-merge/design.md), [규칙](src/solar-merge/rules.mjs), [저장](src/solar-merge/save.mjs)을 참조한다. 설정과 현재 판, 기록은 브라우저의 `seori:solar-merge:v1`에 보관한다.
+- `node --test tests/solar-merge.test.mjs tests/build.test.mjs`로 규칙과 빌드를 확인한다. 위의 로컬 서버에서 공용 Playwright로 `tests/solar_merge_browser.py`와 `tests/site_browser.py --game solar-merge`를 실행한다.
