@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="Clear Skies - Relaxing Window Cleaning Game | Seori Arcade">창문 너머 - 유리창 청소 게임 | Seori Arcade</title>
+<meta name="description" content="갈매기가 남긴 새똥과 낙엽, 먼지를 닦아 보세요. 비누와 물을 뿌리고 스펀지로 문지르면 창 너머로 햇살 가득한 항구가 보여요." data-en="Spray soap and water, wash off leaves and scrub away bird droppings with a sponge. Uncover a sunny harbor at your own pace in this free window cleaning game.">
+<meta name="theme-color" content="#b2e4df">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/clear-skies/game.css">
+</head>
+<body data-game="clear-skies">
+<svg id="probe" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="star" x2=".4" y2="1"><stop stop-color="#fffece"/><stop offset=".48" stop-color="#ffe661"/><stop offset="1" stop-color="#ff942b"/></linearGradient>
+  <linearGradient id="pink" x2=".7" y2="1"><stop stop-color="#fff7fc"/><stop offset=".44" stop-color="#ffb1d3"/><stop offset="1" stop-color="#e75f98"/></linearGradient>
+  <linearGradient id="blue" x2=".8" y2=".7"><stop stop-color="#fff"/><stop offset=".5" stop-color="#5ed9fa"/><stop offset="1" stop-color="#2991e0"/></linearGradient>
+  <g id="soap" stroke-linejoin="round" stroke="#713854" stroke-width="2.3">
+   <path d="M26 20v-9l12 -3v12" fill="#fff4cb"/>
+   <path d="M16 13V8Q29 3 43 6l3 6-21 1-7 4Z" fill="#67e0c0"/>
+   <rect x="21" y="16" width="22" height="8" rx="3" fill="#52bbaa"/>
+   <path d="M23 24h18q11 3 11 15v12q0 9-9 9H21q-9 0-9-9V39q0-12 11-15Z" fill="url(#pink)"/>
+   <path d="M18 38q0-7 8-9" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+   <g fill="#effffb" stroke="#863858" stroke-width="1.8"><circle cx="32" cy="44" r="9"/><circle cx="43" cy="36" r="4"/><circle cx="27" cy="33" r="3"/></g>
+   <path d="M31 40q-3 1-3 4" fill="none" stroke="#85dfee"/>
+  </g>
+  <g id="water" stroke="#214766" stroke-width="2.2" stroke-linejoin="round">
+   <path d="M21 18q0 10-8 15 9 1 15-11" fill="#f88755"/>
+   <path d="M9 9h17l6-4h10q9 2 10 13l-10 3-1 7H26v-8l-4-3H9z" fill="#76e2ef"/>
+   <rect x="5" y="8" width="9" height="11" rx="2" fill="#f99052"/>
+   <rect x="24" y="24" width="19" height="7" rx="2" fill="#ffbc54"/>
+   <path d="M27 31h14l6 5q7 8 7 18 0 6-8 6H22q-9 0-5-10Z" fill="url(#blue)"/>
+   <path d="M34 36q-14 17 0 17t0-17Z" fill="#eaffff" stroke-width="1.7"/>
+   <path d="M30 10h10m-17 42 4-11" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g id="sponge" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-16 32 32)">
+   <rect x="4" y="21" width="56" height="34" rx="10" fill="#219889" stroke="#3c4643" stroke-width="2.5"/>
+   <rect x="4" y="13" width="56" height="34" rx="9" fill="url(#star)" stroke="#7b4b27" stroke-width="2.5"/>
+   <path d="M10 26q0-7 8-7h17" fill="none" stroke="#fffbd0" stroke-width="4"/>
+   <g fill="#d88a2c"><circle cx="16" cy="34" r="4"/><circle cx="29" cy="26" r="2.6"/><circle cx="40" cy="35" r="3.2"/><circle cx="47" cy="23" r="4"/><circle cx="28" cy="40" r="2"/><circle cx="53" cy="37" r="1.7"/></g>
+  </g>
+ </defs>
+</svg>
+<main>
+<nav>
+ <a class="brand" href="../../"><span aria-hidden="true">‹</span> <span data-en="All games">전체 게임</span></a>
+ <h1 data-en="Clear Skies">창문 너머</h1>
+ <button id="language" type="button" lang="en" data-en="한국어">English</button>
+ <button id="help" type="button">?</button>
+</nav>
+<header>
+ <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+ <svg viewBox="0 0 46 46" aria-hidden="true"><path d="M20 4q3-6 6 0l4 10 11 2q6 1 2 6l-8 8 2 11q0 5-5 2l-9-5-11 5q-5 2-4-5l2-9-8-8q-3-4 2-5l11-2z" fill="url(#star)" stroke="#794523" stroke-width="2.5" stroke-linejoin="round"/><path d="m19 16 4-9m-8 12-7 1" stroke="white" stroke-linecap="round" stroke-width="3"/></svg>
+ <div class="track"><div id="fill"></div></div><span id="percent">0%</span></div>
+ <button class="icon" id="mute" aria-pressed="false">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m17 9 5 6m0-6-5 6"/></svg>
+ </button>
+ <button class="icon" id="reset">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <path d="M3 4v6h6m-6 0a9 9 0 1 1 1 7"/></svg></button>
+</header>
+<div class="cabinet" id="board">
+ <div class="pane">
+  <canvas id="glass" width="960" height="1200" tabindex="0" aria-describedby="hint"></canvas>
+  <button id="retry" hidden data-en="Retry">다시 열기</button>
+  <button id="skip" hidden data-en="Skip">건너뛰기</button>
+  <div id="replay" hidden role="dialog" aria-labelledby="question" aria-modal="true">
+   <div class="dialog"><p id="question" data-en="Start this window over?">이 창을 처음부터 닦을까요?</p><div><button id="cancel" data-en="Keep going">계속 닦기</button><button class="yes" id="yes" data-en="Restart">처음부터</button></div></div>
+  </div>
+ </div>
+</div>
+<div id="hint" role="status"></div>
+<div id="tools" role="group">
+ <button data-tool="0" aria-pressed="true"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#soap"/></svg><span data-en="Soap">비누</span></button>
+ <button data-tool="1" aria-pressed="false"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#water"/></svg><span data-en="Water">물</span></button>
+ <button data-tool="2" aria-pressed="false"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#sponge"/></svg><span data-en="Sponge">스펀지</span></button>
+</div>
+<div id="finish" hidden><button id="compare" aria-pressed="false"></button><button id="next" class="next" data-en="Next window">다음 창 닦기</button></div>
+</main>
+
+<dialog id="info" aria-labelledby="how">
+ <form method="dialog"><h2 id="how" data-en="How to clean">창문 닦는 법</h2><button id="close" data-en="Close" autofocus>닫기</button></form>
+ <p data-en="Choose a tool, then tap or drag on the glass. There’s no time limit.">도구를 고르고 유리를 누르거나 문질러요. 시간제한은 없어요.</p>
+ <ul>
+  <li data-en="Bird droppings need soap and water. Use the sponge when the bubbles sparkle.">새똥에는 비누와 물을 모두 뿌려요. 거품이 반짝이면 스펀지로 닦아요.</li>
+  <li data-en="Spray the leaves with water to slide them off.">낙엽은 물을 뿌리면 미끄러져 떨어져요.</li>
+  <li data-en="Wet the dust with soap or water, then wipe it away. Look for rings around the last patches.">먼지는 비누나 물로 적신 뒤 닦아요. 마지막에 남은 곳은 동그라미로 알려 줘요.</li>
+ </ul>
+ <p data-en="Use 1, 2 or 3 to choose a tool. Move with the arrow keys and hold Space to clean.">숫자 1, 2, 3으로 도구를 골라요. 방향키로 움직이고 스페이스를 누른 채로 닦아요.</p>
+ <p data-en="Compare the before and after views, then try all three layouts. Only your sound setting is saved for this game.">청소 전후를 비교하고 세 가지 배치에 도전해 보세요. 이 게임은 소리 설정만 저장해요.</p>
+ <details><summary data-en="Credits">만든 사람들</summary>
+ <p data-en="Seori Labs · Background illustrated with generative AI · Jua (SIL OFL 1.1) · Kenney UI Audio (CC0)">Seori Labs 제작 · 배경 그림에 생성형 AI 사용 · 주아체(SIL OFL 1.1) · Kenney UI Audio(CC0)</p>
+ <button id="license" data-en="Font license">글꼴 이용 조건</button><pre id="terms" hidden></pre></details>
+ <div id="privacy"></div>
+</dialog>
+<script type="module" src="../../src/clear-skies/game.mjs"></script>
+</body>
+</html>

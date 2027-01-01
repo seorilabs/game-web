@@ -34,6 +34,7 @@
 | 2026-12-31 | [오목, 체스, 장기](2026-12-31-board-games/design.md) · [테스트 계획](2026-12-31-board-games/test-plan.json) | B 원목 판 | [924612b](https://github.com/seorilabs/game-web/commit/924612b95f40a1c86af7663c515b9b5cab0dee14) 소유자 세션에서 승인, 한 편씩 웹 공개까지 | [구현과 검수 #39](https://github.com/seorilabs/game-web/issues/39) |
 | 2027-01-01 | [벙커 시프트 v2](2026-12-31-bunker-shift/design.md) · [테스트 계획](2026-12-31-bunker-shift/test-plan.json) | A 월면 채석장 | 소유자가 대화에서 a9c0bc4와 웹 공개 승인 | [#46](https://github.com/seorilabs/game-web/issues/46) · [설계 검토](../design-review/2026-12-31-bunker-shift-design-pack.md) · [웹 검수](../qa/2026-12-31-bunker-shift/reviews.md) |
 | 2027-01-01 | [도토리 밀기](2027-01-01-mini-acorn-nudge/design.md) · [테스트 계획](2027-01-01-mini-acorn-nudge/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #51](https://github.com/seorilabs/game-web/pull/51) |
+| 2027-01-01 | [창문 너머](2027-01-01-clear-skies/design.md) · [테스트 계획](2027-01-01-clear-skies/test-plan.json) | A 햇살 항구 | 소유자가 대화에서 4c1687e와 웹 공개 승인 | [#54](https://github.com/seorilabs/game-web/issues/54) · [설계 검토](../design-review/2027-01-01-clear-skies-design-pack.md) · [웹 검수](../qa/2027-01-01-clear-skies/reviews.md) |
 
 ## 예약 작업 미니게임의 공개 승인
 
