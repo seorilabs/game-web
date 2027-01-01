@@ -2,6 +2,14 @@
 
 [엄마한테 가자](https://game.seorilabs.com/play/duckling-crossing/)는 UTC 자정마다 세 연못이 열리는 웹 퍼즐이다. 다리의 회전 표시를 눌러 아래 아기 오리부터 위 엄마 오리까지 한 줄로 잇는다. 같은 날짜는 같은 퍼즐을 제공한다. 진행과 기록은 그 브라우저에만 저장한다.
 
+## 창문 너머
+
+[창문 너머](https://game.seorilabs.com/ko/play/clear-skies/)와 [Clear Skies](https://game.seorilabs.com/play/clear-skies/)는 세 가지 배치의 창문을 시간제한 없이 닦는 게임이다. 새똥에는 비누와 물을 모두 뿌려 스펀지로 문지른다. 낙엽은 물로 흘려보내고 먼지는 비누나 물로 적셔 닦는다. 새똥과 낙엽이 모두 사라지고 먼지를 94% 이상 닦으면 청소 전후를 비교하거나 다음 창으로 넘어갈 수 있다.
+
+마우스나 터치로 누르거나 끌어서 청소한다. 키보드로는 숫자 1~3으로 도구를 고르고 방향키로 움직인다. 스페이스를 누른 채 움직이면 이어서 닦는다. 이 게임은 현재 브라우저에 음소거 여부만 저장한다. 저장 키는 `seori:clear-skies:v1`이다.
+
+검수할 때는 `node --test tests/clear-skies.test.mjs tests/build.test.mjs`를 실행한다. 빌드한 사이트를 띄우고 같은 `GAME_ORIGIN`에서 공용 Playwright로 `tests/clear_skies_browser.py`와 `tests/site_browser.py`를 실행한다.
+
 ## 미니게임
 
 [미니게임 목록](https://game.seorilabs.com/#games)에서 날짜 제한 없이 시작한다. 스무 게임은 각각 별도 주소가 있다. 첫 조작 전까지 움직이지 않고, 액션 게임은 P 키로 멈추거나 다시 시작할 수 있다. 새로고침하면 새 판이 시작된다. 각 게임의 최고 기록과 소리 설정은 현재 브라우저에 저장한다.
@@ -168,3 +176,10 @@ PC는 방향키/WASD로 이동·각도, `Space`를 길게 눌러 파워 충전 �
 - `node --test tests/bunker-shift.test.mjs tests/build.test.mjs`로 전투와 저장, 사이트 빌드를 검사한다.
 - 빌드 폴더를 로컬에서 제공하고 `GAME_ORIGIN`을 해당 주소로 지정한 뒤 공용 Playwright 환경에서 `python tests/bunker_shift_browser.py`를 실행한다.
 - [설계와 테스트 계획](docs/design/2026-12-31-bunker-shift/design.md)과 [효과음 출처](docs/design/2026-12-31-bunker-shift/audio-sources.md)를 참고한다.
+
+## 달에서 태양까지 (Solar Merge)
+
+[한국어](https://game.seorilabs.com/ko/play/solar-merge/)와 [영어](https://game.seorilabs.com/play/solar-merge/)에서 같은 천체를 합친다. 손을 떼거나 클릭해 놓는다. 좌우 방향키로 이동하고 스페이스로 놓고 X로 교환한다. 금성 두 개로 지구를 만들면 교환권 한 장이 들어온다. 목성 두 개가 만나면 태양이 되고 태양 둘을 합치면 성공한다.
+
+- [설계와 지름표](docs/design/2027-01-01-solar-merge/design.md), [규칙](src/solar-merge/rules.mjs), [저장](src/solar-merge/save.mjs)을 참조한다. 설정과 현재 판, 기록은 브라우저의 `seori:solar-merge:v1`에 보관한다.
+- `node --test tests/solar-merge.test.mjs tests/build.test.mjs`로 규칙과 빌드를 확인한다. 위의 로컬 서버에서 공용 Playwright로 `tests/solar_merge_browser.py`와 `tests/site_browser.py --game solar-merge`를 실행한다.

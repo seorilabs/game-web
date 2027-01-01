@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "game": "clear-skies",
+  "verbs": [
+    {"id":"choose","importance":"small","anchor":{"kind":"input","target":"tool"}},
+    {"id":"lather","importance":"core","anchor":{"kind":"input","target":"soap"}},
+    {"id":"spray","importance":"core","anchor":{"kind":"input","target":"water"}},
+    {"id":"wipe","importance":"core","anchor":{"kind":"input","target":"sponge"}},
+    {"id":"reveal","importance":"major","anchor":{"kind":"phase","name":"complete"}}
+  ],
+  "sequences": [{"id":"gull","start":{"kind":"phase","name":"intro"},"end":{"kind":"phase","name":"cleaning"},"budget":"auto"}]
+}

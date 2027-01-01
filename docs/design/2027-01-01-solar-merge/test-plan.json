@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "level": "L3",
+  "baseline": "ec3a95d6d3d74c372c003d42ed1c709265e8213a",
+  "changedFeatures": [
+    "home",
+    "solar-merge"
+  ],
+  "environments": [
+    "dev"
+  ],
+  "redesign": true,
+  "foundationRerun": true,
+  "floorOverrides": [],
+  "release": {
+    "markets": [
+      "web"
+    ],
+    "until": "public"
+  }
+}
