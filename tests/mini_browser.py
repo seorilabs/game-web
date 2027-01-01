@@ -2799,6 +2799,13 @@ def glade(browser,name):
     tab('#warning').wait_for()
     spot(0).tap()
     expect(tab('#mini-board .seed.fixed')).to_have_count(16)
+    # On desktops the start button and the help under the board are on the first screen (review 1).
+    for size in ({'width':1280,'height':720},{'width':1366,'height':768},{'width':1440,'height':900}):
+        p.set_viewport_size(size)
+        p.reload()
+        for element in ['#controls','#help']:
+            box=tab(element).bounding_box()
+            assert box['y']+box['height']<=size['height'],(size,element,box)
     # On a short landscape screen the board, its seeds and the controls fit.
     p.set_viewport_size({'width':844,'height':390})
     p.reload()

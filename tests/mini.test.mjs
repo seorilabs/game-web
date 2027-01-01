@@ -3124,6 +3124,8 @@ test('glade sixes AC-1 starts still with the seeds covered, sixteen given and on
   // Before the start the seeds stay covered.
   assert.doesNotMatch(g.paint(s,gko),/class="seed/)
   assert.match(g.paint(s,gko),/data-given="/)
+  // Review 1: a covered board does not show where the given pictures are.
+  assert.doesNotMatch(g.paint(s,gko),/class="spot[^"]*given/)
 })
 
 test('glade sixes AC-2 many new boards keep twenty empty spots, one answer and no leaks between rounds',async()=>{

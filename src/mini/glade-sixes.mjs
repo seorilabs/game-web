@@ -168,9 +168,10 @@ export default {
     // Every other note adds an invisible mark so the live hint is read again when its words stay the same.
     const again=s.nudge%2?'':'\u200b'
     const i=s.last??s.cursor,v=s.cells[i]
-    if(s.phase==='ready') return t('시작을 누르거나 칸을 누르면 씨앗이 보이고 시간이 흘러요.','Press Start or tap a spot to uncover the seeds and start the clock.')
+    if(s.phase==='ready') return t('시작을 누르거나 칸을 누르면 그림이 보이고 시간이 흘러요.','Press Start or tap a spot to uncover the pictures and start the clock.')+
+      (globalThis.matchMedia?.('(pointer:fine)').matches?t(' 스페이스로도 시작해요.',' Space starts too.'):'')
     if(s.note==='fixed') return t(`${spot(i,t)}은 처음부터 있던 칸이라 바꿀 수 없어요. 빈칸을 고르세요.`,`${spot(i,t)} was there from the start and cannot change. Pick an empty spot.`)+again
-    if(!empty(s)&&clashes(s).size) return t('빈칸은 없지만 겹친 칸이 있어요. 빨간 칸을 고치세요.','No empty spots, but some seeds repeat. Fix the red spots.')+again
+    if(!empty(s)&&clashes(s).size) return t('빈칸은 없지만 겹친 칸이 있어요. 빨간 칸을 고치세요.','No empty spots, but some pictures repeat. Fix the red spots.')+again
     if(s.note==='clash'){
       const unit=peers[i].find(u=>u.cells.some(j=>j!==i&&s.cells[j]===v))
       return t(`${josa(names[v-1][0],'이','가')} 같은 ${where[unit.kind][0]}에 또 있어요. 빨간 칸을 고치세요.`,`That ${seed(v,t)} is already in this ${where[unit.kind][1]}. Fix the red spots.`)+again
@@ -190,7 +191,8 @@ export default {
       if(!covered&&(row(i)===row(s.cursor)||col(i)===col(s.cursor)||bed(i)===bed(s.cursor))) cls.push('line')
       if(!covered&&v&&here===v) cls.push('same')
       if(!covered&&bad.has(i)) cls.push('clash')
-      if(s.given[i]) cls.push('given')
+      // A covered board does not show where the given pictures are (review 1).
+      if(s.given[i]&&!covered) cls.push('given')
       const face=covered||!here?'':picture(here,s.given[i]?'seed fixed':'seed')
       // Beds are split by a thin empty track in the grid: 3 columns, track, 3 columns; rows the same in pairs.
       const area=`grid-area:${row(i)+Math.floor(row(i)/2)+1}/${col(i)+Math.floor(col(i)/3)+1}`
