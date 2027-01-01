@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge','glade-sixes']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 twenty direct entry points and daily challenge',()=>{
+test('AC-1 twenty-one direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -1418,7 +1418,7 @@ test('treetop planks AC-3 common screen holds the result dialog only for games t
   const common=files('src/mini/common.mjs')
   assert.match(common,/game\.hold&&dialog\.open&&performance\.now\(\)-opened<game\.hold/)
   assert.equal((await planks()).hold>=500,true)
-  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge'].includes(id))) assert.equal((await load(id)).hold,undefined)
+  for(const id of ids.filter(id=>!['treetop-planks','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge','glade-sixes'].includes(id))) assert.equal((await load(id)).hold,undefined)
 })
 
 test('treetop planks AC-2 review fix: a second press in the same instant does not drop the next plank',async()=>{
@@ -3075,4 +3075,196 @@ test('acorn nudge AC-2 review fix: New game asks first once the squirrel has mov
   walk(g,s,FIRST)
   assert.equal(g.keep(s),true,'a cleared yard is kept')
   assert.match(files('src/mini/common.mjs'),/game\.keep\?\.\(state\)&&!confirm/)
+})
+
+const glade=()=>load('glade-sixes')
+const cellsOf=text=>[...text].map(Number)
+// Every row, column and 2×3 bed of a full board holds 1 to 6 once.
+const sixes=cells=>{
+  const units=[]
+  for(let r=0;r<6;r++) units.push([0,1,2,3,4,5].map(c=>r*6+c))
+  for(let c=0;c<6;c++) units.push([0,1,2,3,4,5].map(r=>r*6+c))
+  for(let b=0;b<6;b++) units.push([0,1,2,3,4,5].map(k=>(Math.floor(b/2)*2+Math.floor(k/3))*6+(b%2)*3+k%3))
+  return units.every(u=>new Set(u.map(i=>cells[i])).size===6&&u.every(i=>cells[i]>=1&&cells[i]<=6))
+}
+// Brute force count of ways to finish a board, stopping at two.
+const ways=cells=>{
+  const at=cells.indexOf(0)
+  if(at<0) return 1
+  let n=0
+  for(let v=1;v<=6&&n<2;v++){
+    const r=Math.floor(at/6),c=at%6,b0=Math.floor(r/2)*2,c0=Math.floor(c/3)*3
+    let ok=true
+    for(let k=0;k<6&&ok;k++) if(cells[r*6+k]===v||cells[k*6+c]===v||cells[(b0+Math.floor(k/3))*6+c0+k%3]===v) ok=false
+    if(!ok) continue
+    cells[at]=v
+    n+=ways(cells)
+    cells[at]=0
+  }
+  return n
+}
+const gko=(ko)=>ko,gen=(_,en)=>en
+const plantAll=(g,s,skip=-1)=>{
+  for(let i=0;i<36;i++) if(!s.given[i]&&i!==skip){ g.move(s,'pick',i); g.move(s,'pick',100+s.answer[i]) }
+}
+
+test('glade sixes AC-1 starts still with the seeds covered, sixteen given and one answer',async()=>{
+  const g=await glade(),s=g.create()
+  assert.deepEqual([g.lower,g.action,g.press,g.hold,g.slide,g.points,g.swipe,g.note,g.why],[true,true,true,600,undefined,undefined,undefined,undefined,undefined])
+  assert.equal(s.phase,'ready')
+  assert.equal(s.time,0)
+  assert.equal(s.given.filter(Boolean).length,16)
+  assert.ok(sixes(s.answer))
+  s.given.forEach((v,i)=>{ if(v) assert.equal(v,s.answer[i]) })
+  assert.deepEqual(s.cells,s.given)
+  assert.equal(ways([...s.given]),1)
+  assert.deepEqual(g.solve(s.given),s.answer,'simple steps alone finish every board')
+  assert.equal(g.tick(s,1),false)
+  assert.equal(s.time,0)
+  // Before the start the seeds stay covered.
+  assert.doesNotMatch(g.paint(s,gko),/class="seed/)
+  assert.match(g.paint(s,gko),/data-given="/)
+})
+
+test('glade sixes AC-2 many new boards keep twenty empty spots, one answer and no leaks between rounds',async()=>{
+  const g=await glade()
+  for(let k=0;k<150;k++){
+    const s=g.create()
+    assert.equal(s.cells.filter(v=>!v).length,20)
+    assert.ok(sixes(s.answer))
+    assert.deepEqual(g.solve(s.given),s.answer)
+    assert.equal(ways([...s.given]),1)
+  }
+})
+
+test('glade sixes AC-2 the first input only uncovers the board and starts the clock',async()=>{
+  const g=await glade()
+  for(const [a,arg] of [['pick',7],['pick',103],['pick',100],['start'],['left']]){
+    const s=g.create(),before=[...s.cells]
+    g.move(s,a,arg)
+    assert.equal(s.phase,'running',a+arg)
+    assert.deepEqual(s.cells,before,'nothing is planted by the first input')
+    if(a==='pick'&&arg<36) assert.equal(s.cursor,arg)
+  }
+  const s=g.create()
+  g.move(s,'start')
+  assert.match(g.paint(s,gko),/class="seed/)
+})
+
+test('glade sixes AC-2 planting, changing and erasing an empty spot; given spots stay',async()=>{
+  const g=await glade(),s=g.create()
+  g.move(s,'start')
+  const blank=s.given.indexOf(0),fixed=s.given.findIndex(Boolean)
+  g.move(s,'pick',blank)
+  assert.equal(s.cursor,blank)
+  g.move(s,'pick',101)
+  assert.equal(s.cells[blank],1)
+  g.move(s,'pick',104)
+  assert.equal(s.cells[blank],4)
+  g.move(s,'pick',100)
+  assert.equal(s.cells[blank],0)
+  assert.equal(s.note,'erased')
+  g.move(s,'pick',fixed)
+  const kept=s.cells[fixed]
+  g.move(s,'pick',102)
+  g.move(s,'pick',100)
+  assert.equal(s.cells[fixed],kept)
+  assert.equal(s.note,'fixed')
+  for(const bad of [-1,36,99,107,1.5,'3',undefined,NaN]) { const copy=JSON.stringify(s); g.move(s,'pick',bad); assert.equal(JSON.stringify(s),copy,String(bad)) }
+})
+
+test('glade sixes AC-2 a seed that repeats in its row, column or bed is marked and blocks the finish',async()=>{
+  const g=await glade(),s=g.create()
+  g.move(s,'start')
+  // A blank spot whose row already has a given seed: plant that seed again.
+  const blank=s.cells.findIndex((v,i)=>!v&&[0,1,2,3,4,5].some(c=>s.given[Math.floor(i/6)*6+c]))
+  const row=Math.floor(blank/6),twin=[0,1,2,3,4,5].map(c=>row*6+c).find(i=>s.given[i])
+  g.move(s,'pick',blank)
+  g.move(s,'pick',100+s.given[twin])
+  assert.ok(g.clashes(s).has(blank))
+  assert.ok(g.clashes(s).has(twin))
+  assert.equal(s.note,'clash')
+  assert.match(g.message(s,gko),/가로줄/)
+  assert.match(g.paint(s,gko),/겹침/)
+  // Fill every other spot right; the one wrong seed keeps the round going.
+  plantAll(g,s,blank)
+  assert.equal(s.phase,'running')
+  assert.equal(s.cells.filter(v=>!v).length,0)
+  assert.match(g.message(s,gko),/겹친/)
+  s.time=83.7
+  g.move(s,'pick',blank)
+  g.move(s,'pick',100+s.answer[blank])
+  assert.equal(s.phase,'won')
+  assert.equal(s.score,83)
+  assert.equal(g.clashes(s).size,0)
+  const done=JSON.stringify(s)
+  g.move(s,'pick',100)
+  g.move(s,'pick',blank)
+  g.move(s,'left')
+  assert.equal(g.tick(s,1),false)
+  assert.equal(JSON.stringify(s),done,'later input is ignored')
+})
+
+test('glade sixes AC-2 the clock counts whole seconds only while running and stops at an hour',async()=>{
+  const g=await glade(),s=g.create()
+  g.move(s,'start')
+  assert.equal(g.tick(s,.4),false)
+  assert.equal(g.tick(s,.4),false)
+  assert.equal(g.tick(s,.4),true,'a new second redraws')
+  assert.equal(s.score,0,'the clock is not the score until the end')
+  s.time=3598.5
+  g.tick(s,5)
+  assert.equal(s.time,3599)
+  assert.equal(g.tick(s,5),false)
+  // A finish in under a second still keeps one second.
+  const quick=g.create()
+  g.move(quick,'start')
+  plantAll(g,quick)
+  assert.equal(quick.phase,'won')
+  assert.equal(quick.score,1)
+})
+
+test('glade sixes AC-3 arrows move the chosen spot and stop at the edges; number keys plant',async()=>{
+  const g=await glade(),s=g.create()
+  g.move(s,'start')
+  s.cursor=0
+  g.move(s,'left'); g.move(s,'up')
+  assert.equal(s.cursor,0)
+  g.move(s,'right'); g.move(s,'down')
+  assert.equal(s.cursor,7)
+  s.cursor=35
+  g.move(s,'right'); g.move(s,'down')
+  assert.equal(s.cursor,35)
+  const key=code=>g.key({code})
+  assert.deepEqual(['Digit1','Digit6','Numpad3'].map(key),[101,106,103])
+  assert.deepEqual(['Digit0','Numpad0','Backspace','Delete'].map(key),[100,100,100,100])
+  for(const code of ['Digit7','Numpad9','ArrowLeft','Space','Enter','KeyP','toString']) assert.equal(key(code),undefined,code)
+})
+
+test('glade sixes AC-1 labels, display and units in both languages',async()=>{
+  const g=await glade(),s=g.create()
+  assert.equal(g.display(s,gko),'빈칸 20')
+  assert.equal(g.display(s,gen),'20 empty')
+  assert.equal(g.units(65,gko),'1:05')
+  assert.equal(g.units(3599,gen),'59:59')
+  assert.equal(g.label(gko),'시작')
+  assert.match(g.message(s,gko),/시작/)
+  g.move(s,'start')
+  const blank=s.given.indexOf(0),fixed=s.given.findIndex(Boolean)
+  const ko=g.paint(s,gko),en=g.paint(s,gen)
+  const spot=i=>`${Math.floor(i/6)+1}줄 ${i%6+1}칸`
+  assert.ok(ko.includes(`aria-label="${spot(blank)} · 빈칸`))
+  assert.ok(ko.includes(`aria-label="${spot(fixed)} · 처음부터 있던 `))
+  assert.match(en,/aria-label="Row \d, spot \d · empty/)
+  assert.match(ko,/aria-label="1 딸기 심기/)
+  assert.match(en,/aria-label="6 mushroom/)
+  assert.match(ko,/0:00/)
+  assert.doesNotMatch(ko+en,/https?:(?!\/\/www\.w3\.org)/)
+  s.time=83
+  plantAll(g,s)
+  assert.match(g.result(s,gko),/1:23/)
+  assert.match(g.result(s,gen),/1:23/)
+  const page=files('play/glade-sixes/index.html')
+  assert.match(page,/data-game="glade-sixes"/)
+  assert.doesNotMatch(page,/https?:/)
 })
