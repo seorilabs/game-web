@@ -3126,6 +3126,8 @@ test('glade sixes AC-1 starts still with the seeds covered, sixteen given and on
   assert.match(g.paint(s,gko),/data-given="/)
   // Review 1: a covered board does not show where the given pictures are.
   assert.doesNotMatch(g.paint(s,gko),/class="spot[^"]*given/)
+  // Review 2: the picture buttons do not count what is on the covered board either.
+  assert.doesNotMatch(g.paint(s,gko),/남음|class="tool used/)
 })
 
 test('glade sixes AC-2 many new boards keep twenty empty spots, one answer and no leaks between rounds',async()=>{

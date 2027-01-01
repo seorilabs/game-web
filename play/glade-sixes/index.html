@@ -37,9 +37,13 @@
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:#155948;font-size:1.3rem;font-weight:800 }
 #mini-board .tool .pic { width:min(100%,38px);height:auto;aspect-ratio:1 }
 #mini-board .tool.used { opacity:.5 }
+/* High contrast drops backgrounds: every spot keeps a line, given spots a double one, a repeat a dashed one,
+   and the picked spot an outline on top (review 2). */
 @media(forced-colors:active) {
-  #mini-board .spot.pick { outline:4px solid Highlight;outline-offset:-4px }
-  #mini-board .spot.clash { outline:3px dashed CanvasText;outline-offset:-3px }
+  #mini-board .spot { border:2px solid ButtonText }
+  #mini-board .spot.given { border:5px double ButtonText }
+  #mini-board .spot.clash { border:3px dashed CanvasText }
+  #mini-board .spot.pick { outline:4px solid Highlight;outline-offset:-6px }
 }
 @media(min-width:600px) and (max-height:540px) {
   [data-game="glade-sixes"] .mini .stage { width:min(100%,max(200px,calc(100svh - 168px))) }

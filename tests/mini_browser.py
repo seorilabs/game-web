@@ -2799,6 +2799,22 @@ def glade(browser,name):
     tab('#warning').wait_for()
     spot(0).tap()
     expect(tab('#mini-board .seed.fixed')).to_have_count(16)
+    # High contrast keeps every spot outlined, given spots apart, and the picked spot visible on a repeat (review 2).
+    p.emulate_media(forced_colors='active')
+    style=lambda n,prop:spot(n).evaluate('(e,prop)=>getComputedStyle(e)[prop]',prop)
+    fixed=next(i for i in range(36) if int(field().get_attribute('data-given')[i]))
+    empty_at=next(i for i in range(36) if not int(field().get_attribute('data-cells')[i]))
+    assert style(empty_at,'borderTopStyle')=='solid' and style(empty_at,'borderTopWidth')!='0px'
+    assert style(fixed,'borderTopStyle')!=style(empty_at,'borderTopStyle') or style(fixed,'borderTopWidth')!=style(empty_at,'borderTopWidth')
+    row_of=empty_at//6
+    twin_at=next((i for i in range(row_of*6,row_of*6+6) if int(field().get_attribute('data-cells')[i])),None)
+    if twin_at is not None:
+        spot(empty_at).tap()
+        tab('[data-pick="'+str(100+int(field().get_attribute('data-cells')[twin_at]))+'"]').tap()
+        expect(spot(empty_at)).to_have_class(re.compile('clash'))
+        assert style(empty_at,'outlineStyle')=='solid' and style(empty_at,'borderTopStyle')=='dashed'
+        tab('[data-pick="100"]').tap()
+    p.emulate_media(forced_colors='none')
     # On desktops the start button and the help under the board are on the first screen (review 1).
     for size in ({'width':1280,'height':720},{'width':1366,'height':768},{'width':1440,'height':900}):
         p.set_viewport_size(size)

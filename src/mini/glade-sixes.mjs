@@ -198,8 +198,9 @@ export default {
       const area=`grid-area:${row(i)+Math.floor(row(i)/2)+1}/${col(i)+Math.floor(col(i)/3)+1}`
       return `<button type="button" data-pick="${i}" class="${cls.join(' ')}" style="${area}" tabindex="${i===s.cursor?0:-1}" aria-label="${covered?spot(i,t):label(s,i,t,bad)}">${face}</button>`
     }).join('')
+    // A covered board does not count what is on it (review 2).
     const left=v=>N-s.cells.filter(x=>x===v).length
-    const tray=[1,2,3,4,5,6].map(v=>`<button type="button" data-pick="${ERASE+v}" class="tool${left(v)?'':' used'}" aria-label="${v} ${seed(v,t)} ${t('심기','plant')}${t(` · ${left(v)}개 남음`,` · ${left(v)} left`)}">${picture(v,'pic')}</button>`).join('')+
+    const tray=[1,2,3,4,5,6].map(v=>`<button type="button" data-pick="${ERASE+v}" class="tool${left(v)||covered?'':' used'}" aria-label="${v} ${seed(v,t)} ${t('심기','plant')}${covered?'':t(` · ${left(v)}개 남음`,` · ${left(v)} left`)}">${picture(v,'pic')}</button>`).join('')+
       `<button type="button" data-pick="${ERASE}" class="tool erase" aria-label="${t('지우기','Erase')}"><span aria-hidden="true">⌫</span></button>`
     return `<div class="glade${covered?' covered':''}" data-given="${s.given.join('')}" data-cells="${s.cells.join('')}" data-cursor="${s.cursor}">
       <div class="glade-clock"><span>${t('시간','Time')}</span><b>${clock(s.time)}</b></div>
