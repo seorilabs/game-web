@@ -165,6 +165,8 @@ def keyboard(browser):
                 break
         k.up('Space')
     assert percent(p) == 100
+    # A final arrow key repeat while releasing Space must not skip the comparison.
+    k.press('ArrowRight')
     expect(p.locator('#compare')).to_be_focused()
     k.press('Enter')
     assert percent(p) == 0
@@ -218,13 +220,15 @@ def interrupt(browser):
 def recovery(browser):
     p = open_game(browser, (1440, 900))
     p.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('denied')}})")
-    blocked = '**/assets/clear-skies/morning.webp'
+    blocked = '**/assets/clear-skies/morning.webp*'
     p.route(blocked, lambda r: r.abort())
     p.route('**/assets/clear-skies/*.wav', lambda r: r.abort())
     p.reload()
     expect(p.locator('#retry')).to_be_visible()
     p.locator('#language').click()
     expect(p.locator('#hint')).to_contain_text('풍경')
+    p.locator('#retry').click()
+    expect(p.locator('#retry')).to_be_visible()
     p.unroute(blocked)
     p.locator('#retry').click()
     expect(p.locator('#hint')).to_contain_text('새똥')

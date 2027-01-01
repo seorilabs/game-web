@@ -475,9 +475,9 @@ document.addEventListener('keydown',e=>{
  }
  if(g.won){
   // WebKit can skip buttons when tabbing. Keep a way through the result with either keyboard setting.
-  if(document.activeElement===$('#compare')&&(e.key==='ArrowRight'||e.key==='Tab'&&!e.shiftKey)){
+  if(document.activeElement===$('#compare')&&e.key==='Tab'&&!e.shiftKey){
    e.preventDefault();$('#next').focus({preventScroll:true});
-  }else if(document.activeElement===$('#next')&&(e.key==='ArrowLeft'||e.key==='Tab'&&e.shiftKey)){
+  }else if(document.activeElement===$('#next')&&e.key==='Tab'&&e.shiftKey){
    e.preventDefault();$('#compare').focus({preventScroll:true});
   }
   return;
@@ -532,10 +532,14 @@ function translate(){
  $('#compare').textContent=before?t('청소 후 보기','Show after'):t('청소 전 보기','Show before');
  hintUntil=0;updateHint();
 }
+let attempt=0;
 function loadScene(){
  $('#retry').hidden=true;
- hint(t('항구를 불러와요…','Loading the harbor…'));
- art.src=asset('morning.webp');
+ translate();
+ // WebKit can reuse a failed request for the same image URL.
+ const url=asset('morning.webp');
+ art.src=attempt ? url+'?retry='+attempt : url;
+ attempt++;
 }
 art.onerror=()=>{$('#retry').hidden=false;translate()};
 art.onload=()=>{
