@@ -152,6 +152,14 @@ def counting(browser, new):
     p.close()
 
 
+# The home-card check can be scoped to the game being added. The default run stays unchanged.
+checks = (addresses, pages, switching, counting)
+if sys.argv[1:2] == ['--game']:
+    if len(sys.argv) != 3 or sys.argv[2] not in GAMES:
+        raise SystemExit('Expected --game followed by a game directory name')
+    GAMES = [sys.argv[2]]
+    checks = (pages,)
+
 with sync_playwright() as w:
     for engine in (w.chromium, w.webkit):
         # A 3D game needs the graphics chip that a headless Chromium on a Mac leaves off by default.
@@ -164,7 +172,7 @@ with sync_playwright() as w:
             p.on('pageerror', lambda e: errors.append(str(e)))
             return p
 
-        for check in (addresses, pages, switching, counting):
+        for check in checks:
             check(browser, new)
             assert not errors, (engine.name, check.__name__, errors)
             print(engine.name, check.__name__, 'ok')
