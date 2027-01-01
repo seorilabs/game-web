@@ -1,4 +1,4 @@
-"""Twenty games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Twenty-one games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge','glade-sixes')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -52,7 +52,8 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'brook-cairns':('188 moves','188번 옮김'),'life-ladder':('38,888 pts','38,888점'),
   'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더'),
   'leaf-heap':('2,962 pts · 54 left','2,962점 · 남은 잎 54'),
-  'acorn-nudge':('Yard 5/5 · 888 total','마당 5/5 · 모두 888번')}
+  'acorn-nudge':('Yard 5/5 · 888 total','마당 5/5 · 모두 888번'),
+  'glade-sixes':('20 empty','빈칸 20')}
 
 
 def still(browser,name):
@@ -293,7 +294,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all twenty games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all twenty-one games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -2634,6 +2635,203 @@ def nudge(browser,name):
     p.close()
     print(name,'PASS acorn nudge first tap, far spot, push, undo, arrows, start over, keys, language, five yards, win, new round, record and blocked storage',flush=True)
 
+
+def sow(given):
+    """The one way to finish a glade board, by plain search."""
+    cells=list(given)
+    def fits(at,v):
+        r,c=divmod(at,6)
+        b0,c0=r//2*2,c//3*3
+        return all(cells[r*6+k]!=v and cells[k*6+c]!=v and cells[(b0+k//3)*6+c0+k%3]!=v for k in range(6))
+    def go():
+        if 0 not in cells:
+            return True
+        at=cells.index(0)
+        for v in range(1,7):
+            if fits(at,v):
+                cells[at]=v
+                if go():
+                    return True
+                cells[at]=0
+        return False
+    assert go()
+    return cells
+
+
+def glade(browser,name):
+    # A paused page clock makes the timer exact.
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.clock.install(time=1_000_000)
+    p.clock.pause_at(1_000_500)
+    tab=p.locator
+    spot=lambda n:tab('#mini-board [data-pick="'+str(n)+'"]')
+    field=lambda:tab('#mini-board .glade')
+    cells=lambda:[int(c) for c in field().get_attribute('data-cells')]
+    clock=lambda:tab('.glade-clock b').inner_text()
+    p.goto(BASE+'/play/glade-sixes/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board .spot')).to_have_count(36)
+    given=[int(c) for c in field().get_attribute('data-given')]
+    answer=sow(given)
+    expect(tab('#score')).to_contain_text('빈칸 20')
+    expect(tab('#help')).to_contain_text('시작')
+    expect(tab('#mini-board .seed')).to_have_count(0)
+    p.clock.run_for(3000)
+    assert clock()=='0:00','nothing moves before the first input'
+    # Spots are at least 44px on a phone, and the help under the board starts on screen.
+    box=spot(0).bounding_box()
+    assert box['width']>=44 and abs(box['width']-box['height'])<2,box
+    box=tab('[data-pick="101"]').bounding_box()
+    assert box['height']>=44,box
+    help_box=tab('#help').bounding_box()
+    assert help_box['y']+help_box['height']<=844,help_box
+    capture(p,name+'-glade-ready')
+    # The first tap only uncovers the seeds and starts the clock.
+    # An empty spot in a row that has a given seed.
+    blank=next(i for i in range(36) if not given[i] and any(given[i//6*6:i//6*6+6]))
+    spot(blank).tap()
+    expect(tab('#mini-board .seed.fixed')).to_have_count(16)
+    assert cells()==given
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    p.clock.run_for(2100)
+    running=clock()
+    assert running in ('0:01','0:02','0:03'),running
+    # A seed that repeats in its row is marked in both spots and explained.
+    row=blank//6
+    twin=next(i for i in range(row*6,row*6+6) if given[i])
+    # The same seed may also sit in the column or the bed: every spot that holds it there is marked too.
+    rivals={i for i in range(36) if given[i]==given[twin] and (i//6==row or i%6==blank%6 or (i//12,i%6//3)==(blank//12,blank%6//3))}
+    tab('[data-pick="'+str(100+given[twin])+'"]').tap()
+    expect(tab('#mini-board .clash')).to_have_count(1+len(rivals))
+    expect(tab('#help')).to_contain_text('가로줄')
+    # Erase, then a given spot cannot change.
+    tab('[data-pick="100"]').tap()
+    expect(tab('#mini-board .clash')).to_have_count(0)
+    spot(twin).tap()
+    tab('[data-pick="101"]').tap()
+    expect(tab('#help')).to_contain_text('바꿀 수 없어요')
+    assert cells()==given
+    # Pause with P: the clock stays and the board is covered.
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    paused=clock()
+    p.clock.run_for(5000)
+    assert clock()==paused,'paused time stays'
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('20 empty')
+    tab('[data-act="resume"]:visible').first.click()
+    tab('#language').click()
+    # Keyboard: arrows walk the spots, held arrows move once, digits plant.
+    spot(0).focus()
+    plan=[i for i in range(36) if not given[i]]
+    for at in plan[:10]:
+        here=int(field().get_attribute('data-cursor'))
+        while here!=at:
+            key='ArrowUp' if at//6<here//6 else 'ArrowDown' if at//6>here//6 else 'ArrowLeft' if at%6<here%6 else 'ArrowRight'
+            p.keyboard.press(key)
+            expect(field()).not_to_have_attribute('data-cursor',str(here))
+            here=int(field().get_attribute('data-cursor'))
+        assert p.evaluate('document.activeElement.dataset.pick')==str(at)
+        p.keyboard.press('Digit'+str(answer[at]))
+    expect(tab('#score')).to_contain_text('빈칸 10')
+    start=int(field().get_attribute('data-cursor'))
+    side='ArrowLeft' if start%6 else 'ArrowRight'
+    for _ in range(3):
+        p.keyboard.down(side)
+    p.keyboard.up(side)
+    expect(field()).to_have_attribute('data-cursor',str(start-1 if start%6 else start+1))
+    # Touch for the rest; a quick second tap on the last seed does not press the result dialog.
+    for at in plan[10:-1]:
+        spot(at).tap()
+        tab('[data-pick="'+str(100+answer[at])+'"]').tap()
+    expect(tab('#score')).to_contain_text('빈칸 1')
+    p.clock.run_for(60000)
+    spot(plan[-1]).tap()
+    seed=tab('[data-pick="'+str(100+answer[plan[-1]])+'"]')
+    box=seed.bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    taken=clock()
+    p.touchscreen.tap(x,y)
+    p.clock.run_for(250)
+    p.touchscreen.tap(x,y)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/glade-sixes/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text(taken)
+    assert cells()==answer
+    capture(p,name+'-glade-result')
+    p.clock.run_for(700)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    assert not tab('#controls').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('빈칸 20')
+    expect(tab('#best')).to_contain_text(taken)
+    assert clock()=='0:00'
+    p.reload()
+    expect(tab('#best')).to_contain_text(taken)
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('Best '+taken)
+    tab('#language').click()
+    # Space starts too, and keyboard focus stays on the chosen spot after a pause.
+    tab('#mini-board').focus()
+    p.keyboard.press('Space')
+    expect(tab('[data-act="pause"]:visible')).to_have_count(1)
+    spot(3).focus()
+    p.keyboard.press('p')
+    tab('#pause').wait_for()
+    p.keyboard.press('p')
+    assert p.evaluate('document.activeElement.dataset.pick')=='3'
+    # A narrow screen with large text still fits.
+    p.set_viewport_size({'width':320,'height':568})
+    p.evaluate("document.documentElement.style.fontSize='21px'")
+    layout(p)
+    p.evaluate("document.documentElement.style.fontSize=''")
+    # A blocked store still lets the round run.
+    p.set_viewport_size({'width':390,'height':844})
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    spot(0).tap()
+    expect(tab('#mini-board .seed.fixed')).to_have_count(16)
+    # High contrast keeps every spot outlined, given spots apart, and the picked spot visible on a repeat (review 2).
+    p.emulate_media(forced_colors='active')
+    style=lambda n,prop:spot(n).evaluate('(e,prop)=>getComputedStyle(e)[prop]',prop)
+    fixed=next(i for i in range(36) if int(field().get_attribute('data-given')[i]))
+    empty_at=next(i for i in range(36) if not int(field().get_attribute('data-cells')[i]))
+    assert style(empty_at,'borderTopStyle')=='solid' and style(empty_at,'borderTopWidth')!='0px'
+    assert style(fixed,'borderTopStyle')!=style(empty_at,'borderTopStyle') or style(fixed,'borderTopWidth')!=style(empty_at,'borderTopWidth')
+    row_of=empty_at//6
+    twin_at=next((i for i in range(row_of*6,row_of*6+6) if int(field().get_attribute('data-cells')[i])),None)
+    if twin_at is not None:
+        spot(empty_at).tap()
+        tab('[data-pick="'+str(100+int(field().get_attribute('data-cells')[twin_at]))+'"]').tap()
+        expect(spot(empty_at)).to_have_class(re.compile('clash'))
+        assert style(empty_at,'outlineStyle')=='solid' and style(empty_at,'borderTopStyle')=='dashed'
+        tab('[data-pick="100"]').tap()
+    p.emulate_media(forced_colors='none')
+    # On desktops the start button and the help under the board are on the first screen (review 1).
+    for size in ({'width':1280,'height':720},{'width':1366,'height':768},{'width':1440,'height':900}):
+        p.set_viewport_size(size)
+        p.reload()
+        for element in ['#controls','#help']:
+            box=tab(element).bounding_box()
+            assert box['y']+box['height']<=size['height'],(size,element,box)
+    # On a short landscape screen the board, its seeds and the controls fit.
+    p.set_viewport_size({'width':844,'height':390})
+    p.reload()
+    for element in ['#mini-board','#controls']:
+        box=tab(element).bounding_box()
+        assert box['y']+box['height']<=390,(element,box)
+    assert not errors,errors
+    p.close()
+    print(name,'PASS glade sixes first tap, clash, erase, fixed spots, pause, language, keys, touch, win, new round, record and blocked storage',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -2655,5 +2853,6 @@ if __name__=='__main__':
                 tally(browser,engine.name)
                 leaf(browser,engine.name)
                 nudge(browser,engine.name)
+                glade(browser,engine.name)
             finally:
                 browser.close()
