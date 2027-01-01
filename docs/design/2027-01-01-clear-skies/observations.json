@@ -1,0 +1,59 @@
+[
+  {
+    "id": "obs-clear-skies-1",
+    "game": "PowerWash Simulator",
+    "developer": "FuturLab",
+    "genre": "simulation",
+    "platform": "pc",
+    "observedAt": "2027-01-01",
+    "source": {
+      "type": "store-screenshot",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1290000/ss_8782c713c59761ebaacabb214672655a1599ce79.600x338.jpg?t=1795772985"
+    },
+    "scene": "gameplay",
+    "topic": "hud-layers",
+    "observation": "차체의 물줄기를 가운데, 진행률을 왼쪽 위, 장비를 왼쪽 아래에 둔다.",
+    "measurementMethod": "static-visual",
+    "measurements": {
+      "visibleToolSlots": 2
+    }
+  },
+  {
+    "id": "obs-clear-skies-2",
+    "game": "Fresh Start Cleaning Simulator",
+    "developer": "Chicken Launcher",
+    "genre": "simulation",
+    "platform": "pc",
+    "observedAt": "2027-01-01",
+    "source": {
+      "type": "store-screenshot",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1856030/ss_7e71fad464a0725e5835bcab4db1a202963a4d02.600x338.jpg?t=1792436231"
+    },
+    "scene": "gameplay",
+    "topic": "hud-layers",
+    "observation": "중앙의 다리와 오른쪽 아래 도구가 눈에 띄고 수치가 보이지 않는다.",
+    "measurementMethod": "static-visual",
+    "measurements": {
+      "visibleToolSlots": 0
+    }
+  },
+  {
+    "id": "obs-clear-skies-3",
+    "game": "SqueeGee: Window Cleaning Simulator",
+    "developer": "Thrilling Cleans",
+    "genre": "simulation",
+    "platform": "pc",
+    "observedAt": "2027-01-01",
+    "source": {
+      "type": "store-screenshot",
+      "url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5424560/9ab79ae1844aaa4db5d03cc005021b1426ae825e/ss_9ab79ae1844aaa4db5d03cc005021b1426ae825e.600x338.jpg?t=1796758996"
+    },
+    "scene": "gameplay",
+    "topic": "hud-layers",
+    "observation": "좌측 세로 도구, 모서리의 수치, 중앙에 반쯤 지운 자국이 보인다.",
+    "measurementMethod": "static-visual",
+    "measurements": {
+      "visibleToolSlots": 5
+    }
+  }
+]

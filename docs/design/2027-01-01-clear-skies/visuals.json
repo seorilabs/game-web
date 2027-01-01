@@ -1,0 +1,23 @@
+{
+  "tool": "Codex built-in gpt-image-2",
+  "date": "2027-01-01",
+  "role": "선택용 시안 v1, 배경",
+  "canvas": "1122 × 1402",
+  "postprocess": "cwebp 1.6.0 -q 91",
+  "assets": [
+    {
+      "file": "concepts/images/morning.webp",
+      "source": "exec-5ca195d7-d150-4ed0-915a-2fb198b39e94.png",
+      "prompt": "An original, exceptionally charming painted background plate for a cozy hand-illustrated game. Portrait 4:5 framing, full bleed, A SUNLIT LITTLE SEASIDE TOWN. The view itself ONLY, as if looking OUT toward the sea along a small harbor in the early morning from a hill a few floors above sea level. A breathing open expanse of vivid turquoise water in the center connects to a deep ultramarine horizon just below the halfway line. A little terracotta red-roofed cream lighthouse with a red stripe on a rocky point roughly 40% from the left in the middle distance is the clear focal point. Puffy soft windswept cream cloud banks in a radiant robin egg blue sky with big areas of open blue. A small sailboat with warm ivory sails on sparkling translucent water in the bottom middle. A few ochre and ivory cottages with terracotta tile roofs and teal shutters cascading down the hillside at lower right, a few big pink bougainvillea blooms and blue-green leafy branches just at the bottom left. Delightful, airy illustrative gouache brushwork with blocky painted shapes, luminous highlights, slightly grainy matte paper, elegant simplified shapes, Mediterranean summer travel poster illustration, wistful joyful vacation, high quality artisanal book cover, sophisticated color harmony. Clear focal clarity even at phone size, not too busy, absolutely crisp, sunny and clear. NO lettering, birds, people, text, typography, title, border, watermark, frame, windowsill, glass, window, overlay, dirt, UI, game objects, or tools. Just the pristine landscape filling the image edge to edge.",
+      "originalHash": "9d4e9dd6c959dead231524ecde2b6d5bb57aafa768772bdb138c49f5e6ceb846",
+      "webHash": "cb5d4da8dae3e3a7996c85d3328901894e5a427a35913e9893582a1b6691416a"
+    },
+    {
+      "file": "concepts/images/night.webp",
+      "source": "exec-bdef5352-623d-4716-9ded-8c0abc41b74f.png",
+      "prompt": "An original, exceptionally beautiful handcrafted miniature night harbor: high quality tactile stop-motion diorama photographed under luminous moonlight. Vertical format 4:5, full bleed, just the scenery, all the way out to the edges. A starry deep ultramarine dusk sky fades through violet to luminous pink peach at the far horizon, a small pale butter crescent moon in the open upper-left. A friendly cylindrical red and cream striped lighthouse with a warm amber lantern sits on a tiny rocky jetty right of center. Its amber beam fans across the middle distance over a sweeping calm sparkling dark teal bay. A very small cozy toy tugboat with a glowing milk yellow cabin and red hull floats a bit below and left of center. A cluster of crooked indigo and terracotta roofed houses with shining golden squares for windows descending towards a tiny dock in lower left corner, little rounded pine trees and rocks framing the bay, golden streak reflections across the water, dreamy little islands layered in distance. This is an open, clear and beautiful view taken from an elevated spot near the harbor, not from space. Meticulously sculpted small rounded painted wooden forms, subtle soft touch material textures with delicate contact shadows and warm cove lighting, crisp lively silhouettes and exquisite detail, soft cinematic bloom only at light sources. Rich jewel colors like a luminous bedtime story. No borders or vignette. NO text, logos, lettering, birds, people, interior, window frame, glass, windowsill, dirt, panels, UI, overlays, tools, props or stand under the model. ONLY the pristine moonlit landscape itself filling the picture.",
+      "originalHash": "3af89cbfc55ae062d9927de199558d5d2610afa882d57029844b026a20c8f6df",
+      "webHash": "a06ff3a983953bf0f05a98ad51c4fbab2dec5a24e62d1bf39dbb09bc691d85e6"
+    }
+  ]
+}
