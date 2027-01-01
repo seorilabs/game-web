@@ -2,6 +2,14 @@
 
 [엄마한테 가자](https://game.seorilabs.com/play/duckling-crossing/)는 UTC 자정마다 세 연못이 열리는 웹 퍼즐이다. 다리의 회전 표시를 눌러 아래 아기 오리부터 위 엄마 오리까지 한 줄로 잇는다. 같은 날짜는 같은 퍼즐을 제공한다. 진행과 기록은 그 브라우저에만 저장한다.
 
+## 창문 너머
+
+[창문 너머](https://game.seorilabs.com/ko/play/clear-skies/)와 [Clear Skies](https://game.seorilabs.com/play/clear-skies/)는 세 가지 배치의 창문을 시간제한 없이 닦는 게임이다. 새똥에는 비누와 물을 모두 뿌려 스펀지로 문지른다. 낙엽은 물로 흘려보내고 먼지는 비누나 물로 적셔 닦는다. 새똥과 낙엽이 모두 사라지고 먼지를 94% 이상 닦으면 청소 전후를 비교하거나 다음 창으로 넘어갈 수 있다.
+
+마우스나 터치로 누르거나 끌어서 청소한다. 키보드로는 숫자 1~3으로 도구를 고르고 방향키로 움직인다. 스페이스를 누른 채 움직이면 이어서 닦는다. 이 게임은 현재 브라우저에 음소거 여부만 저장한다. 저장 키는 `seori:clear-skies:v1`이다.
+
+검수할 때는 `node --test tests/clear-skies.test.mjs tests/build.test.mjs`를 실행한다. 빌드한 사이트를 띄우고 같은 `GAME_ORIGIN`에서 공용 Playwright로 `tests/clear_skies_browser.py`와 `tests/site_browser.py`를 실행한다.
+
 ## 미니게임
 
 [미니게임 목록](https://game.seorilabs.com/#games)에서 날짜 제한 없이 시작한다. 스무 게임은 각각 별도 주소가 있다. 첫 조작 전까지 움직이지 않고, 액션 게임은 P 키로 멈추거나 다시 시작할 수 있다. 새로고침하면 새 판이 시작된다. 각 게임의 최고 기록과 소리 설정은 현재 브라우저에 저장한다.
