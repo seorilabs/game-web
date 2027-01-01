@@ -90,7 +90,7 @@ export const STAGES = [
     nameEn: 'Tempest Crown',
     descKo: '거센 돌풍이 부는 다층 공중 성채. 정예 챔피언과의 최종 결전.',
     descEn: 'Multi-tiered floating citadel in fierce gusts. Final showdown against the Champion.',
-    windMax: 25,
+    windMax: 20, // Zephyr's wind-riding shell cannot reach across into anything stronger
     spawns: [215, 1185],
     enemyTankId: 'zephyr',
     enemyHp: 1300,

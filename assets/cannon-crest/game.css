@@ -308,7 +308,8 @@ button { border: 0; background: none; padding: 0; user-select: none; -webkit-use
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   font-size: clamp(0.72rem, 0.78rem, 0.95rem);
   font-weight: 800;
   color: var(--muted);
@@ -332,6 +333,19 @@ button { border: 0; background: none; padding: 0; user-select: none; -webkit-use
   width: 0%;
   background: linear-gradient(90deg, #22c55e 0%, #eab308 55%, #ef4444 100%);
 }
+/* Power range that reaches the rival at the current angle and wind */
+#range-bands i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(94, 234, 212, 0.34);
+  border: 2px solid #5eead4;
+  border-radius: 5px;
+  pointer-events: none;
+}
+#range-bands.on-target i { background: rgba(94, 234, 212, 0.72); border-color: #ffffff; }
+#range-read { color: #0b6e62; }
+#range-read.none { color: #a8321c; }
 .power-track .tick {
   position: absolute;
   top: 0;

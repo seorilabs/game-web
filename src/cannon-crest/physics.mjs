@@ -145,21 +145,3 @@ export function estimateTerrainNormal(terrain, x, y) {
   if (len < 0.001) return { nx: 0, ny: -1 }
   return { nx: nx / len, ny: ny / len }
 }
-
-// Short barrel preview dots (shows initial ~16% of arc without spoiling landing spot).
-export function computeAimPreview(tank, angleDeg, power, wind, weapon, steps = 9) {
-  const previewPower = Math.max(0.35, power || 0.62)
-  const v = launchVector(tank, angleDeg, previewPower, weapon)
-  const windAx = wind * WIND_ACCEL * (weapon.windFactor ?? 1.0)
-  const pts = []
-  let px = v.x, py = v.y, vx = v.vx, vy = v.vy
-  const stepDt = 0.042
-  for (let i = 1; i <= steps; i++) {
-    vx += windAx * stepDt
-    vy += GRAVITY * stepDt
-    px += vx * stepDt
-    py += vy * stepDt
-    pts.push({ x: px, y: py, t: i / steps })
-  }
-  return pts
-}

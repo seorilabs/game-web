@@ -2,11 +2,11 @@
 // incremental destructible terrain canvas, wind-driven clouds, particles, and camera follow.
 import {WORLD_W, WORLD_H} from './terrain.mjs'
 import {TANKS} from './tanks.mjs'
-import {computeAimPreview} from './physics.mjs'
 
 const SPRITE_SHEET = '/assets/cannon-crest/tanks.webp'
 const CELL_W = 340
 const CELL_H = 204
+const SUBSOIL_DEPTH = 1000 // a stepped-back camera on a tall phone sees this far below the map
 const TANK_INDEX = Object.fromEntries(TANKS.map((tk, i) => [tk.id, i]))
 
 export function createRenderer(canvas) {
@@ -74,6 +74,14 @@ export function createRenderer(canvas) {
       canvas.height = ph
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
+
+  // While charging with the guide on, step back far enough to see both tanks and the landing zone
+  function aimFrame(match) {
+    const xs = match.tanks.map(t => t.x)
+    const left = Math.max(0, Math.min(...xs) - 120)
+    const right = Math.min(WORLD_W, Math.max(...xs) + 120)
+    return { x: (left + right) / 2, scale: Math.min(cam.viewW / (right - left), (cam.viewH / WORLD_H) * 0.98) }
   }
 
   function computeScale(isBackdrop = false) {
@@ -278,8 +286,9 @@ export function createRenderer(canvas) {
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 38)
   }
 
-  function updateCamera(match, dt, reducedMotion = false, isBackdrop = false) {
-    const targetScale = computeScale(isBackdrop)
+  function updateCamera(match, dt, reducedMotion = false, isBackdrop = false, aimWide = false) {
+    const frame = aimWide && !cam.manual && !cam.scoutMode ? aimFrame(match) : null
+    const targetScale = frame ? Math.min(computeScale(), frame.scale) : computeScale(isBackdrop)
     cam.scale += (targetScale - cam.scale) * Math.min(1, dt * 10)
 
     // Smooth swipe momentum after releasing drag (strictly disabled under reducedMotion)
@@ -301,8 +310,8 @@ export function createRenderer(canvas) {
     const finalHalfW = (cam.viewW * 0.5) / targetScale
     const finalHalfH = (cam.viewH * 0.5) / targetScale
 
-    let tx = match.cameraFocus.x
-    let ty = match.cameraFocus.y
+    let tx = frame ? frame.x : match.cameraFocus.x
+    let ty = frame ? WORLD_H * 0.5 : match.cameraFocus.y
 
     if (isBackdrop || cam.scoutMode) {
       tx = WORLD_W * 0.5
@@ -451,7 +460,7 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.roundRect(-5, -37, 10, 4, 2); ctx.fill(); ctx.stroke()
   }
 
-  function drawTank(match, tank, isActive, chargingPower, showGuide, lang, tSec, isBackdrop = false) {
+  function drawTank(match, tank, isActive, lang, tSec, isBackdrop = false) {
     if (!tank.alive) return
     ctx.save()
     ctx.translate(tank.x, tank.y)
@@ -513,7 +522,7 @@ export function createRenderer(canvas) {
 
     // Local protractor + aiming dots when this tank is actively aiming (human turn)
     if (!isBackdrop && isActive && match.phase === 'aim' && !tank.falling && (match.mode === 'versus' || tank.teamIndex === 0)) {
-      drawAimOverlay(match, tank, chargingPower, showGuide)
+      drawAimOverlay(tank)
     }
 
     if (isBackdrop) return
@@ -544,7 +553,7 @@ export function createRenderer(canvas) {
     ctx.restore()
   }
 
-  function drawAimOverlay(match, tank, chargingPower, showGuide) {
+  function drawAimOverlay(tank) {
     const r = 52
     const localPx = (tank.spec.barrel?.pivotX ?? 11) * tank.facing
     const localPy = tank.spec.barrel?.pivotY ?? -30
@@ -590,29 +599,50 @@ export function createRenderer(canvas) {
     ctx.lineTo(Math.cos(curRad) * (r + 7), Math.sin(curRad) * (r + 7))
     ctx.stroke()
     ctx.restore()
+  }
 
-    // Short predictive aiming dots (curved by current wind!)
-    if (showGuide) {
-      const wpn = tank.spec.weapons[tank.weaponIndex]
-      const pwr = chargingPower > 0 ? chargingPower : (tank.lastPower || 0.62)
-      const pts = computeAimPreview(tank, tank.angle, pwr, match.wind, wpn, chargingPower > 0 ? 11 : 8)
-      ctx.save()
-      for (const pt of pts) {
-        const alpha = Math.max(0.18, 1 - pt.t * 0.82)
-        const dotR = Math.max(2.3, 5.2 - pt.t * 2.8)
-        ctx.fillStyle = match.armed.teleport
-          ? `rgba(56, 248, 255, ${alpha})`
-          : chargingPower > 0
-            ? `rgba(255, 196, 61, ${alpha})`
-            : `rgba(255, 252, 234, ${alpha})`
-        ctx.strokeStyle = `rgba(22, 42, 54, ${alpha * 0.72})`
-        ctx.lineWidth = 1.6
-        ctx.beginPath()
-        ctx.arc(pt.x, pt.y, dotR, 0, Math.PI * 2)
-        ctx.fill(); ctx.stroke()
-      }
-      ctx.restore()
+  // Predicted arc and landing zone. Sizes are divided by the camera scale to stay readable when zoomed out.
+  function drawGuide(guide, charging, label) {
+    const px = 1 / cam.scale
+    const toneOf = hit => (hit ? '94, 234, 212' : charging ? '255, 196, 61' : '255, 252, 234')
+    ctx.save()
+    ctx.lineWidth = 1.4 * px
+    guide.points.forEach((pt, i) => {
+      const t = i / guide.points.length
+      ctx.fillStyle = `rgba(${toneOf(guide.onTarget)}, ${0.95 - t * 0.35})`
+      ctx.strokeStyle = `rgba(22, 42, 54, ${0.7 - t * 0.3})`
+      ctx.beginPath()
+      ctx.arc(pt.x, pt.y, (3.8 - t * 1.4) * px, 0, Math.PI * 2)
+      ctx.fill(); ctx.stroke()
+    })
+    // The first zone carries the label, so it is drawn last and stays on top
+    for (let i = guide.zones.length - 1; i >= 0; i--) {
+      const zone = guide.zones[i]
+      const tone = toneOf(zone.hit)
+      const rx = Math.max(zone.r, 15 * px)
+      const ry = rx * 0.42
+      ctx.beginPath()
+      ctx.ellipse(zone.x, zone.y, rx, ry, 0, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(${tone}, 0.34)`
+      ctx.fill()
+      ctx.lineWidth = 4.5 * px
+      ctx.strokeStyle = 'rgba(22, 42, 54, 0.62)'
+      ctx.stroke()
+      ctx.lineWidth = 2.4 * px
+      ctx.setLineDash([7 * px, 5 * px])
+      ctx.strokeStyle = `rgb(${tone})`
+      ctx.stroke()
+      ctx.setLineDash([])
+      if (i > 0 || !label) continue
+      ctx.font = `800 ${12 * px}px "Apple SD Gothic Neo", system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.lineWidth = 3.5 * px
+      ctx.strokeStyle = 'rgba(22, 42, 54, 0.9)'
+      ctx.strokeText(label, zone.x, zone.y + ry + 16 * px)
+      ctx.fillStyle = `rgb(${tone})`
+      ctx.fillText(label, zone.x, zone.y + ry + 16 * px)
     }
+    ctx.restore()
   }
 
   function drawProjectiles(match) {
@@ -733,10 +763,10 @@ export function createRenderer(canvas) {
   }
 
   function render(match, opts = {}) {
-    const { dt = 1 / 60, chargingPower = 0, showGuide = true, lang = 'ko', words, tSec = 0, isBackdrop = false, reducedMotion = false } = opts
+    const { dt = 1 / 60, guide = null, charging = false, lang = 'ko', words, tSec = 0, isBackdrop = false, reducedMotion = false } = opts
     syncTerrain(match)
     updateEffects(dt, match.wind)
-    updateCamera(match, dt, reducedMotion, isBackdrop)
+    updateCamera(match, dt, reducedMotion, isBackdrop, charging && Boolean(guide))
 
     const vw = cam.viewW, vh = cam.viewH
     const st = match.stage
@@ -794,7 +824,7 @@ export function createRenderer(canvas) {
       ctx.lineWidth = 2.2
       ctx.lineCap = 'round'
       const dir = match.wind > 0 ? 1 : -1
-      const scaleLen = 0.65 + Math.abs(match.wind) / 25
+      const scaleLen = 0.65 + Math.abs(match.wind) / 20
       for (const s of windStreaks) {
         const len = s.len * scaleLen * dir
         ctx.beginPath()
@@ -811,13 +841,13 @@ export function createRenderer(canvas) {
       sg.addColorStop(0, st.rock[2])
       sg.addColorStop(1, '#261712')
       ctx.fillStyle = sg
-      ctx.fillRect(x0, WORLD_H - 4, w, 460)
+      ctx.fillRect(x0, WORLD_H - 4, w, SUBSOIL_DEPTH)
       // Continue gentle horizontal strata ribbons at natural 1:1 scale
       ctx.save()
       ctx.beginPath()
-      ctx.rect(x0, WORLD_H - 2, w, 460)
+      ctx.rect(x0, WORLD_H - 2, w, SUBSOIL_DEPTH)
       ctx.clip()
-      for (let sy = WORLD_H + 14; sy < WORLD_H + 440; sy += 38) {
+      for (let sy = WORLD_H + 14; sy < WORLD_H + SUBSOIL_DEPTH; sy += 38) {
         ctx.fillStyle = 'rgba(255, 222, 180, 0.055)'
         ctx.beginPath()
         ctx.moveTo(x0, sy)
@@ -880,8 +910,9 @@ export function createRenderer(canvas) {
 
     // Tanks
     for (let i = 0; i < match.tanks.length; i++) {
-      drawTank(match, match.tanks[i], i === match.activeIndex, chargingPower, showGuide, lang, tSec, isBackdrop)
+      drawTank(match, match.tanks[i], i === match.activeIndex, lang, tSec, isBackdrop)
     }
+    if (guide) drawGuide(guide, charging, words?.impactZone[lang])
 
     // Projectiles & explosions
     drawProjectiles(match)
@@ -904,7 +935,7 @@ export function createRenderer(canvas) {
   }
 
   // Real-time Fortress-style minimap showing destructible terrain, both tanks, shells, and camera frame.
-  function renderMinimap(miniCanvas, match, tSec = 0) {
+  function renderMinimap(miniCanvas, match, tSec = 0, guide = null) {
     if (!miniCanvas) return
     const mctx = miniCanvas.getContext('2d')
     const mw = miniCanvas.width, mh = miniCanvas.height
@@ -920,6 +951,21 @@ export function createRenderer(canvas) {
 
     // Live destructible terrain snapshot (craters update immediately!)
     mctx.drawImage(terrainCanvas, 0, 0, WORLD_W, WORLD_H, 0, 0, mw, mh)
+
+    // Predicted arc and landing zone, visible even when the rival is off screen
+    if (guide) {
+      const arc = new Path2D()
+      guide.points.forEach((pt, i) => (i ? arc.lineTo(pt.x * sx, pt.y * sy) : arc.moveTo(pt.x * sx, pt.y * sy)))
+      for (const zone of guide.zones) {
+        arc.moveTo(zone.x * sx + 15, zone.y * sy)
+        arc.ellipse(zone.x * sx, zone.y * sy, 15, 8, 0, 0, Math.PI * 2)
+      }
+      for (const [color, width] of [['rgba(22, 42, 54, 0.8)', 5.5], [guide.onTarget ? '#5eead4' : '#ffc43d', 2.5]]) {
+        mctx.strokeStyle = color
+        mctx.lineWidth = width
+        mctx.stroke(arc)
+      }
+    }
 
     // Flying projectiles
     for (const p of match.projectiles) {
