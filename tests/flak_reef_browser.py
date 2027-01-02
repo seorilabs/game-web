@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -14,7 +15,6 @@ SHOTS = os.getenv('QA_SHOTS')
 KEY = 'seori:flak-reef:v1'
 GAME = '/play/flak-reef/'
 HANGUL = re.compile('[가-힣]')
-ALL = ['ray', 'needle', 'jelly', 'polyp', 'shell', 'squid', 'eel', 'lantern', 'whale']
 
 
 class Player:
@@ -34,8 +34,8 @@ class Player:
               const put=(kind,x,y,level=1,spec=null)=>{const had=s.crystals;s.crystals=1e6;const t=R.build(s,kind,x,y);s.crystals=had;if(!t)throw Error([kind,x,y]);s.jobs=s.jobs.filter(j=>j.id!==t.id);for(const r of s.robots)r.job=null;Object.assign(t,{ready:true,level,spec});R.refresh(s)}
               if(run)new Function('R','s','put',run)(R,s,put)
               const packed=run===null?null:R.pack(s);if(packed&&!R.unpack(JSON.parse(JSON.stringify(packed))))throw Error('bad run')
-              localStorage.setItem(key,JSON.stringify({v:1,prefs:{sound:true,volume:60,motion:true,timed:true,...data.prefs},best:data.best??{},seen:data.seen??[],run:packed}))
-            }""", [KEY, run, {'seen': ALL, **data}])
+              localStorage.setItem(key,JSON.stringify({v:1,prefs:{sound:true,volume:60,motion:true,timed:true,...data.prefs},best:data.best??{},run:packed,past:packed?[packed]:[]}))
+            }""", [KEY, run, data])
         self.page.goto(ORIGIN+self.base+GAME)
         expect(self.at('#begin')).to_be_enabled()
         return self
@@ -44,6 +44,8 @@ class Player:
         return self.page.locator(selector)
 
     def press(self, selector):
+        if self.touch:
+            self.page.wait_for_timeout(380)  # The panel ignores a finger for a moment after it has changed.
         self.at(selector).tap() if self.touch else self.at(selector).click()
 
     def plate(self, x, y):
@@ -81,28 +83,28 @@ def first_wave(new):
     expect(p.at('#resume')).to_be_hidden()
     p.snap('title')
     p.press('#begin')
-    expect(p.at('#notice')).to_contain_text('Skyray')
+    expect(p.at('#info')).to_contain_text('Pick a turret')
     assert p.number('#crystals') == 220
+    p.deck(9, 2)
+    expect(p.at('#notice')).to_contain_text('Pick a turret first')
     expect(p.at('#shop button:disabled')).to_have_count(4)
     p.press('[data-kind=gun]')
     expect(p.at('#info')).to_contain_text('Fast and cheap')
     for x in (5, 6, 7):
         p.deck(x, 2)
     assert p.number('#crystals') == 70
-    p.deck(5, 2)
-    expect(p.at('#notice')).to_contain_text('already')
     p.deck(5, 1)
     expect(p.at('#notice')).to_contain_text('empty deck plates')
-    p.page.keyboard.press('Escape')
     p.deck(7, 2)
     expect(p.at('#info')).to_contain_text('building')
+    expect(p.at('#shop [aria-pressed=true]')).to_have_count(0)
     p.press('[data-do=sell]')
     assert p.number('#crystals') == 120, 'An order that is not finished is free to cancel'
     p.page.wait_for_function('k=>{const r=JSON.parse(localStorage.getItem(k)).run;return r.turrets.length===2&&r.turrets.every(t=>t.ready)}', arg=KEY)
     p.fast()
     p.press('#launch')
     expect(p.at('#launch')).to_be_disabled()
-    expect(p.at('#left')).to_contain_text('left')
+    expect(p.at('#launch small')).to_contain_text('left')
     p.page.wait_for_timeout(1200)
     p.snap('fight')
     expect(p.at('#wave')).to_have_text('2/30', timeout=30000)
@@ -120,6 +122,7 @@ def touch_build(new):
     stage = p.at('#stage').bounding_box()
     p.press('[data-kind=missile]')
     expect(p.at('[data-do=place]')).to_be_disabled()
+    expect(p.at('[data-do=place]')).to_contain_text('빈칸을 누르세요')
     p.deck(5, 2)
     expect(p.at('[data-do=place]')).to_be_enabled()
     assert p.number('#crystals') == 2000
@@ -136,7 +139,7 @@ def touch_build(new):
     expect(p.at('#info')).to_contain_text('1단계')
     for level in ('2단계', '3단계'):
         p.press('[data-do=up]')
-        expect(p.at('#info')).to_contain_text('강화하는 중')
+        expect(p.at('[data-do=up]')).to_be_disabled()
         expect(p.at('#info')).to_contain_text(level, timeout=12000)
     p.press('[data-do=spec-salvo]')
     expect(p.at('#info')).to_contain_text('삼연장', timeout=12000)
@@ -148,7 +151,7 @@ def touch_build(new):
     gas = p.number('#gas')
     p.press('[data-do=tech-blast]')
     assert p.number('#gas') == gas-4
-    expect(p.at('[data-do=tech-blast]')).to_contain_text('+10%')
+    expect(p.at('[data-do=tech-blast]')).to_contain_text('+15%')
     p.press('[data-do=mine]')
     p.press('[data-do=robot]')
     p.snap('touch-lab')
@@ -187,8 +190,17 @@ def keys_only(new):
     p.page.keyboard.press('t')
     expect(p.at('[data-do=mode]')).to_contain_text('Strongest')
     p.page.keyboard.press('x')
-    assert p.saved()['run']['turrets'].__len__() == 2
-    p.page.keyboard.press('p')
+    expect(p.at('[data-do=sell]')).to_contain_text('again')
+    assert len(p.saved()['run']['turrets']) == 3
+    p.page.wait_for_timeout(300)
+    p.page.keyboard.press('x')
+    assert len(p.saved()['run']['turrets']) == 2
+    # The arrows work right after the mouse, and the letters with a Korean keyboard.
+    p.press('[data-kind=gun]')
+    p.page.keyboard.press('ArrowRight')
+    expect(p.at('#notice')).to_contain_text('Column')
+    p.page.keyboard.press('Escape')
+    p.page.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ㅔ',code:'KeyP',bubbles:true}))")
     expect(p.at('#halt')).to_be_visible()
     p.page.keyboard.press('p')
     p.page.keyboard.press('f')
@@ -211,12 +223,12 @@ def pause_and_resume(new):
     p.press('#launch')
     p.page.wait_for_timeout(500)
     p.press('#pause')
-    left = p.at('#left').inner_text()
+    left = p.at('#launch small').inner_text()
     p.press('[data-kind=gun]')
     p.deck(7, 2)
     assert p.number('#crystals') == 250
     p.page.wait_for_timeout(700)
-    assert p.at('#left').inner_text() == left
+    assert p.at('#launch small').inner_text() == left
     p.page.reload()
     p.press('#resume')
     expect(p.at('#wave')).to_have_text('4/30')
@@ -246,23 +258,91 @@ def pause_and_resume(new):
 
 
 def lost_and_retry(new):
-    p = new(size=(844, 390), touch=True).open("s.wave=4;s.core=1;s.crystals=900;put('gun',0,9)", best={'dawn': {'normal': {'wave': 9, 'stars': 0}}})
+    """A loss goes back to before the money was spent, or further, and nothing is thrown away by one press."""
+    best = {'dawn': {'normal': {'wave': 9, 'stars': 0}}}
+    p = new(size=(844, 390), touch=True).open("s.wave=3;s.core=1;s.crystals=900;put('gun',3,0);put('gun',4,0);put('gun',5,0);put('gun',6,0);put('gun',7,0);put('pulse',5,2);put('pulse',6,2);put('pulse',4,2)", best=best)
     p.press('#resume')
     p.fast()
+    p.press('#launch')
+    expect(p.at('#wave')).to_have_text('5/30', timeout=30000)
+    money = p.number('#crystals')
+    for x, y in ((3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (5, 2), (6, 2), (4, 2)):
+        p.deck(x, y)
+        p.press('[data-do=sell]')
+        p.press('[data-do=sell]')
+    for _ in range(5):
+        p.press('#tabLab') if _ == 0 else None
+        if p.at('[data-do=mine]').is_enabled():
+            p.press('[data-do=mine]')
+    spent = p.number('#crystals')
     p.press('#launch')
     expect(p.at('#panel')).to_be_visible(timeout=30000)
     expect(p.at('#panelTitle')).to_have_text('The refinery is down')
     expect(p.at('.score')).to_contain_text('9')
     p.snap('lost')
-    p.page.keyboard.press('Escape')
+    for _ in range(3):
+        p.page.keyboard.press('Escape')
     expect(p.at('#panel')).to_be_visible()
+    p.press('[data-go=again]')
+    expect(p.at('[data-go=again]')).to_contain_text('Really')
     p.press('[data-go=retry]')
     expect(p.at('#core')).to_have_text('1')
     expect(p.at('#wave')).to_have_text('5/30')
-    assert p.number('#crystals') == 900
-    expect(p.at('#launch')).to_be_enabled()
+    assert p.number('#crystals') == money != spent and len(p.saved()['run']['turrets']) == 8
+    expect(p.at('#launch small')).to_be_empty()
     assert p.saved()['best']['dawn']['normal'] == {'wave': 9, 'stars': 0}
+    for x, y in ((3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (5, 2), (6, 2), (4, 2)):
+        p.deck(x, y)
+        p.press('[data-do=sell]')
+        p.press('[data-do=sell]')
+    p.press('#launch')
+    # The menu cannot open between the loss and its result, and the language button stays.
+    p.page.wait_for_function("()=>document.querySelector('#core').textContent==='0'", timeout=30000)
+    p.page.keyboard.press('Escape')
+    expect(p.at('#panelTitle')).to_have_text('The refinery is down')
+    p.press('[data-go=rewind]')
+    expect(p.at('#wave')).to_have_text('4/30')
+    assert p.number('#crystals') == 900
+    p.press('#menu')
+    expect(p.at('#panel #language')).to_be_visible()
+    p.press('[data-go=leave]')
+    expect(p.at('#langHome #language')).to_be_visible()
     p.context.close()
+
+
+def steady_hands(new):
+    """Fast and double presses: no row moves under the finger, nothing is sold or bought by accident."""
+    for size in [(390, 844), (320, 568), (844, 390)]:
+        p = new(size=size, touch=True, lang='ko').open("s.wave=12;s.crystals=2000;s.gas=40;put('gun',5,2);put('missile',6,2,2);put('pulse',7,2)")
+        p.press('#resume')
+        stage = p.at('#stage').bounding_box()
+        p.deck(5, 2)
+        p.page.wait_for_timeout(400)
+        box = p.at('[data-do=up]').bounding_box()
+        for _ in range(3):
+            p.page.touchscreen.tap(box['x']+box['width']/2, box['y']+box['height']/2)
+            time.sleep(.1)
+        run = p.saved()['run']
+        assert len(run['turrets']) == 3 and len(run['jobs']) == 1 and run['crystals'] == 1955
+        rows = [p.at(f'[data-do={k}]').bounding_box() for k in ('up', 'sell', 'close')]
+        expect(p.at('[data-do=up]')).to_be_enabled(timeout=9000)
+        assert rows == [p.at(f'[data-do={k}]').bounding_box() for k in ('up', 'sell', 'close')]
+        p.press('[data-do=close]')
+        p.deck(6, 2)
+        p.press('[data-do=up]')
+        rows = [p.at(f'[data-do={k}]').bounding_box() for k in ('sell', 'close')]
+        expect(p.at('[data-do=spec-salvo]')).to_be_visible(timeout=9000)
+        assert rows == [p.at(f'[data-do={k}]').bounding_box() for k in ('sell', 'close')], size
+        p.snap(f'steady-{size[0]}')
+        box = p.at('[data-do=close]').bounding_box()
+        for _ in range(2):
+            p.page.touchscreen.tap(box['x']+box['width']/2, box['y']+box['height']/2)
+            time.sleep(.1)
+        expect(p.at('#shop')).to_be_visible()
+        expect(p.at('#shop [aria-pressed=true]')).to_have_count(0)
+        p.press('#tabLab')
+        assert p.at('#stage').bounding_box() == stage, 'The deck never moves'
+        p.context.close()
 
 
 def last_wave(new):
@@ -280,7 +360,7 @@ def last_wave(new):
     expect(p.at('.stars')).to_have_attribute('aria-label', '별 3개')
     p.snap('won')
     saved = p.saved()
-    assert saved['best']['dawn']['normal'] == {'wave': 30, 'stars': 3} and saved['run'] is None
+    assert saved['best']['dawn']['normal'] == {'wave': 30, 'stars': 3} and saved['run']['endless'] and saved['run']['wave'] == 30
     p.press('[data-go=endless]')
     expect(p.at('#wave')).to_have_text('31')
     p.press('#launch')
@@ -292,10 +372,10 @@ def last_wave(new):
 
 
 def languages(new):
-    p = new().open("s.wave=8;s.crystals=500;s.gas=9;put('gun',5,2)", seen=[])
+    p = new().open("s.wave=8;s.crystals=500;s.gas=9;put('gun',5,2)")
     p.press('#resume')
+    expect(p.at('#info')).to_contain_text('Without a radar')
     p.deck(5, 2)
-    expect(p.at('#notice')).to_contain_text('Ghost Squid')
     texts = [p.at('#play').inner_text()]
     p.press('#menu')
     for item in p.at('#panel summary').all():
@@ -339,6 +419,25 @@ def sizes(new):
             p.context.close()
 
 
+def announced(new):
+    """The creatures of every wave fit where they are announced, and the hint is there on every screen.
+    On the lowest one, 568x320, the shop comes first and the hint is below it."""
+    for size in [(320, 568), (360, 740), (390, 844), (844, 390), (568, 320), (1280, 720)]:
+        for lang in ('en', 'ko'):
+            p = new(size=size, lang=lang)
+            for wave in (2, 8, 19, 24, 29):
+                p.open(f"s.wave={wave};s.crystals=900;s.timer=20;put('gun',6,2)")
+                p.press('#resume')
+                expect(p.at('#launch small')).to_contain_text('20')
+                hidden = p.page.evaluate("""()=>{const box=document.querySelector('.herd').getBoundingClientRect(),info=document.querySelector('#info'),out=[]
+                  for(const c of document.querySelectorAll('.herd>span')){const r=c.getBoundingClientRect();if(r.right>box.right+.5||r.bottom>box.bottom+.5||r.bottom>innerHeight)out.push(c.textContent)}
+                  const h=info.querySelector('.hint').getBoundingClientRect(),i=info.getBoundingClientRect();if(innerHeight>350&&(!h.height||h.bottom>i.bottom+.5||h.top<i.top-.5||i.bottom>innerHeight+.5))out.push(['hint',h.height,i.height,i.bottom])
+                  return out}""")
+                assert not hidden, (size, lang, wave, hidden)
+                p.snap(f'herd-{size[0]}-{lang}-{wave}') if wave in (8, 29) else None
+            p.context.close()
+
+
 def trouble(new):
     """No storage, no pictures, less motion and a hidden tab."""
     p = new()
@@ -358,6 +457,31 @@ def trouble(new):
     expect(p.at('#begin')).to_be_disabled()
     p.context.close()
 
+    # A run started before the failure is known can be resumed after a reload, not before.
+    p = new().open("s.wave=3;put('gun',5,2)")
+    p.page.route('**/foe-whale.webp', lambda route: route.abort())
+    p.page.goto(ORIGIN+GAME)
+    expect(p.at('#resume')).to_be_disabled()
+    p.context.close()
+
+    # The deck picture can fail alone: plain plates stand in for it, without a storm of requests.
+    p, asked = new().open("s.wave=3;put('gun',5,2)"), []
+    p.page.route('**/deck-0-*.webp', lambda route: (asked.append(1), route.abort()))
+    p.press('#resume')
+    p.page.wait_for_timeout(1500)
+    assert len(asked) == 1
+    p.snap('plain-deck')
+    p.context.close()
+
+    # A damaged run is announced and the records stay.
+    p = new().open("s.wave=3;put('gun',5,2)", best={'dawn': {'normal': {'wave': 7, 'stars': 0}}})
+    p.page.evaluate("k=>{const d=JSON.parse(localStorage.getItem(k));d.run.turrets[0].level=9;localStorage.setItem(k,JSON.stringify(d))}", KEY)
+    p.page.goto(ORIGIN+GAME)
+    expect(p.at('#warn')).to_contain_text('damaged')
+    expect(p.at('#resume')).to_be_hidden()
+    expect(p.at('[data-map="0"]')).to_contain_text('wave 7')
+    p.context.close()
+
     p = new(reduced_motion='reduce').open("s.wave=2;s.crystals=200;put('gun',5,2)")
     p.press('#resume')
     p.press('#launch')
@@ -366,7 +490,7 @@ def trouble(new):
     p.context.close()
 
 
-JOURNEYS = {f.__name__: f for f in (first_wave, touch_build, keys_only, pause_and_resume, lost_and_retry, last_wave, languages, sizes, trouble)}
+JOURNEYS = {f.__name__: f for f in (first_wave, touch_build, keys_only, pause_and_resume, lost_and_retry, steady_hands, last_wave, languages, sizes, announced, trouble)}
 wanted = sys.argv[1:]
 engines = [a for a in wanted if a in ('chromium', 'webkit')] or ['chromium', 'webkit']
 names = [a for a in wanted if a in JOURNEYS] or list(JOURNEYS)

@@ -69,7 +69,7 @@ test('building needs an open turret, an empty plate and crystals',()=>{
 test('an unfinished order is refunded in full, a finished turret at three quarters',()=>{
   const s=rich(),t=R.build(s,'gun',5,2)
   assert.equal(R.sell(s,t),50);assert.equal(s.crystals,1e5);assert.equal(s.jobs.length,0)
-  const u=built(s,'gun',5,2);assert.ok(R.upgrade(s,u))
+  const u=built(s,'gun',5,2);assert.equal(R.refund(s,u),37);assert.ok(R.upgrade(s,u));assert.equal(R.refund(s,u),45+37,'what the button shows')
   assert.equal(R.sell(s,u),45+37);assert.ok(!s.jobs.length)
   const w=built(s,'gun',5,2,3),gas=s.gas,money=s.crystals;assert.ok(R.upgrade(s,w,'twin'));assert.equal(s.gas,gas-6)
   R.sell(s,w);assert.equal(s.gas,gas);assert.equal(s.crystals,money+37)
@@ -97,11 +97,12 @@ test('ammunition is strong and weak by size, and armor never stops everything',(
 })
 
 test('hidden creatures can only be hit inside a radar, by splash and pierce as well',()=>{
-  const s=rich();for(const [k,x] of [['gun',4],['pulse',5],['rail',6],['missile',7]])built(s,k,x,2)
-  const [squid]=swarm(s,[['squid',near(s,5,1)]]);squid.hp=squid.max=1e6
-  run(s,.6);assert.equal(squid.hp,1e6);assert.ok(!squid.seen)
+  const s=rich();for(const [k,x,spec] of [['gun',4,'pierce'],['pulse',5,'wide'],['rail',6,'harpoon'],['missile',7,'warhead'],['cryo',8,'fog']])built(s,k,x,2,4,spec)
+  const [squid,ray]=swarm(s,[['squid',near(s,5,1)],['ray',near(s,5,1)]]);squid.hp=squid.max=ray.hp=ray.max=1e6
+  run(s,1.5);assert.ok(ray.hp<1e6);assert.equal(squid.hp,1e6,'nor by a blast meant for another');assert.ok(!squid.seen)
+  squid.d=near(s,5,1)
   const radar=built(s,'radar',5,3);run(s,.6);assert.ok(squid.seen&&squid.hp<1e6)
-  R.sell(s,radar);R.step(s);const left=squid.hp;run(s,.5);assert.equal(squid.hp,left)
+  R.sell(s,radar);R.step(s);const left=squid.hp;run(s,.5);assert.equal(squid.hp,left,'not even by a missile on its way')
   built(s,'radar',15,9,4,'watch');run(s,.3);assert.ok(squid.seen,'overwatch sees everywhere')
 })
 
@@ -116,6 +117,12 @@ test('eels shut a turret down until a robot repairs it',()=>{
   const [eel]=swarm(s,[['eel',near(s,5,1)]]);eel.hp=eel.max=1e6;eel.tick=0
   R.step(s);assert.ok(s.turrets[0].off>11);assert.equal(s.jobs[0].act,'fix')
   const hp=eel.hp;run(s,1);assert.equal(eel.hp,hp);eel.tick=99;run(s,4);assert.equal(s.turrets[0].off,0);assert.ok(!s.jobs.length)
+  // An order given meanwhile waits for the repair and is still only one order.
+  const t=s.turrets[0];eel.tick=0;eel.d=near(s,5,1);R.step(s);eel.tick=99;assert.ok(t.off>0)
+  assert.ok(R.upgrade(s,t));const money=s.crystals;for(let i=0;i<4;i++)assert.ok(!R.upgrade(s,t));assert.equal(s.crystals,money)
+  run(s,9);assert.deepEqual([t.off,t.level,s.jobs.length],[0,2,0])
+  const q=rich(),gun=built(q,'gun',5,2),radar=built(q,'radar',6,2),lifted=gun.st.dmg,[e]=swarm(q,[['eel',near(q,7,1)]]);e.hp=e.max=1e6;e.tick=0
+  R.step(q);assert.ok(radar.off>0);assert.ok(gun.st.dmg<lifted,'a radar that is down lifts nothing');e.tick=99;run(q,6);assert.equal(gun.st.dmg,lifted)
 })
 
 test('jellies split, lanterns heal, whales let out a shoal',()=>{
@@ -143,12 +150,14 @@ test('a cleared wave pays, starts a countdown and the countdown starts the next 
   s.miner=2;R.start(s);s.spawns=[];const before=s.crystals;R.step(s)
   assert.deepEqual([s.wave,s.phase,s.crystals-before,s.gas],[1,'prep',R.clearPay(0)+16+20,3])
   const bonus=R.earlyBonus(s),t=R.unpack(R.pack(s));assert.ok(bonus>5);R.start(t);assert.equal(t.crystals,s.crystals+bonus)
-  run(s,24);assert.equal(s.phase,'prep');run(s,1.2);assert.equal(s.phase,'fight')
+  const fast=R.unpack(R.pack(s));run(s,24);assert.equal(s.phase,'prep');run(s,1.2);assert.equal(s.phase,'fight')
+  for(let i=0;i<30*70;i++)R.step(fast,3);assert.equal(fast.phase,'prep','at three times the speed the countdown still runs in real seconds')
+  const late=R.unpack(R.pack(t));assert.equal(late.timer,null);run(fast,1);assert.ok(Math.abs(R.unpack(R.pack(fast)).timer-fast.timer)<.06,'the countdown is saved')
 })
 
 test('research and machines cost what they say and stop at their limits',()=>{
   const s=rich(),t=built(s,'gun',5,2),dmg=t.st.dmg
-  assert.ok(R.research(s,'shot'));assert.ok(Math.abs(t.st.dmg/dmg-1.1)<1e-9);assert.equal(s.gas,996);assert.ok(R.research(s,'blast'));assert.ok(Math.abs(t.st.dmg/dmg-1.1)<1e-9)
+  assert.ok(R.research(s,'shot'));assert.ok(Math.abs(t.st.dmg/dmg-1-R.BOOST)<1e-9);assert.equal(s.gas,996);assert.ok(R.research(s,'blast'));assert.ok(Math.abs(t.st.dmg/dmg-1-R.BOOST)<1e-9)
   while(R.research(s,'wave'));assert.equal(s.tech.wave,R.TECH);while(R.mine(s));assert.equal(s.miner,R.MINER.length);while(R.hire(s));assert.equal(s.robots.length,3)
   const p=R.fresh();p.crystals=p.gas=0;assert.ok(!R.research(p,'shot')&&!R.mine(p)&&!R.hire(p))
 })
@@ -173,17 +182,27 @@ test('a damaged save is refused without losing the records',()=>{
   const good=()=>{const s=rich();s.crystals=500;built(s,'gun',5,2);R.build(s,'gun',6,2);return JSON.parse(JSON.stringify(R.pack(s)))}
   assert.ok(R.unpack(good()))
   for(const spoil of [r=>{r.v=2},r=>{r.map=7},r=>{r.level='god'},r=>{r.core=99},r=>{r.core=0},r=>{r.crystals=-1},r=>{r.crystals=1.5},r=>{r.tech.shot=99},r=>{r.turrets[0].x=5;r.turrets[0].y=1},
-    r=>{r.turrets[1].x=5},r=>{r.turrets[0].kind='nuke'},r=>{r.turrets[0].level=4},r=>{r.turrets[0].id=r.turrets[1].id},r=>{r.jobs=[]},r=>{r.jobs.push(r.jobs[0])},r=>{r.jobs[0].id=999},r=>{r.endless=true},r=>{r.wave=31},r=>{delete r.turrets},r=>{r.robots=9}]){
+    r=>{r.turrets[1].x=5},r=>{r.turrets[0].kind='nuke'},r=>{r.turrets[0].level=4},r=>{r.turrets[0].id=r.turrets[1].id},r=>{r.jobs=[]},r=>{r.jobs.push(r.jobs[0])},r=>{r.jobs[0].id=999},r=>{r.endless=true},r=>{r.wave=31},r=>{delete r.turrets},r=>{r.robots=9},r=>{r.timer=26},r=>{r.timer='5'},r=>{delete r.timer}]){
     const r=good();spoil(r);assert.equal(R.unpack(r),null,String(spoil))
   }
-  const box={[KEY]:JSON.stringify({v:1,prefs:{sound:false,volume:900},best:{dawn:{normal:{wave:30,stars:3},easy:{wave:-1,stars:3}},moon:{normal:{wave:3,stars:0}}},run:{v:1},seen:['ray','dragon']})}
-  const store={getItem:k=>box[k]??null,setItem:(k,v)=>{box[k]=v}},save=openSave(store)
-  assert.deepEqual(save.data,{v:1,prefs:{sound:false,volume:60,motion:true,timed:true},best:{dawn:{normal:{wave:30,stars:3}}},run:null,seen:['ray']})
-  assert.ok(!save.record(0,'normal',12,0));assert.ok(save.record(2,'hard',4,0));assert.ok(save.write());assert.deepEqual(openSave(store).data.best.twin.hard,{wave:4,stars:0});assert.equal(openSave(store).data.best.dawn.normal.wave,30)
-  const shut=openSave({getItem(){throw Error('no')},setItem(){throw Error('no')}});assert.equal(shut.write(),false);assert.equal(shut.works,false);assert.equal(shut.data.run,null)
+  const box={},store={getItem:k=>box[k]??null,setItem:(k,v)=>{box[k]=v},removeItem:k=>{delete box[k]}}
+  const put=more=>{box[KEY]=JSON.stringify({v:1,prefs:{sound:false,volume:900},best:{dawn:{normal:{wave:30,stars:3},easy:{wave:-1,stars:3}},moon:{normal:{wave:3,stars:0}}},...more})}
+  put({run:{v:1}});const save=openSave(store)
+  assert.deepEqual(save.data,{v:1,prefs:{sound:false,volume:60,motion:true,timed:true},best:{dawn:{normal:{wave:30,stars:3}}},run:null,past:[]});assert.equal(save.lost,'run')
+  save.record(0,'normal',12,0);save.record(2,'hard',4,0);assert.ok(save.write());assert.deepEqual(openSave(store).data.best.twin.hard,{wave:4,stars:0});assert.equal(openSave(store).data.best.dawn.normal.wave,30);assert.equal(openSave(store).lost,null)
+  const other=openSave(store);other.record(1,'easy',9,0);other.write();save.write();assert.equal(openSave(store).data.best.spiral.easy.wave,9,'another tab keeps its record')
+  const run=good(),older={...good(),wave:run.wave-2};put({run,past:[run,older,{v:1},{...older,map:2}]});assert.deepEqual(openSave(store).data.past.map(r=>r.wave),[run.wave,run.wave-2])
+  for(const text of ['{','[]','{"v":9}']){box[KEY]=text;assert.equal(openSave(store).lost,'all')}
+  delete box[KEY];assert.equal(openSave(store).lost,null)
+  const shut=openSave({getItem(){throw Error('no')},setItem(){throw Error('no')}});assert.equal(shut.works,false);assert.equal(shut.lost,null);assert.equal(shut.write(),false);assert.equal(shut.data.run,null)
+  const full=openSave({getItem:()=>null,setItem(){throw Error('full')}});assert.equal(full.works,false)
 })
 
-test('balance: a mixed defence wins the first deck, guns alone and no radar do not',()=>{
-  assert.ok(play(PLANS.mixed,{seed:2}).won)
-  const guns=play(PLANS.guns,{seed:2}),blind=play(PLANS.blind,{seed:2});assert.ok(!guns.won&&guns.wave>=9);assert.ok(!blind.won&&blind.wave<20)
+test('balance: two different plans win every deck, and no plan wins without research or radar',()=>{
+  const wins=(name,more)=>[1,2,3].filter(seed=>play(PLANS[name],{seed,...more}).won).length
+  for(const map of [0,1,2]){
+    assert.ok(wins('steel',{map})>=1,`steel ${map}`);assert.ok(wins('boom',{map})>=1,`boom ${map}`)
+    assert.equal(wins('unread',{map}),0);assert.equal(wins('blind',{map}),0);assert.equal(wins('guns',{map}),0)
+  }
+  assert.equal(wins('mixed',{level:'easy'}),3);assert.ok(wins('careless',{level:'hard'})===0)
 })

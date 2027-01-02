@@ -1,5 +1,5 @@
 // Draws a run on a 2D canvas from pictures baked by scripts/flak_reef_art. Rules never depend on this file.
-import {W,H,FOES,KINDS,TURRETS,world,canPlace,pending} from './rules.mjs'
+import {W,H,FOES,KINDS,TURRETS,world,canPlace} from './rules.mjs'
 const LEAN=Math.sin(Math.PI/3),RISE=.5 // The pictures look down at 60 degrees.
 const AREA={ray:[96,1.2],needle:[88,1.1],jelly:[104,1.3],polyp:[72,1.3],shell:[96,1.15],squid:[96,1.15],eel:[96,1.25],lantern:[104,1.3],whale:[208,2.9]}
 const BEAT={ray:1.3,needle:3,jelly:1,polyp:1.5,shell:1.1,squid:1.4,eel:1.7,lantern:1.3,whale:.45}
@@ -10,23 +10,51 @@ const load=name=>new Promise((done,fail)=>{const i=new Image();i.onload=()=>done
 
 export function makeView(canvas){
   const c=canvas.getContext('2d'),art={},decks={}
-  let cw=0,ch=0,dpr=1,turned=false,tile=10,ox=0,oy=0,time=0,drift=0,shake=0,alarm=0,fx=[],smoke=[]
+  let cw=0,ch=0,dpr=1,turned=false,sized=false,tile=10,ox=0,oy=0,time=0,drift=0,shake=0,alarm=0,fx=[],smoke=[]
   const aim=new Map() // Shown turret angles ease towards the real ones.
   async function ready(){
     const names=['base','robot','missile','clouds',...KINDS.map(k=>'head-'+k),...Object.keys(FOES).map(k=>'foe-'+k)]
     await Promise.all(names.map(async n=>{art[n]=await load(n)}))
   }
   function deckOf(map){ // Only the deck being played is downloaded, in the direction it is shown.
-    const name=`deck-${map}-${turned?'tall':'wide'}`
-    if(!decks[name]){decks[name]={};load(name).then(i=>decks[name].image=i,()=>{delete decks[name]})}
-    return decks[name]?.image
+    const name=`deck-${map}-${turned?'tall':'wide'}`,now=performance.now()
+    if(!decks[name]||decks[name].again<now){const d=decks[name]={};load(name).then(i=>d.image=i,()=>{d.again=now+6000})}
+    return decks[name].image
+  }
+  // The deck at the size of the screen, kept until either changes. Plain plates stand in for a picture that is missing.
+  let floor=null
+  function floorOf(map){
+    const image=deckOf(map),key=[map,Boolean(image),turned,tile,dpr].join()
+    if(floor?.key===key)return floor
+    const cols=turned?H:W,rows=turned?W:H,w=(cols+1)*tile,h=((rows+1)*LEAN+.9)*tile,x=ox+(cols-1)/2*tile-w/2,y=oy+((rows-1)/2*LEAN+.06)*tile-h/2
+    const sheet=document.createElement('canvas'),d=sheet.getContext('2d');sheet.width=Math.max(1,Math.round(w*dpr));sheet.height=Math.max(1,Math.round(h*dpr))
+    d.imageSmoothingQuality='high'
+    if(image)d.drawImage(image,0,0,sheet.width,sheet.height)
+    else{
+      d.scale(dpr,dpr);d.translate(-x,-y);d.strokeStyle='#22323d'
+      world(map).grid.forEach((row,j)=>row.forEach((kind,i)=>{if(kind==='lane')return;d.fillStyle={deck:'#4a5a66',rock:'#33424d',core:'#8a6a2c'}[kind];const px=X(i,j)-tile/2,py=Y(i,j)-tile*LEAN/2;d.fillRect(px,py,tile,tile*LEAN);d.strokeRect(px,py,tile,tile*LEAN)}))
+    }
+    return floor={key,sheet,x,y,w,h}
+  }
+  // Clouds are soft, so they are mixed on a small sheet and stretched over the screen once.
+  const sky=document.createElement('canvas'),k2=sky.getContext('2d')
+  function clouds(){
+    const q=Math.min(1,480/Math.max(cw,ch)),w=Math.ceil(cw*q),h=Math.ceil(ch*q),wide=Math.max(520,tile*13)*q
+    if(sky.width!==w||sky.height!==h){sky.width=w;sky.height=h}
+    for(const [size,k,alpha] of [[wide,1,1],[wide*1.7,1.9,.34]]){
+      k2.globalAlpha=alpha;const mx=-((drift*q*k)%size),my=-((drift*q*k*.35)%size)
+      for(let x=mx;x<w;x+=size)for(let y=my;y<h;y+=size)k2.drawImage(art.clouds,x,y,size+1,size+1)
+    }
+    k2.globalAlpha=1;k2.fillStyle='#06182238';k2.fillRect(0,0,w,h)
+    c.drawImage(sky,0,0,cw,ch)
   }
   function resize(){
-    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2.5,devicePixelRatio||1)
+    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2.5,devicePixelRatio||1,Math.max(1,Math.sqrt(6e6/(w*h||1)))) // Large screens stay under six million pixels.
     if(w===cw&&h===ch&&d===dpr)return
     cw=w;ch=h;dpr=d;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
     const fit=(cols,rows)=>Math.min(w/(cols+.3),h/((rows+.35)*LEAN+.3))
-    turned=fit(H,W)>fit(W,H)
+    // A small change, such as the address bar going away, must not turn the deck around.
+    const tall=fit(H,W),flat=fit(W,H);turned=turned?tall*1.12>flat:tall>flat*(sized?1.12:1);sized=true
     const cols=turned?H:W,rows=turned?W:H
     tile=fit(cols,rows);ox=w/2-(cols-1)/2*tile;oy=h/2-((rows-1)/2*LEAN+.04)*tile
   }
@@ -122,16 +150,9 @@ export function makeView(canvas){
     for(const e of fx)e.t+=moving;fx=fx.filter(e=>e.t<e.ttl)
     for(const p of smoke){p.t+=moving;p.x+=p.u*moving;p.y+=p.v*moving}smoke=smoke.filter(p=>p.t<p.ttl)
     shake=Math.max(0,shake-dt);alarm=Math.max(0,alarm-dt*1.6)
-    c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingQuality='high'
-    const wide=Math.max(520,tile*13)
-    for(const [size,k,alpha] of [[wide,1,1],[wide*1.7,1.9,.34]]){
-      c.globalAlpha=alpha;const mx=-((drift*k)%size),my=-((drift*k*.35)%size)
-      for(let x=mx;x<cw;x+=size)for(let y=my;y<ch;y+=size)c.drawImage(art.clouds,x,y,size+1,size+1)
-    }
-    c.globalAlpha=1;c.fillStyle='#06182238';c.fillRect(0,0,cw,ch)
+    c.setTransform(dpr,0,0,dpr,0,0);c.globalAlpha=1;c.imageSmoothingQuality='low';clouds();c.imageSmoothingQuality='high'
     if(shake)c.translate(Math.sin(time*71)*shake*tile*.16,Math.cos(time*83)*shake*tile*.16)
-    const cols=turned?H:W,rows=turned?W:H,deck=deckOf(s.map)
-    if(deck){const w=(cols+1)*tile,h=((rows+1)*LEAN+.9)*tile;c.drawImage(deck,ox+(cols-1)/2*tile-w/2,oy+((rows-1)/2*LEAN+.06)*tile-h/2,w,h)}
+    const deck=floorOf(s.map);c.drawImage(deck.sheet,deck.x,deck.y,deck.w,deck.h)
     // Where the creatures come from.
     for(const track of world(s).tracks){
       const p=track[6],a=spin(track[0].a),x=X(p.x,p.y),y=Y(p.x,p.y)
@@ -159,7 +180,7 @@ export function makeView(canvas){
     const blend=look.blend??1,px=o=>o.px===undefined?o.x:o.px+(o.x-o.px)*blend,py=o=>o.py===undefined?o.y:o.py+(o.y-o.py)*blend
     const depth=(a,b)=>turned?a.x-b.x:a.y-b.y
     for(const t of s.turrets.toSorted(depth)){
-      const job=pending(s,t),x=X(t.x,t.y),y=Y(t.x,t.y)
+      const job=s.jobs.find(j=>j.id===t.id&&j.by)??s.jobs.find(j=>j.id===t.id),x=X(t.x,t.y),y=Y(t.x,t.y)
       let a=aim.get(t.id)??t.a
       if(t.kind==='radar'){if(t.ready&&t.off<=0)a+=moving*(t.spec?1.9:1.2)}
       else{let d=t.a-a;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;a+=d*Math.min(1,dt*14)}

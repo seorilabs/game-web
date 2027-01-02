@@ -8,11 +8,11 @@ export const AMMO=['shot','blast','wave']
 
 // Every route ends at the refinery. calm scales the creatures' health, because short routes are harder to hold. Gates open off the deck, at x=-1 or x=16.
 export const MAPS=[
-  {id:'dawn',calm:.86,core:[14,8],rocks:[[7,6],[11,0],[0,6],[6,9]],routes:[
+  {id:'dawn',calm:.84,core:[14,8],rocks:[[7,6],[11,0],[0,6],[6,9]],routes:[
     [[-1,1],[13,1],[13,4],[2,4],[2,8],[14,8]]]},
   {id:'spiral',calm:1,core:[8,5],rocks:[[0,0],[15,5],[0,9],[12,4]],routes:[
     [[-1,1],[13,1],[13,8],[2,8],[2,3],[10,3],[10,6],[5,6],[5,5],[8,5]]]},
-  {id:'twin',calm:.88,core:[14,1],rocks:[[1,0],[1,9],[8,0],[14,6]],routes:[
+  {id:'twin',calm:.78,core:[14,1],rocks:[[1,0],[1,9],[8,0],[14,6]],routes:[
     [[-1,2],[4,2],[4,5],[9,5],[9,8],[12,8],[12,4],[14,4],[14,1]],
     [[-1,8],[4,8],[4,5],[9,5],[9,2],[12,2],[12,4],[14,4],[14,1]]]}
 ]
@@ -20,7 +20,7 @@ export const MAPS=[
 export const TURRETS={
   gun:{ammo:'shot',cost:50,from:0,time:1.4,range:[2.5,2.7,2.9],dmg:[6.5,12,20],cd:[.22,.21,.2],
     specs:['twin','pierce'],gas:6},
-  pulse:{ammo:'wave',cost:80,from:0,time:1.8,range:[1.75,1.9,2.05],dmg:[13,24,42],cd:[.95,.9,.85],
+  pulse:{ammo:'wave',cost:80,from:0,time:1.8,range:[1.8,2,2.2],dmg:[16,30,54],cd:[.95,.9,.85],
     specs:['wide','resonance'],gas:7},
   missile:{ammo:'blast',cost:100,from:2,time:2.2,range:[4.2,4.5,4.8],dmg:[44,82,142],cd:[1.45,1.4,1.35],
     specs:['salvo','warhead'],gas:8},
@@ -28,7 +28,7 @@ export const TURRETS={
     specs:['freeze','fog'],gas:7},
   radar:{ammo:null,cost:90,from:6,time:2,range:[2.6,2.9,3.2],aura:[.08,.12,.16],
     specs:['control','watch'],gas:7},
-  rail:{ammo:'shot',cost:180,from:8,time:2.8,range:[5.2,5.5,5.8],dmg:[78,145,250],cd:[2.7,2.6,2.5],
+  rail:{ammo:'shot',cost:200,from:8,time:2.8,range:[5.2,5.5,5.8],dmg:[72,134,228],cd:[2.7,2.6,2.5],
     specs:['overdrive','harpoon'],gas:10}
 }
 export const KINDS=Object.keys(TURRETS)
@@ -45,7 +45,7 @@ export const FOES={
   lantern:{size:2,hp:3.4,speed:1.05,bite:2,pay:3.4,r:.42},
   whale:{size:2,hp:46,speed:.58,bite:10,pay:22,r:.95,armor:1.3,boss:true}
 }
-export const LEVELS={easy:{hp:.72,core:30},normal:{hp:1,core:20},hard:{hp:1.3,core:15}}
+export const LEVELS={easy:{hp:.5,core:30},normal:{hp:1,core:20},hard:{hp:1.3,core:15}}
 
 // The thirty waves: [creature, how many, seconds between them, seconds before the first].
 const PLAN=[
@@ -76,7 +76,7 @@ const PLAN=[
   [['lantern',9,1.3],['shell',14,.9,1]],
   [['needle',34,.24],['eel',12,.9,2]],
   [['jelly',30,.36],['squid',16,.7,3]],
-  [['shell',26,.6],['lantern',8,1.5,2]],
+  [['shell',22,.7],['lantern',8,1.5,2]],
   [['ray',50,.18],['needle',30,.3,4],['eel',10,1.1,2]],
   [['whale',2,9],['lantern',6,2.4,6],['squid',16,.9,8],['shell',12,1.4,12]]
 ]
@@ -84,9 +84,10 @@ const PLAN=[
 const ENDLESS=[[['shell',24,.6],['lantern',9,1.4,1]],[['needle',60,.16],['eel',12,1,2]],[['squid',32,.35],['jelly',22,.5,2]],
   [['ray',70,.13],['lantern',8,1.5,2]],[['whale',2,7],['eel',12,1.1,3],['shell',14,1,8]]]
 export const waveOf=n=>n<WAVES?PLAN[n]:ENDLESS[(n-WAVES)%ENDLESS.length]
+export const firstOf=kind=>PLAN.findIndex(wave=>wave.some(([k])=>k===kind))
 export const healthOf=(n,level='normal')=>{
   const late=Math.max(0,n-WAVES+1)
-  return 21*(1+n*.19)*1.082**n*1.07**late*LEVELS[level].hp
+  return 21*(1+n*.19)*1.095**n*1.07**late*LEVELS[level].hp
 }
 export const armorOf=(kind,n)=>FOES[kind].armor?FOES[kind].armor*(2+Math.max(0,n-5)*.55):0
 const purse=n=>62+n*13
@@ -94,7 +95,7 @@ export const clearPay=n=>24+n*3
 export const gasPay=n=>3+Math.floor(n/5)+((n+1)%10?0:8)
 export const MINER=[[110,16],[170,20],[250,26],[350,34],[480,44]] // price, extra crystals after every wave
 export const ROBOTS=[160,340]
-export const TECH=10
+export const TECH=10,BOOST=.15 // Research levels, and what each adds to the damage.
 export const techCost=level=>4+level*2
 const COUNTDOWN=25
 
@@ -178,24 +179,24 @@ export function stats(s,t,level=t.level,spec=t.spec){
     out.dmg*=1.5
     if(spec==='twin')out.cd/=1.55
     if(spec==='pierce'){out.dmg*=1.22;out.pierce=true}
-    if(spec==='wide')out.range+=.65
+    if(spec==='wide')out.range+=.9
     if(spec==='resonance')out.weaken=.25
     if(spec==='salvo'){out.count=3;out.dmg*=.58}
-    if(spec==='warhead'){out.splash=1.15;out.dmg*=1.05}
+    if(spec==='warhead'){out.splash=1;out.dmg*=.9}
     if(spec==='freeze'){out.freeze=.8;out.slow=.5}
     if(spec==='fog'){out.fog=true;out.slow=.5}
-    if(spec==='overdrive')out.grow=.25
+    if(spec==='overdrive')out.grow=.1
     if(spec==='harpoon'){out.range+=1;out.large=1.75}
     if(spec==='control'){out.haste=.22;out.aura=.2}
     if(spec==='watch'){out.range+=1.2;out.aura=.2;out.everywhere=true}
   }
-  if(d.ammo)out.dmg*=1+.1*s.tech[d.ammo]
+  if(d.ammo)out.dmg*=1+BOOST*s.tech[d.ammo]
   return out
 }
 // Radars lift the turrets around them. Only the strongest one counts.
 export function refresh(s){
   for(const t of s.turrets)t.st=stats(s,t)
-  const radars=s.turrets.filter(t=>t.kind==='radar'&&t.ready)
+  const radars=s.turrets.filter(t=>t.kind==='radar'&&t.ready&&t.off<=0)
   for(const t of s.turrets){
     if(t.kind==='radar')continue
     let aura=0,haste=0
@@ -205,8 +206,13 @@ export function refresh(s){
 }
 export const upCost=t=>t.level<3?round(TURRETS[t.kind].cost*[.9,1.7][t.level-1]/5)*5:t.level===3?round(TURRETS[t.kind].cost*2.6/5)*5:0
 export const upGas=t=>t.level===3?TURRETS[t.kind].gas:0
-export const refund=t=>t.ready?Math.floor(t.spent*.75):t.spent
-export const pending=(s,t)=>s.jobs.find(j=>j.id===t.id)
+// The order a turret is waiting for. Repairs are not orders: a shocked turret can have one of each.
+export const pending=(s,t)=>s.jobs.find(j=>j.id===t.id&&j.act!=='fix')
+// What selling gives back: work that is not finished in full, the rest at three quarters.
+export function refund(s,t){
+  const job=pending(s,t),back=job?job.pay??t.spent:0
+  return back+Math.floor((t.spent-back)*.75)
+}
 
 export function build(s,kind,x,y){
   const d=TURRETS[kind]
@@ -218,7 +224,7 @@ export function build(s,kind,x,y){
   return t
 }
 export function upgrade(s,t,spec=null){
-  if(ended(s)||!t.ready||t.level>3||pending(s,t)?.act==='up'||s.crystals<upCost(t)||s.gas<upGas(t))return false
+  if(ended(s)||!t.ready||t.level>3||pending(s,t)||s.crystals<upCost(t)||s.gas<upGas(t))return false
   if(t.level===3!==(TURRETS[t.kind].specs.includes(spec)))return false
   const pay=upCost(t),gas=upGas(t)
   s.crystals-=pay;s.gas-=gas;t.spent+=pay
@@ -229,10 +235,8 @@ export function upgrade(s,t,spec=null){
 }
 export function sell(s,t){
   if(ended(s)||!s.turrets.includes(t))return 0
-  const waiting=s.jobs.filter(j=>j.id===t.id)
-  let back=0
-  for(const j of waiting)if(j.act==='up'){back+=j.pay;t.spent-=j.pay;s.gas+=j.gas}
-  back+=refund(t)
+  const back=refund(s,t)
+  s.gas+=pending(s,t)?.gas??0
   s.jobs=s.jobs.filter(j=>j.id!==t.id)
   for(const r of s.robots)if(r.job&&!s.jobs.includes(r.job))r.job=null
   s.turrets.splice(s.turrets.indexOf(t),1);s.crystals+=back
@@ -284,7 +288,7 @@ function move(s,f,dt){
   f.slowFor-=dt;f.frozen-=dt;f.weak-=dt;f.hit-=dt
   if(f.slowFor<=0)f.slow=0
   const boss=FOES[f.kind].boss
-  f.d+=dt*FOES[f.kind].speed*(f.frozen>0&&!boss?0:1-f.slow*(boss?.5:1))
+  f.d+=dt*FOES[f.kind].speed*(f.frozen>0?0:1-f.slow*(boss?.5:1))
   const track=world(s).tracks[f.route],end=lengthOf(track)
   const p=place(track,Math.min(f.d,end),f.off*Math.min(1,(end-f.d)/2))
   f.x=p.x;f.y=p.y;f.a=p.a;f.to=end-f.d
@@ -340,7 +344,7 @@ function fire(s,t){
     emit(s,'gun',{x:t.x,y:t.y,u:f.x,v:f.y,spec:t.spec});hurt(s,f,st.dmg,'shot',t,st.pierce)
   }else if(t.kind==='cryo'){
     chill(f,st.slow,1.3);t.count=(t.count??0)+1
-    if(st.freeze&&t.count%4===0)f.frozen=Math.max(f.frozen,st.freeze)
+    if(st.freeze&&t.count%4===0)for(const g of s.foes)if(!FOES[g.kind].boss&&targetable(g)&&hyp(g.x-f.x,g.y-f.y)<=1)g.frozen=Math.max(g.frozen,st.freeze)
     emit(s,'cryo',{x:t.x,y:t.y,u:f.x,v:f.y});hurt(s,f,st.dmg,'shot',t)
   }else if(t.kind==='missile'){
     const taken=[f]
@@ -357,21 +361,22 @@ function fire(s,t){
       const u=(g.x-t.x)*c+(g.y-t.y)*d,v=Math.abs((g.y-t.y)*c-(g.x-t.x)*d)
       if(u>0&&u<=st.range+.3&&v<=.22+FOES[g.kind].r)hits.push([u,g])
     }
-    hits.sort((a,b)=>a[0]-b[0]).forEach(([,g],i)=>hurt(s,g,st.dmg*(1+(st.grow??0)*Math.min(8,i)),'shot',t))
+    // Every creature on the way takes some of the force, unless the rail is an overdrive.
+    hits.sort((a,b)=>a[0]-b[0]).forEach(([,g],i)=>hurt(s,g,st.dmg*Math.max(.4,1+(st.grow??-.15)*Math.min(8,i)),'shot',t))
     emit(s,'rail',{x:t.x,y:t.y,a:t.a,r:st.range+.3})
   }
   return true
 }
 function fly(s,m){
-  if(m.to.hp>0){m.u=m.to.x;m.v=m.to.y}
+  if(targetable(m.to)){m.u=m.to.x;m.v=m.to.y}
   const want=Math.atan2(m.v-m.y,m.u-m.x);let turn=want-m.a
   while(turn>Math.PI)turn-=2*Math.PI;while(turn<-Math.PI)turn+=2*Math.PI
   m.a+=Math.max(-.42,Math.min(.42,turn));m.life-=DT
   const speed=8.5*DT,gap=hyp(m.u-m.x,m.v-m.y)
   if(gap>speed*1.4&&m.life>0){m.x+=Math.cos(m.a)*speed;m.y+=Math.sin(m.a)*speed;return true}
   if(m.splash){
-    for(const f of s.foes)if(f.hp>0&&hyp(f.x-m.u,f.y-m.v)<=m.splash+FOES[f.kind].r*.5)hurt(s,f,f===m.to?m.dmg:m.dmg*.7,'blast',m.by)
-  }else if(m.to.hp>0)hurt(s,m.to,m.dmg,'blast',m.by)
+    for(const f of s.foes)if(targetable(f)&&hyp(f.x-m.u,f.y-m.v)<=m.splash+FOES[f.kind].r*.5)hurt(s,f,f===m.to?m.dmg:m.dmg*.6,'blast',m.by)
+  }else if(targetable(m.to))hurt(s,m.to,m.dmg,'blast',m.by)
   emit(s,'burst',{x:m.u,y:m.v,r:m.splash??.35})
   return false
 }
@@ -400,12 +405,13 @@ function work(s,r){
   refresh(s);emit(s,'done',{x:t.x,y:t.y,act:j.act,kind:t.kind,id:t.id})
 }
 
-export function step(s){
+// pace is how many times faster than the clock on the wall the run goes. The countdown always runs in real seconds.
+export function step(s,pace=1){
   if(ended(s))return
   s.clock+=DT
   for(const r of s.robots)work(s,r)
   if(s.phase==='prep'){
-    if(s.timer!==null&&(s.timer-=DT)<=0){s.timer=0;start(s)}
+    if(s.timer!==null&&(s.timer-=DT/pace)<=0){s.timer=0;start(s)}
     return
   }
   while(s.spawns.length&&s.spawns[0].at<=s.clock){const n=s.spawns.shift();spawn(s,n.kind,n.route,n.pay)}
@@ -437,14 +443,14 @@ export function step(s){
       f.tick=.4
       const prey=s.turrets.filter(t=>t.ready&&t.off<=0&&hyp(t.x-f.x,t.y-f.y)<1.9).sort((a,b)=>hyp(a.x-f.x,a.y-f.y)-hyp(b.x-f.x,b.y-f.y))[0]
       if(prey){
-        f.tick=4.5;prey.off=12
+        f.tick=4.5;prey.off=12;refresh(s)
         s.jobs.push({id:prey.id,act:'fix',left:1,total:1,by:null})
         emit(s,'zap',{x:f.x,y:f.y,u:prey.x,v:prey.y})
       }
     }
   }
   for(const t of s.turrets){
-    if(t.off>0&&(t.off-=DT)<=0){t.off=0;s.jobs=s.jobs.filter(j=>!(j.id===t.id&&j.act==='fix'))}
+    if(t.off>0&&(t.off-=DT)<=0){t.off=0;s.jobs=s.jobs.filter(j=>!(j.id===t.id&&j.act==='fix'));refresh(s)}
     if(!t.ready||t.off>0||t.kind==='radar')continue
     t.cool-=DT
     if(t.cool<=0)t.cool=fire(s,t)?Math.max(0,t.cool+t.st.cd):0
@@ -470,7 +476,7 @@ export const stars=(level,core)=>core>=LEVELS[level].core*.9?3:core>=LEVELS[leve
 // A run is saved while nothing is flying: turrets, orders and money, no positions.
 export function pack(s){
   return {v:1,map:s.map,level:s.level,seed:s.seed,wave:s.wave,crystals:s.crystals,gas:s.gas,core:s.core,tech:{...s.tech},miner:s.miner,
-    robots:s.robots.length,kills:s.kills,leaks:s.leaks,earned:s.earned,endless:s.endless,timed:s.timer!==null,
+    robots:s.robots.length,kills:s.kills,leaks:s.leaks,earned:s.earned,endless:s.endless,timer:s.timer===null?null:round(s.timer*10)/10,
     turrets:s.turrets.map(({id,kind,x,y,level,spec,mode,spent,ready,kills})=>({id,kind,x,y,level,spec,mode,spent,ready,kills})),
     jobs:s.jobs.filter(j=>j.act!=='fix').map(({id,act,spec,pay,gas})=>({id,act,spec:spec??null,pay,gas}))}
 }
@@ -480,10 +486,10 @@ export function unpack(r){
     if(r?.v!==1||!int(r.map,0,MAPS.length-1)||!LEVELS[r.level]||!int(r.seed,-2147483648,2147483647)||!int(r.wave,0,9999)||
       !int(r.crystals,0,1e9)||!int(r.gas,0,1e9)||!int(r.core,1,LEVELS[r.level].core)||!AMMO.every(a=>int(r.tech[a],0,TECH))||
       !int(r.miner,0,MINER.length)||!int(r.robots,1,ROBOTS.length+1)||!int(r.kills,0,1e9)||!int(r.leaks,0,1e9)||
-      !(r.earned>=0&&r.earned<1)||typeof r.endless!=='boolean'||r.endless!==r.wave>=WAVES)return null
+      !(r.earned>=0&&r.earned<1)||!(r.timer===null||Number.isFinite(r.timer)&&r.timer>=0&&r.timer<=COUNTDOWN)||typeof r.endless!=='boolean'||r.endless!==r.wave>=WAVES)return null
     const s=fresh(r)
     Object.assign(s,{wave:r.wave,crystals:r.crystals,gas:r.gas,core:r.core,tech:{shot:r.tech.shot,blast:r.tech.blast,wave:r.tech.wave},
-      miner:r.miner,kills:r.kills,leaks:r.leaks,earned:r.earned,endless:r.endless,timer:r.timed===true?COUNTDOWN:null})
+      miner:r.miner,kills:r.kills,leaks:r.leaks,earned:r.earned,endless:r.endless,timer:r.timer})
     while(s.robots.length<r.robots)addRobot(s)
     for(const t of r.turrets){
       const d=TURRETS[t.kind]
@@ -496,7 +502,7 @@ export function unpack(r){
       const t=s.turrets.find(t=>t.id===j.id),d=t&&TURRETS[t.kind]
       if(!t||pending(s,t)||(j.act==='build')===t.ready||j.act!=='build'&&(j.act!=='up'||t.level>3||(t.level===3)!==d.specs.includes(j.spec)||j.pay!==upCost(t)||j.gas!==upGas(t)))return null
       const time=d.time*(j.act==='build'?1:t.level===3?1.8:1.2)
-      s.jobs.push({id:j.id,act:j.act,spec:j.spec??null,pay:j.pay,gas:j.gas,left:time,total:time,by:null})
+      s.jobs.push({id:j.id,act:j.act,spec:j.spec??null,...(j.act==='up'?{pay:j.pay,gas:j.gas}:{}),left:time,total:time,by:null})
     }
     if(s.turrets.some(t=>!t.ready&&!pending(s,t)))return null
     refresh(s)

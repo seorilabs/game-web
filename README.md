@@ -6,7 +6,7 @@
 
 [플랙 리프](https://game.seorilabs.com/ko/play/flak-reef/)와 [Flak Reef](https://game.seorilabs.com/play/flak-reef/)는 정비 로봇으로 포탑을 짓고 하늘바다 떼를 30웨이브 동안 막는 터렛 디펜스다. 갑판 세 곳과 난이도 세 가지가 있다. 포탑 여섯 종을 세 단계까지 강화한 뒤 특화를 둘 중 하나 고르고, 가스로 탄 종류별 공격력을 연구한다. 소형에는 파동, 대형에는 미사일이 잘 듣고, 은신한 적은 레이더 안에서만 맞는다. 30웨이브를 막으면 끝없는 웨이브로 이어진다.
 
-마우스는 포탑을 고르고 칸을 누르면 바로 짓는다. 터치는 자리를 고른 뒤 ‘여기에 짓기’나 같은 칸을 다시 누른다. 키보드는 1~6으로 포탑, 방향키와 Enter로 칸, N으로 웨이브 시작이고 나머지는 메뉴의 ‘키보드’에 있다. 진행 중인 판, 기록과 설정은 현재 브라우저의 `seori:flak-reef:v1`에 저장한다. 웨이브 도중에 나가면 그 웨이브를 준비하던 때로 돌아간다.
+마우스는 포탑을 고르고 칸을 누르면 바로 짓는다. 터치는 자리를 고른 뒤 ‘여기에 짓기’나 같은 칸을 다시 누른다. 키보드는 1~6으로 포탑, 방향키와 Enter로 칸, N으로 웨이브 시작이고 나머지는 메뉴의 ‘키보드’에 있다. 진행 중인 판, 기록과 설정은 현재 브라우저의 `seori:flak-reef:v1`에 저장한다. 웨이브 도중에 나가면 그 웨이브를 시작하기 직전으로 돌아간다. 지면 그 웨이브에 수정을 쓰기 전이나 최대 세 웨이브 전으로 돌아갈 수 있다.
 
 규칙은 `src/flak-reef/rules.mjs`, 그리기는 `view.mjs`, 화면과 입력은 `game.mjs`에 있다. 숫자를 바꾸면 `node tests/flak_reef_sim.mjs 8 <갑판 0~2> <easy|normal|hard>`로 전략별 승률을 다시 잰다. 그림은 `scripts/flak_reef_art/`의 three.js 모형을 구운 WebP다. 다시 구우려면 저장소 밖에 three 0.180.0을 설치하고 `THREE=<폴더>/node_modules/three node scripts/flak_reef_art/bake.mjs [이름]`을 실행한다. 공유 그림은 `cover.webp`에서 만들었으므로 `scripts/share.py`를 쓰지 않는다.
 

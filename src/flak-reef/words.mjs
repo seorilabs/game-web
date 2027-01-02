@@ -10,19 +10,20 @@ export const turretNotes=()=>({
   missile:t('멀리 날아가는 유도탄이에요. 대형에 강하고 소형에 약해요.','Long-range homing missiles. Strong against large, weak against small.'),
   cryo:t('맞은 적을 느리게 만들어요. 길목에 하나씩 두세요.','Slows what it hits. Put one at every choke point.'),
   radar:t('숨은 적을 드러내고 둘레 포탑의 공격력을 올려요.','Reveals hidden creatures and boosts the turrets around it.'),
-  rail:t('한 줄로 선 적을 모두 꿰뚫어요. 긴 직선 길을 겨누세요.','Pierces everything in a line. Aim it down a long straight.')})
+  rail:t('한 줄로 선 적을 꿰뚫어요. 뒤로 갈수록 약해지니 긴 직선 길을 겨누세요.','Pierces a line of creatures, a little weaker each time. Aim it down a long straight.')})
 export const specNames=()=>({twin:t('연장 기총','Twin Vulcan'),pierce:t('철갑탄','Armor Piercer'),wide:t('광역 파동','Wide Pulse'),resonance:t('공명 파동','Resonance'),
   salvo:t('삼연장','Triple Salvo'),warhead:t('고폭 탄두','Warhead'),freeze:t('급속 냉동','Flash Freeze'),fog:t('서리 안개','Frost Fog'),
   control:t('사격 통제','Fire Control'),watch:t('전역 감시','Overwatch'),overdrive:t('관통 가속','Overdrive'),harpoon:t('고래잡이','Harpoon')})
 export const specNotes=()=>({twin:t('발사 속도 +55%','Fires 55% faster'),pierce:t('장갑 무시, 공격력 +22%','Ignores armor, +22% damage'),
   wide:t('사거리 크게 증가','Much wider reach'),resonance:t('맞은 적이 받는 피해 +25%','Targets take 25% more damage'),
   salvo:t('적 셋에게 한꺼번에 발사','Three missiles, three targets'),warhead:t('둘레까지 터지는 폭발','Blasts everything nearby'),
-  freeze:t('네 번째 발마다 얼리기','Every 4th shot freezes'),fog:t('사거리 안 모두 50% 느리게','Slows all in range by 50%'),
+  freeze:t('네 번째 발마다 둘레까지 얼리기','Every 4th shot freezes an area'),fog:t('사거리 안 모두 50% 느리게','Slows all in range by 50%'),
   control:t('둘레 포탑 발사 속도 +22%','Nearby turrets fire 22% faster'),watch:t('갑판 전체의 은신 감지','Reveals the whole deck'),
-  overdrive:t('꿰뚫을 때마다 피해 +25%','+25% damage per creature pierced'),harpoon:t('대형에 피해 +75%, 사거리 증가','+75% to large, longer reach')})
+  overdrive:t('꿰뚫을수록 강해짐','Gains force as it pierces'),harpoon:t('대형에 피해 +75%, 사거리 증가','+75% to large, longer reach')})
 export const ammoNames=()=>({shot:t('실탄','Bullets'),blast:t('폭약','Explosives'),wave:t('파동','Waves')})
 export const ammoUsers=()=>({shot:t('기총·냉각·레일','Gun, cryo, rail'),blast:t('미사일','Missile'),wave:t('파동','Pulse')})
 export const sizeNames=()=>[t('소형','Small'),t('중형','Medium'),t('대형','Large')]
+export const sizeMarks=()=>[t('소','S'),t('중','M'),t('대','L')]
 export const modeNames=()=>({first:t('맨 앞','First'),strong:t('튼튼한 적','Strongest'),near:t('가까운 적','Nearest')})
 export const foeNames=()=>({ray:t('꼬마가오리','Skyray'),needle:t('바늘치','Needlefin'),jelly:t('달해파리','Moon Jelly'),polyp:t('새끼해파리','Polyp'),
   shell:t('철갑앵무','Ironshell'),squid:t('유령오징어','Ghost Squid'),eel:t('번개장어','Volt Eel'),lantern:t('초롱아귀','Lanternfish'),whale:t('하늘고래','Sky Whale')})
@@ -30,7 +31,7 @@ export const foeTraits=()=>({ray:'',needle:t('빠름','Fast'),jelly:t('분열','
   eel:t('방전','Shocks'),lantern:t('치유','Heals'),whale:t('보스','Boss')})
 export const foeNotes=()=>({
   ray:t('떼로 몰려오는 작은 가오리예요.','Small rays that come in shoals.'),
-  needle:t('아주 빨라요. 파동 포탑과 냉각 포탑으로 막으세요.','Very fast. Stop them with pulses and cold.'),
+  needle:t('아주 빨라요. 소형이라 파동 포탑이 잘 들어요.','Very fast, but small. Pulse coils work best.'),
   jelly:t('터지면 새끼 두 마리로 나뉘어요.','Bursts into two polyps.'),
   polyp:t('달해파리에서 갈라져 나온 새끼예요.','What is left of a moon jelly.'),
   shell:t('장갑이 두꺼운 대형이에요. 미사일이 잘 들어요.','Large and armored. Missiles work best.'),
