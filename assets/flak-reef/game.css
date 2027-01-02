@@ -46,15 +46,16 @@ p,h1,h2,h3{margin:0}
 }
 
 /* play */
-#play{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 316px;grid-template-areas:"head side" "stage side";padding-left:env(safe-area-inset-left)}
+#play{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 332px;grid-template-areas:"head side" "stage side";padding-left:env(safe-area-inset-left)}
 header{grid-area:head;display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#0a1c27}
-header button{min-width:44px;display:grid;place-items:center;padding:0 10px}
-.stat{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border-radius:9px;background:var(--card);font-variant-numeric:tabular-nums;white-space:nowrap}
+header{container-type:inline-size;min-width:0}
+header button{width:44px;flex:none;display:grid;place-items:center;padding:0}
+.stat{min-width:0;overflow:hidden;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border-radius:9px;background:var(--card);font-variant-numeric:tabular-nums;white-space:nowrap}
 .stat span{color:var(--dim);font-size:.82rem;font-weight:650}
 .stat b{font-weight:800}
 #coreStat svg{color:var(--mint)}#coreStat.low{background:#57221f}#coreStat.low svg{color:var(--red)}
 #crystalStat svg{color:var(--ice)}#gasStat svg{color:#c5f36a}
-.gap{flex:1}
+.gap{flex:1;min-width:0}
 #pause[aria-pressed=true]{background:var(--amber);color:#2a1602}
 #stage{grid-area:stage;position:relative;min-height:0;overflow:hidden;background:#12404c}
 #scene{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
@@ -69,7 +70,7 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0;ov
 #next{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 #nextText h2{font-size:.95rem;font-weight:800;display:flex;justify-content:space-between;gap:8px}
 #nextText h2 span{color:var(--dim);font-weight:650}
-.herd{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.herd{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;height:70px;align-content:start;overflow:hidden}
 .herd>span{display:flex;align-items:center;gap:4px;border-radius:9px;background:var(--card);padding:2px 9px 2px 3px;font-size:.84rem;font-weight:700;white-space:nowrap}
 .herd em{font-style:normal;color:var(--amber);font-size:.78rem}
 .herd i{font-style:normal;font-size:.72rem;color:var(--ice);border:1px solid #3d6174;border-radius:5px;padding:0 3px;line-height:1.35}
@@ -88,22 +89,23 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0;ov
 #shop kbd{position:absolute;left:6px;top:4px;font:700 .74rem system-ui;color:var(--dim)}
 #shop .pic{margin:-7px 0 -5px}
 #shop button[aria-pressed=true]{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber);background:#1d4052}
-#info{margin-top:10px;border-radius:12px;background:#0a1b26;border:1px solid var(--line);padding:10px 12px;font-size:.9rem;line-height:1.45;min-height:182px}
+#yard{display:flex;flex-direction:column;flex:none;height:466px}
+#info{margin-top:10px;flex:1;min-height:0;overflow:auto;border-radius:12px;background:#0a1b26;border:1px solid var(--line);padding:10px 12px;font-size:.9rem;line-height:1.45}
 #info h3{font-size:1rem;font-weight:800;display:flex;justify-content:space-between;gap:8px;align-items:center}
 #info h3 small{color:var(--amber);font-weight:750}
 #info p{color:var(--dim);word-break:keep-all}
 #info .hint b{color:var(--ink)}#info .hint.warn{color:#ffcf8a}#info .hint.new,#info .hint.do{color:#d5e6ec}
 #info h3 small{white-space:nowrap}
-.facts{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:2px 12px;margin:6px 0 8px;font-variant-numeric:tabular-nums}
-.facts span{color:var(--dim);font-size:.8rem}
-.facts b{display:block;font-weight:800;color:var(--ink);font-size:.92rem}
+.facts{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:2px 8px;margin:6px 0 8px;font-variant-numeric:tabular-nums}
+.facts span{color:var(--dim);font-size:.8rem;white-space:nowrap}
+.facts b{display:block;white-space:nowrap;font-weight:800;color:var(--ink);font-size:.92rem}
 .facts u{text-decoration:none;color:var(--mint);font-weight:800}
 .versus{display:flex;gap:6px;margin:6px 0;font-size:.8rem;font-weight:700}
-.versus span{flex:1;text-align:center;border-radius:7px;background:var(--card);padding:3px 2px;color:var(--dim)}
+.versus span{flex:1 1 auto;white-space:nowrap;text-align:center;border-radius:7px;background:var(--card);padding:3px 2px;color:var(--dim)}
 .versus .up{background:#1c5138;color:#b6ffd0}.versus .down{background:#57302d;color:#ffc9c2}
 .row{display:flex;gap:7px;margin-top:7px}
 .row>button{flex:1;padding:4px 8px;line-height:1.25;font-size:.88rem}
-.row.up{min-height:64px}.row.up>*{flex:1;align-self:stretch}.row.up p{align-self:center}
+.row.up{height:82px}.row.up>*{flex:1;align-self:stretch}.row.up p{align-self:center}
 .row.up button{position:relative}.row.up kbd{position:absolute;left:6px;top:3px;font:700 .7rem system-ui;color:var(--dim)}
 .row.fixed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.row.fixed.wide [data-do=sell]{grid-column:span 2}
 .sure{background:#57302d;border-color:var(--red)}.sure small{color:#ffc9c2}
@@ -111,17 +113,19 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0;ov
 .action small{color:#5a3504}
 .cost{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
 .cost svg{width:13px;height:13px;stroke-width:2.6}
-#lab{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding-top:10px;border-top:1px solid var(--line)}
-#lab button{grid-column:span 2;display:grid;align-content:center;justify-items:start;text-align:left;padding:5px 9px;line-height:1.28;font-size:.84rem;min-height:66px}
+#lab{flex:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+#lab button{grid-column:span 2;display:grid;align-content:center;justify-items:start;text-align:left;padding:5px 8px;line-height:1.28;font-size:.84rem;min-height:66px}
 #lab button:nth-child(n+4){grid-column:span 3}
-#lab small{color:var(--dim);font-weight:600;font-size:.74rem;word-break:keep-all}
+#lab small{color:var(--dim);font-weight:600;font-size:.72rem;word-break:keep-all}
+#lab button>span:last-child:not(:only-child){display:flex;gap:8px}
 #lab .cost{color:#d6f78d;font-weight:800}
 #lab .crystal{color:var(--ice)}
 
 /* Small screens: building and research share one place, and what is picked covers the shop. */
-@media(max-aspect-ratio:1/1),(max-height:500px){
+@media(max-aspect-ratio:1/1),(max-height:500px),(max-width:800px){
   aside{gap:7px;padding:7px 8px max(8px,env(safe-area-inset-bottom))}
   #nextText h2{display:none}
+  #yard{display:block;height:auto}#info{overflow:visible}
   .herd{margin:0;gap:4px;height:56px;align-content:center;overflow:hidden}
   .herd>span{font-size:.76rem;padding:0 6px 0 2px;gap:3px;height:26px}
   .herd .pic{zoom:.82}
@@ -141,17 +145,17 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0;ov
   #info{margin-top:6px;min-height:0;padding:7px 10px;font-size:.82rem;line-height:1.35}
   aside.picking #info{margin:0}
   #info h3{font-size:.92rem}
-  .facts{margin:2px 0;grid-template-columns:repeat(4,auto)}
+  .facts{margin:2px 0}
   .facts b{font-size:.86rem}.facts span{font-size:.74rem;line-height:1.25}
   .versus{margin:4px 0;font-size:.74rem}.versus span{padding:1px}
-  .row{margin-top:5px}.row.up{min-height:69px}
+  .row{margin-top:5px}.row.up{height:69px}
   .row>button{font-size:.82rem;padding:2px 6px}.row small{font-size:.7rem}
   #lab{border:0;padding:0;gap:5px;align-content:start}
   #lab button{min-height:65px;padding:3px 8px;font-size:.8rem}
   #lab small{font-size:.7rem}
 }
 /* Tall: the deck is turned and the panel sits below it. */
-@media(max-aspect-ratio:1/1){
+@media(max-aspect-ratio:1/1),(max-width:800px) and (min-height:501px){
   #play{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"head" "stage" "side";padding-left:0}
   aside{border:0;border-top:1px solid var(--line);overflow:visible}
   #next{grid-template-columns:minmax(0,1fr) auto;align-items:center}
@@ -164,31 +168,31 @@ aside{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0;ov
   /* The same height whatever is open: the deck above never moves. */
   aside.picking #yard,aside.picking #info{height:189px;overflow:auto}aside.picking #info{display:block}
 }
-@media(max-width:420px){
-  header{gap:5px;padding-inline:6px}
-  .stat{padding:0 6px;gap:3px;font-size:.86rem}
-  .stat svg{width:14px;height:14px}
-  #waveStat span{display:none}
-  header button{width:44px;min-width:0;padding:0;flex:none}
-  .gap{min-width:0}
-}
-@media(max-width:400px){.stat{padding:0 4px}header{gap:3px;padding-inline:4px}header button{width:40px}}
-@media(max-width:350px){.stat{gap:2px;padding:0 3px;font-size:.78rem}.stat svg{width:12px;height:12px}#shop button{font-size:.62rem}#info{font-size:.76rem}#launch{min-width:88px!important;padding:0 4px!important;font-size:.84rem!important}#launch small{font-size:.74rem}.herd{gap:3px!important}.herd>span{font-size:.7rem!important;padding-right:4px!important;gap:2px!important}.herd .pic{zoom:.7!important}.herd em{font-size:.66rem!important}}
+/* The header is narrower than the screen when the panel is beside the deck, so its own width decides. */
+@container(max-width:600px){#waveStat span{display:none}}
+@container(max-width:500px){.stat{padding:0 6px;gap:3px;font-size:.86rem}.stat svg{width:14px;height:14px}}
+@container(max-width:400px){.stat{padding:0 4px}header button{width:40px}}
+@container(max-width:350px){.stat{gap:2px;padding:0 2px;font-size:.76rem;letter-spacing:-.03em}.stat svg{width:12px;height:12px}}
+@media(max-width:520px),(max-width:800px) and (max-height:500px){header{gap:4px;padding-inline:5px}}
+@media(max-width:350px){header{gap:3px;padding-inline:4px}#shop button{font-size:.62rem}#info{font-size:.76rem}#launch{min-width:88px!important;padding:0 4px!important;font-size:.84rem!important}#launch small{font-size:.74rem}.herd{gap:3px!important}.herd>span{font-size:.7rem!important;padding-right:4px!important;gap:2px!important}.herd .pic{zoom:.7!important}.herd em{font-size:.66rem!important}}
 /* Short and wide */
-@media(max-height:500px) and (min-aspect-ratio:1/1){
+@media(max-height:500px) and (min-aspect-ratio:1001/1000){
   #play{grid-template-columns:minmax(0,1fr) 262px}
   header{padding-block:4px}
   aside{gap:6px;padding-block:5px}
   #next{gap:4px}#launch{min-height:44px}
-  aside.picking #info{min-height:220px}.kills{display:none}
+  aside.picking #info{min-height:0;height:212px;padding-block:5px}.facts .kills,.facts .rate{display:none}
+  .row.up{height:84px}
   aside:not(.picking) #info{height:58px;padding-block:3px;overflow:hidden;display:grid;align-items:center;font-size:.76rem;line-height:1.3}
   #shop button{min-height:62px}
   .facts{grid-template-columns:repeat(3,auto)}
   #lab small{display:none}#lab button{min-height:54px}
 }
-@media(max-height:830px) and (min-height:501px) and (min-aspect-ratio:1/1){aside.chosen #shop{display:none}aside:not(.picking) #info{min-height:104px}.herd>span{font-size:.79rem;padding-right:7px}.herd{gap:5px}}
-@media(min-width:1500px) and (min-height:850px){
+@media(max-width:640px) and (max-height:500px) and (min-aspect-ratio:1001/1000){#play{grid-template-columns:minmax(0,1fr) 236px}header{gap:3px;padding-inline:4px}}
+@media(max-height:830px) and (min-height:501px) and (min-aspect-ratio:1001/1000) and (min-width:801px){#yard{height:376px}aside.chosen #shop{display:none}aside.chosen #info{margin:0}}
+@media(min-width:1500px) and (min-height:930px){
   #play{grid-template-columns:minmax(0,1fr) 380px}
+  #yard{height:520px}.row.up{height:90px}.herd{height:76px}
   aside{padding:14px 16px;gap:14px;font-size:1.06rem}
   #shop button{min-height:104px;font-size:.92rem}#shop button b{font-size:.98rem}
   #info{font-size:1rem}.facts span,.row small,#lab small{font-size:.84rem}.facts b{font-size:1.04rem}#lab button{font-size:.95rem}.row>button{font-size:1rem}.herd>span{font-size:.95rem}.versus{font-size:.9rem}
@@ -200,6 +204,7 @@ dialog::backdrop{background:#04101899}
 dialog h2{font-size:1.5rem;letter-spacing:-.03em;margin-bottom:10px}
 dialog p{line-height:1.55;color:var(--dim);word-break:keep-all}
 dialog .row{flex-wrap:wrap;margin-top:12px}
+dialog button,.score span{word-break:keep-all}
 dialog .row>button{min-width:140px;min-height:48px;font-size:.98rem}
 .score{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
 .score span{background:var(--card);border-radius:12px;padding:9px;text-align:center;color:var(--dim);font-size:.84rem}

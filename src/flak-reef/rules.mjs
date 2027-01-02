@@ -10,9 +10,9 @@ export const AMMO=['shot','blast','wave']
 export const MAPS=[
   {id:'dawn',calm:.84,core:[14,8],rocks:[[7,6],[11,0],[0,6],[6,9]],routes:[
     [[-1,1],[13,1],[13,4],[2,4],[2,8],[14,8]]]},
-  {id:'spiral',calm:1,core:[8,5],rocks:[[0,0],[15,5],[0,9],[12,4]],routes:[
+  {id:'spiral',calm:1.07,core:[8,5],rocks:[[0,0],[15,5],[0,9],[12,4]],routes:[
     [[-1,1],[13,1],[13,8],[2,8],[2,3],[10,3],[10,6],[5,6],[5,5],[8,5]]]},
-  {id:'twin',calm:.78,core:[14,1],rocks:[[1,0],[1,9],[8,0],[14,6]],routes:[
+  {id:'twin',calm:.72,core:[14,1],rocks:[[1,0],[1,9],[8,0],[14,6]],routes:[
     [[-1,2],[4,2],[4,5],[9,5],[9,8],[12,8],[12,4],[14,4],[14,1]],
     [[-1,8],[4,8],[4,5],[9,5],[9,2],[12,2],[12,4],[14,4],[14,1]]]}
 ]
@@ -45,7 +45,7 @@ export const FOES={
   lantern:{size:2,hp:3.4,speed:1.05,bite:2,pay:3.4,r:.42},
   whale:{size:2,hp:46,speed:.58,bite:10,pay:22,r:.95,armor:1.3,boss:true}
 }
-export const LEVELS={easy:{hp:.5,core:30},normal:{hp:1,core:20},hard:{hp:1.3,core:15}}
+export const LEVELS={easy:{hp:.47,core:30},normal:{hp:1,core:20},hard:{hp:1.3,core:15}}
 
 // The thirty waves: [creature, how many, seconds between them, seconds before the first].
 const PLAN=[
@@ -87,7 +87,7 @@ export const waveOf=n=>n<WAVES?PLAN[n]:ENDLESS[(n-WAVES)%ENDLESS.length]
 export const firstOf=kind=>PLAN.findIndex(wave=>wave.some(([k])=>k===kind))
 export const healthOf=(n,level='normal')=>{
   const late=Math.max(0,n-WAVES+1)
-  return 21*(1+n*.19)*1.095**n*1.07**late*LEVELS[level].hp
+  return 21*(1+n*.19)*1.1**n*1.07**late*LEVELS[level].hp
 }
 export const armorOf=(kind,n)=>FOES[kind].armor?FOES[kind].armor*(2+Math.max(0,n-5)*.55):0
 const purse=n=>62+n*13
@@ -95,7 +95,8 @@ export const clearPay=n=>24+n*3
 export const gasPay=n=>3+Math.floor(n/5)+((n+1)%10?0:8)
 export const MINER=[[110,16],[170,20],[250,26],[350,34],[480,44]] // price, extra crystals after every wave
 export const ROBOTS=[160,340]
-export const TECH=10,BOOST=.15 // Research levels, and what each adds to the damage.
+export const THAW=.7 // Seconds after a freeze before the same creature can freeze again, so many cryo turrets do not hold a swarm for good.
+export const TECH=10,BOOST=.2 // Research levels, and what each adds to the damage.
 export const techCost=level=>4+level*2
 const COUNTDOWN=25
 
@@ -265,7 +266,7 @@ export const earlyBonus=s=>s.timer===null?0:Math.floor(s.timer*(.5+s.wave*.06))
 
 export function start(s){
   if(s.phase!=='prep')return false
-  const bonus=earlyBonus(s)
+  const bonus=earlyBonus(s),timer=s.timer
   s.crystals+=bonus;s.timer=null;s.phase='fight';s.clock=0
   const plan=waveOf(s.wave),routes=world(s).tracks.length
   const weight=plan.reduce((n,[kind,count])=>n+FOES[kind].pay*count,0)
@@ -274,13 +275,13 @@ export function start(s){
   s.spawns=plan.flatMap(([kind,count,gap,delay=0])=>Array.from({length:count},(_,i)=>({kind,at:delay+i*gap,route:0,pay:each*FOES[kind].pay})))
     .sort((a,b)=>a.at-b.at)
   for(const spawn of s.spawns)spawn.route=turn++%routes
-  emit(s,'wave',{n:s.wave,bonus})
+  emit(s,'wave',{n:s.wave,bonus,timer})
   return true
 }
 function spawn(s,kind,route,pay,d=0){
   const f=FOES[kind],hp=f.hp*healthOf(s.wave,s.level)*world(s).calm*(f.boss&&s.wave>20?.8:1)
   s.foes.push({id:s.nextId++,kind,route,d,off:f.boss?0:(random(s)-.5)*.56,hp,max:hp,pay,armor:armorOf(kind,s.wave),size:f.size,
-    slow:0,slowFor:0,frozen:0,weak:0,tick:random(s)*2+1.5,seen:!f.hidden,calls:f.boss?2:0,x:-9,y:-9,a:0,hit:0})
+    slow:0,slowFor:0,frozen:-THAW,weak:0,tick:random(s)*2+1.5,seen:!f.hidden,calls:f.boss?2:0,x:-9,y:-9,a:0,hit:0})
   const e=s.foes.at(-1);move(s,e,0)
   return e
 }
@@ -344,7 +345,7 @@ function fire(s,t){
     emit(s,'gun',{x:t.x,y:t.y,u:f.x,v:f.y,spec:t.spec});hurt(s,f,st.dmg,'shot',t,st.pierce)
   }else if(t.kind==='cryo'){
     chill(f,st.slow,1.3);t.count=(t.count??0)+1
-    if(st.freeze&&t.count%4===0)for(const g of s.foes)if(!FOES[g.kind].boss&&targetable(g)&&hyp(g.x-f.x,g.y-f.y)<=1)g.frozen=Math.max(g.frozen,st.freeze)
+    if(st.freeze&&t.count%4===0)for(const g of s.foes)if(!FOES[g.kind].boss&&g.frozen<=-THAW&&targetable(g)&&hyp(g.x-f.x,g.y-f.y)<=1)g.frozen=st.freeze
     emit(s,'cryo',{x:t.x,y:t.y,u:f.x,v:f.y});hurt(s,f,st.dmg,'shot',t)
   }else if(t.kind==='missile'){
     const taken=[f]

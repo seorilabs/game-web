@@ -12,6 +12,7 @@ export const PLANS={
   greedy:{gun:3,pulse:2,missile:3,cryo:1.2,rail:2,radar:1,tech:['shot','blast','wave'],smart:true,mine:5},
   guns:{gun:1,tech:['shot']},
   unread:{gun:3,cryo:1,rail:3.5,radar:1,tech:[],smart:true},
+  stubborn:{gun:1,missile:7,cryo:1,radar:1,tech:[],smart:true,mine:4},
   missiles:{gun:1,missile:4,tech:['blast']},
   blind:{gun:3,pulse:2,missile:3,cryo:1,rail:2,tech:['shot','blast','wave'],smart:true},
   careless:{gun:3,pulse:2,missile:3,cryo:1,rail:2,radar:1,tech:[]}

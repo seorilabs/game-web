@@ -139,6 +139,17 @@ test('cold slows, a flash freeze stops, and whales shrug off half',()=>{
   assert.ok(moved('whale','fog')>moved('whale')*.7)
 })
 
+test('a frozen creature stays free for a moment, so many flash freezers never hold a swarm for good',()=>{
+  const s=R.fresh({map:0,level:'normal',seed:3});s.wave=15;s.crystals=1e6
+  for(let x=3;x<11;x++){const t=R.build(s,'cryo',x,2);Object.assign(t,{ready:true,level:4,spec:'freeze'})}
+  s.jobs=[];R.refresh(s);R.start(s)
+  const at=new Map();let longest=0,froze=0
+  for(let i=0;i<3000&&s.phase==='fight';i++){
+    R.step(s);s.events.length=0
+    for(const f of s.foes){f.hp=f.max;if(f.frozen>0){const n=(at.get(f.id)??0)+R.DT;at.set(f.id,n);longest=Math.max(longest,n);froze++}else at.set(f.id,0)}
+  }
+  assert.ok(froze>0);assert.ok(longest<1,`${longest}`)
+})
 test('creatures that get through cost the refinery, and none left means the run is lost',()=>{
   const s=rich();s.core=3;const end=R.lengthOf(R.world(s).tracks[0]);swarm(s,[['ray',end-.01],['shell',end-.01]])
   run(s,.2);assert.equal(s.core,0);assert.equal(s.phase,'lost');assert.ok(s.events.some(e=>e.type==='lost'))
@@ -202,7 +213,7 @@ test('balance: two different plans win every deck, and no plan wins without rese
   const wins=(name,more)=>[1,2,3].filter(seed=>play(PLANS[name],{seed,...more}).won).length
   for(const map of [0,1,2]){
     assert.ok(wins('steel',{map})>=1,`steel ${map}`);assert.ok(wins('boom',{map})>=1,`boom ${map}`)
-    assert.equal(wins('unread',{map}),0);assert.equal(wins('blind',{map}),0);assert.equal(wins('guns',{map}),0)
+    assert.equal(wins('unread',{map}),0);assert.equal(wins('stubborn',{map}),0);assert.equal(wins('blind',{map}),0);assert.equal(wins('guns',{map}),0)
   }
   assert.equal(wins('mixed',{level:'easy'}),3);assert.ok(wins('careless',{level:'hard'})===0)
 })

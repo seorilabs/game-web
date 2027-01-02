@@ -151,7 +151,7 @@ def touch_build(new):
     gas = p.number('#gas')
     p.press('[data-do=tech-blast]')
     assert p.number('#gas') == gas-4
-    expect(p.at('[data-do=tech-blast]')).to_contain_text('+15%')
+    expect(p.at('[data-do=tech-blast]')).to_contain_text('+20%')
     p.press('[data-do=mine]')
     p.press('[data-do=robot]')
     p.snap('touch-lab')
@@ -182,7 +182,7 @@ def keys_only(new):
     expect(p.at('#notice')).to_contain_text('Lane')
     p.page.keyboard.press('Escape')
     p.page.keyboard.press('ArrowDown')
-    p.page.wait_for_function('k=>JSON.parse(localStorage.getItem(k)).run.turrets.every(t=>t.ready)', arg=KEY)
+    p.page.wait_for_function('k=>JSON.parse(localStorage.getItem(k)).run.turrets.every(t=>t.ready)', arg=KEY, timeout=30000)
     p.page.keyboard.press('Enter')
     expect(p.at('#info')).to_contain_text('Level 1')
     p.page.keyboard.press('u')
@@ -192,13 +192,17 @@ def keys_only(new):
     p.page.keyboard.press('x')
     expect(p.at('[data-do=sell]')).to_contain_text('again')
     assert len(p.saved()['run']['turrets']) == 3
-    p.page.wait_for_timeout(300)
     p.page.keyboard.press('x')
     assert len(p.saved()['run']['turrets']) == 2
     # The arrows work right after the mouse, and the letters with a Korean keyboard.
     p.press('[data-kind=gun]')
     p.page.keyboard.press('ArrowRight')
     expect(p.at('#notice')).to_contain_text('Column')
+    p.page.keyboard.press('Escape')
+    for _ in range(4):
+        p.page.keyboard.down('2')  # A held key repeats.
+    expect(p.at('[data-kind=pulse]')).to_have_attribute('aria-pressed', 'true')
+    p.page.keyboard.up('2')
     p.page.keyboard.press('Escape')
     p.page.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ㅔ',code:'KeyP',bubbles:true}))")
     expect(p.at('#halt')).to_be_visible()
@@ -255,6 +259,35 @@ def pause_and_resume(new):
     p.press('#begin')
     expect(p.at('#wave')).to_have_text('1/30')
     p.context.close()
+
+    # The reward for an early start stays with the wave that was started early.
+    p = new().open("s.wave=3;s.crystals=300;s.timer=20;put('gun',5,2)")
+    p.press('#resume')
+    expect(p.at('#pause')).to_have_attribute('aria-pressed', 'true')
+    p.press('#launch')
+    assert p.number('#crystals') == 313
+    p.press('#menu')
+    p.press('[data-go=leave]')
+    p.press('#resume')
+    expect(p.at('#launch small')).to_contain_text('in 20s')
+    assert p.number('#crystals') == 300
+    p.context.close()
+
+    # Another app in front pauses the fight, and both ways on are within reach of a finger on every phone.
+    for size in [(430, 932), (440, 956), (667, 375)]:
+        p = new(size=size, touch=True, lang='ko').open("s.wave=3;put('gun',5,2)")
+        p.press('#resume')
+        p.press('#launch')
+        for way in ('#pause', '[data-go=back]'):
+            p.page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden")
+            expect(p.at('#halt')).to_be_visible()
+            box = p.at('#pause').bounding_box()
+            assert box['x'] + box['width'] <= size[0] and box['width'] >= 40, (size, box)
+            if way != '#pause':
+                p.press('#menu')
+            p.press(way)
+            expect(p.at('#halt')).to_be_hidden()
+        p.context.close()
 
 
 def lost_and_retry(new):
@@ -345,6 +378,48 @@ def steady_hands(new):
         p.context.close()
 
 
+def nothing_moves(new):
+    """Every panel of every turret keeps its rows in place and on screen, and the header keeps its buttons at any width."""
+    run = ("s.wave=29;s.timer=20;s.crystals=9990;s.gas=990;s.tech={shot:10,blast:10,wave:10};const K=['gun','pulse','missile','cryo','radar','rail'];"
+           "K.forEach((k,i)=>{put(k,3+i,2,1);put(k,3+i,3,2);put(k,3+i,0,3);put(k,3+i,7,4,R.TURRETS[k].specs[i%2])})")
+    rows = """()=>{const info=document.querySelector('#info').getBoundingClientRect(),y=q=>{const e=document.querySelector('#info '+q);return e?Math.round(e.getBoundingClientRect().top):0}
+      const last=document.querySelector('#info .row:last-child').getBoundingClientRect(),cut=[...document.querySelectorAll('#info button,#info .facts b')].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent)
+      return {rows:[y('.row.up'),y('.row.fixed')],last:last.bottom,edge:Math.min(info.bottom,innerHeight),cut}}"""
+    for size in [(320, 568), (360, 640), (390, 844), (844, 390), (740, 360), (1280, 720), (1440, 900), (1920, 1080)]:
+        for lang in ('ko', 'en'):
+            p = new(size=size, lang=lang).open(run)
+            p.press('#resume')
+            seen, lab = set(), p.at('#lab').bounding_box() if size[0] > 1000 else None
+            for x in range(3, 9):
+                for y in (2, 3, 0, 7):
+                    p.page.evaluate("([x,y])=>{document.querySelector('#scene').focus()}", [x, y])
+                    p.deck(x, y)
+                    expect(p.at('[data-do=close]')).to_be_visible()
+                    got = p.page.evaluate(rows)
+                    seen.add(tuple(got['rows']))
+                    assert got['last'] <= got['edge'] + .5 and not got['cut'], (size, lang, x, y, got)
+                    p.page.keyboard.press('Escape')
+            assert len(seen) == 1, (size, lang, seen)
+            if lab:
+                for kind in ('gun', 'pulse', 'missile', 'cryo', 'radar', 'rail'):
+                    p.press(f'[data-kind={kind}]')
+                    assert p.at('#lab').bounding_box() == lab and lab['y'] + lab['height'] <= size[1], (size, lang, kind)
+                    box, button = p.at('#info').bounding_box(), p.at('[data-do=cancel]').bounding_box()
+                    assert button['y'] + button['height'] <= box['y'] + box['height'], (size, lang, kind)
+                    p.page.keyboard.press('Escape')
+            p.context.close()
+    p = new(lang='en').open(run)
+    p.press('#resume')
+    for height in (360, 620, 956):
+        for width in [*range(568 if height < 500 else 320, 1000, 12), 428 + 240 * (height < 500), 430 + 237 * (height < 500)]:
+            p.page.set_viewport_size({'width': width, 'height': height})
+            bad = p.page.evaluate("""()=>{const all=[...document.querySelector('header').children].filter(e=>!e.hidden&&e.getBoundingClientRect().width),out=[]
+              const edge=document.querySelector('header').getBoundingClientRect().right;let end=0
+              for(const e of all){const r=e.getBoundingClientRect();if(r.left<end-.5||r.right>Math.min(edge,innerWidth)+.5||e.scrollWidth>e.clientWidth+1||e.matches('button')&&r.width<40)out.push([e.id,r.left,r.right,e.scrollWidth,e.clientWidth]);end=r.right}return out}""")
+            assert not bad, (width, height, bad)
+    p.context.close()
+
+
 def last_wave(new):
     """The thirtieth wave with two whales, the result, and the endless waves after it."""
     p = new(lang='ko').open("""s.wave=29;s.crystals=90000;s.tech={shot:10,blast:10,wave:10}
@@ -361,6 +436,9 @@ def last_wave(new):
     p.snap('won')
     saved = p.saved()
     assert saved['best']['dawn']['normal'] == {'wave': 30, 'stars': 3} and saved['run']['endless'] and saved['run']['wave'] == 30
+    p.press('[data-go=again]')
+    expect(p.at('[data-go=again]')).to_contain_text('정말')
+    assert p.saved()['run']['endless'], 'One press does not throw the endless run away'
     p.press('[data-go=endless]')
     expect(p.at('#wave')).to_have_text('31')
     p.press('#launch')
@@ -464,6 +542,21 @@ def trouble(new):
     expect(p.at('#resume')).to_be_disabled()
     p.context.close()
 
+    # Nothing is ordered before the pictures are there, neither with the mouse nor with the keys.
+    p, late = new(), []
+    p.page.route('**/foe-whale.webp', lambda route: late.append(route))
+    p.page.goto(ORIGIN+GAME, wait_until='commit')
+    p.press('#begin')
+    for key in ('1', 'ArrowRight', 'Enter', 'n'):
+        p.page.keyboard.press(key)
+    p.deck(5, 2)
+    expect(p.at('#launch')).to_be_disabled()
+    expect(p.at('#notice')).to_contain_text('Loading')
+    assert p.number('#crystals') == 220
+    late[0].continue_()
+    expect(p.at('#launch')).to_be_enabled()
+    p.context.close()
+
     # The deck picture can fail alone: plain plates stand in for it, without a storm of requests.
     p, asked = new().open("s.wave=3;put('gun',5,2)"), []
     p.page.route('**/deck-0-*.webp', lambda route: (asked.append(1), route.abort()))
@@ -490,7 +583,7 @@ def trouble(new):
     p.context.close()
 
 
-JOURNEYS = {f.__name__: f for f in (first_wave, touch_build, keys_only, pause_and_resume, lost_and_retry, steady_hands, last_wave, languages, sizes, announced, trouble)}
+JOURNEYS = {f.__name__: f for f in (first_wave, touch_build, keys_only, pause_and_resume, lost_and_retry, steady_hands, nothing_moves, last_wave, languages, sizes, announced, trouble)}
 wanted = sys.argv[1:]
 engines = [a for a in wanted if a in ('chromium', 'webkit')] or ['chromium', 'webkit']
 names = [a for a in wanted if a in JOURNEYS] or list(JOURNEYS)

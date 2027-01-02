@@ -117,8 +117,8 @@ const versus=ammo=>{
 const button=(act,label,more='',cls='')=>`<button type="button" data-do="${act}" class="${cls}" ${more}>${label}</button>`
 function facts(u,next){
   const a=u.st,b=next,out=[]
-  const fact=(name,x,y,unit='')=>out.push(`<span>${name}<b>${x}${unit}${y!==undefined&&y!==x?` <u>→ ${y}${unit}</u>`:''}</b></span>`)
-  if(u.kind!=='radar'){fact(t('피해','Damage'),num(a.dmg),b?num(b.dmg):undefined);fact(t('초당 발사','Shots/s'),num(1/a.cd),b?num(1/b.cd):undefined)}
+  const fact=(name,x,y,unit='',cls='')=>out.push(`<span class="${cls}">${name}<b>${x}${y!==undefined&&y!==x?` <u>→ ${y}</u>`:''}${unit}</b></span>`)
+  if(u.kind!=='radar'){fact(t('피해','Damage'),num(a.dmg),b?num(b.dmg):undefined);fact(t('초당 발사','Shots/s'),num(1/a.cd),b?num(1/b.cd):undefined,'',a.slow?'rate':'')}
   else fact(t('공격력 보너스','Damage bonus'),Math.round(a.aura*100),b?Math.round(b.aura*100):undefined,'%')
   fact(t('사거리','Range'),num(a.range),b?num(b.range):undefined)
   if(a.slow)fact(t('감속','Slow'),Math.round(a.slow*100),b?Math.round(b.slow*100):undefined,'%')
@@ -140,13 +140,13 @@ function infoHtml(){
     else if(u.ready&&u.level<3)up=button('up',`${t('강화','Upgrade')} ${cost(R.upCost(u))}`,'','action')
     else if(u.level===3)up=R.TURRETS[u.kind].specs.map((k,i)=>button('spec-'+k,`<kbd>${'QE'[i]}</kbd><span>${specs[k]} ${cost(R.upCost(u),R.upGas(u))}</span><small>${notes[k]}</small>`,`aria-keyshortcuts="${'QE'[i]}"`)).join('')
     const aim=!u.ready||u.kind==='pulse'||u.kind==='radar'||u.spec==='fog'?'':button('mode',`<small>${t('먼저 쏠 적','Target')}</small>${N.modeNames()[u.mode]}`)
-    const away=button('sell',u.ready?`<small>${selling?t('한 번 더 누르면 철거','Press again to sell'):t('철거','Sell')}</small><span id="refund"></span>`:t('취소하고 전부 돌려받기','Cancel for a full refund'),'',selling?'sure':'')
+    const away=button('sell',u.ready?`<small>${selling?t('한 번 더','Press again'):t('철거','Sell')}</small><span id="refund"></span>`:t('취소하고 전부 돌려받기','Cancel for a full refund'),'',selling?'sure':'')
     return title+facts(u,u.ready&&u.level<3&&!busy?nextStats(u):null)+`<div class="row up">${up}</div><div class="row fixed${aim?'':' wide'}">${aim}${away}${button('close',t('닫기','Close'))}</div>`
   }
   if(tool){
     const d=R.TURRETS[tool],spot=cursor&&hand!=='mouse'&&R.canPlace(s,cursor.x,cursor.y),able=s.crystals>=d.cost
     const put=!able?t('수정이 모자라요','Not enough crystals'):spot?t('여기에 짓기','Build here'):t('지을 빈칸을 누르세요','Press an empty plate')
-    return `<h3><span>${names[tool]}</span>${cost(d.cost)}</h3><p>${N.turretNotes()[tool]}${hand==='mouse'?' '+t('갑판의 빈칸을 누르면 지어요.','Press an empty plate to build.'):''}</p>${d.ammo&&d.ammo!=='shot'?versus(d.ammo):''}<div class="row">${hand==='mouse'?'':button('place',put,spot&&able?'':'disabled','action')}${button('cancel',t('그만두기','Cancel'))}</div>`
+    return `<h3><span>${names[tool]}</span>${cost(d.cost)}</h3><p>${N.turretNotes()[tool]}</p>${d.ammo&&d.ammo!=='shot'?versus(d.ammo):''}<div class="row">${hand==='mouse'?'':button('place',put,spot&&able?'':'disabled','action')}${button('cancel',t('그만두기','Cancel'))}</div>`
   }
   const [kind,text]=hint()
   return `<p class="hint ${kind}">${text}</p>`
@@ -160,11 +160,11 @@ function shopHtml(){
 function labHtml(){
   const names=N.ammoNames(),users=N.ammoUsers(),out=R.AMMO.map(a=>{
     const level=s.tech[a],full=level>=R.TECH
-    return button('tech-'+a,`<span>${names[a]} +${Math.round(level*R.BOOST*100)}%</span><small>${users[a]}</small>${full?`<span class="cost">${t('완료','Max')}</span>`:cost(0,R.techCost(level))}`)
+    return button('tech-'+a,`<span>${names[a]}</span><small>${users[a]}</small><span>+${Math.round(level*R.BOOST*100)}% ${full?`<span class="cost">${t('완료','Max')}</span>`:cost(0,R.techCost(level))}</span>`)
   })
   const m=R.MINER[s.miner],price=R.ROBOTS[s.robots.length-1]
   out.push(button('mine',`<span>${t('수정 채굴기','Crystal drill')} ${s.miner}/${R.MINER.length}</span><small>${m?t(`웨이브마다 +${m[1]}`,`+${m[1]} every wave`):t('모두 설치함','All installed')}</small>${m?cost(m[0]).replace('class="cost"','class="cost crystal"'):''}`))
-  out.push(button('robot',`<span>${t('정비 로봇','Robot')} ${s.robots.length}/${R.ROBOTS.length+1}</span><small>${price?t('한 번에 한 곳 더 짓기','Work on one more at once'):t('모두 배치함','All out')}</small>${price?cost(price).replace('class="cost"','class="cost crystal"'):''}`))
+  out.push(button('robot',`<span>${t('정비 로봇','Robot')} ${s.robots.length}/${R.ROBOTS.length+1}</span><small>${price?t('한 번에 한 곳 더 짓기','One more order at once'):t('모두 배치함','All out')}</small>${price?cost(price).replace('class="cost"','class="cost crystal"'):''}`))
   return out.join('')
 }
 // Markup is rebuilt only when its shape changes, so a press is never lost to a redraw. Numbers change in place.
@@ -193,7 +193,7 @@ function refresh(){
   html('nextText',[lang,s.wave,fight].join(),()=>`<h2>${fight?t(`${s.wave+1}웨이브`,`Wave ${s.wave+1}`):t(`다음 · ${s.wave+1}웨이브`,`Next · Wave ${s.wave+1}`)}</h2><div class="herd">${herd(s.wave)}</div>`)
   fit()
   const go=$('launch'),bonus=R.earlyBonus(s)
-  go.disabled=fight||R.ended(s);put(go.firstElementChild,fight?t('막는 중','Defending'):t('웨이브 시작','Start wave'))
+  go.disabled=fight||R.ended(s)||!loaded;put(go.firstElementChild,fight?t('막는 중','Defending'):t('웨이브 시작','Start wave'))
   put(go.lastElementChild,fight?t(`남은 적 ${s.foes.length+s.spawns.length}`,`${s.foes.length+s.spawns.length} left`):s.timer===null?'':t(`${Math.ceil(s.timer)}초 뒤`,`in ${Math.ceil(s.timer)}s`)+(bonus?` · +${bonus}`:''))
   html('shop',[lang,tool,s.wave,R.KINDS.map(k=>R.open(s,k))].join(),shopHtml)
   for(const b of $('shop').children)b.classList.toggle('poor',!b.disabled&&s.crystals<R.TURRETS[b.dataset.kind].cost)
@@ -241,17 +241,19 @@ function place(x,y){
   if(ok&&s.crystals<R.TURRETS[tool].cost){tool=null;refresh()}
   return ok
 }
-function act(name){
+function act(name,byKey=false){
   const u=chosen()
   if(name==='close'){picked=0;refresh();return canvas.focus({preventScroll:true})}
   if(name==='cancel'){tool=null;cursor=null;refresh();return canvas.focus({preventScroll:true})}
   if(name==='place'&&cursor)return place(cursor.x,cursor.y)
   if(name==='mode'&&u){u.mode=R.MODES[(R.MODES.indexOf(u.mode)+1)%R.MODES.length];return did(true)}
-  if(name==='sell'&&u?.ready&&!(selling&&performance.now()>selling-2750)){ // Selling loses crystals, so it takes two presses.
+  if(name==='sell'&&u?.ready&&!(selling&&(byKey||performance.now()>selling-2750))){ // Selling loses crystals, so it takes two presses, and a double click is one.
     if(!selling){selling=performance.now()+3000;notify(t(`한 번 더 누르면 철거해요 · +${R.refund(s,u)}`,`Press again to sell · +${R.refund(s,u)}`))}
     return refresh()
   }
-  if(name==='sell'&&u){selling=0;R.sell(s,u);picked=0;canvas.focus({preventScroll:true});audio.play('sell');dirty=true;if(s.phase==='prep')checkpoint();return refresh()}
+  if(name==='sell'&&u){
+    const back=R.refund(s,u),had=u.ready;selling=0;R.sell(s,u);notify(had?t(`철거했어요 · +${back}`,`Sold · +${back}`):t(`취소했어요 · +${back}`,`Cancelled · +${back}`),false,1800)
+    picked=0;canvas.focus({preventScroll:true});audio.play('sell');dirty=true;if(s.phase==='prep')checkpoint();return refresh()}
   if((name==='up'||name.startsWith('spec-'))&&u){
     if(s.crystals<R.upCost(u))return did(false,poor());if(s.gas<R.upGas(u))return did(false,dry())
     return did(R.upgrade(s,u,name==='up'?null:name.slice(5)))
@@ -317,19 +319,20 @@ addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||!s||!play()||panel.open)return
   // With a Korean keyboard the letter is in the code, not in the key.
   const key=/^Key[A-Z]$/.test(e.code)&&!/^[a-z]$/i.test(e.key)?e.code[3].toLowerCase():e.key.length===1?e.key.toLowerCase():e.key,inCanvas=document.activeElement===canvas||document.activeElement===document.body
+  if(!loaded&&key!=='Escape')return
   const n=Number(key)
-  if(n>=1&&n<=R.KINDS.length){hand='key';cursor??={x:2,y:2};take(R.KINDS[n-1]);canvas.focus({preventScroll:true});return e.preventDefault()}
+  if(n>=1&&n<=R.KINDS.length){if(e.repeat)return;hand='key';cursor??={x:2,y:2};take(R.KINDS[n-1]);canvas.focus({preventScroll:true});return e.preventDefault()}
   const arrow={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[key]
   if(arrow&&play()){
     e.preventDefault();canvas.focus({preventScroll:true});hand='key';const [u,v]=view.turned?[arrow[1],arrow[0]]:arrow
     cursor=cursor?{x:Math.max(0,Math.min(R.W-1,cursor.x+u)),y:Math.max(0,Math.min(R.H-1,cursor.y+v))}:{x:2,y:2}
     notify(describe(cursor),false,1500);return refresh()
   }
-  if((key==='Enter'||key===' ')&&inCanvas&&cursor){e.preventDefault();if(e.repeat)return;hand='key';return tool?place(cursor.x,cursor.y):select(cursor)}
+  if((key==='Enter'||key===' ')&&inCanvas&&cursor){e.preventDefault();if(e.repeat)return;hand='key';if(tool&&R.at(s,cursor.x,cursor.y))tool=null;return tool?place(cursor.x,cursor.y):select(cursor)}
   if(e.repeat)return
   const shortcut={p:()=>$('pause').click(),f:()=>$('speed').click(),n:()=>{if(!$('launch').disabled)$('launch').click()},
     u:()=>{const k=chosen();if(k?.ready&&k.level<3)act('up');else if(k?.level===3)notify(t('Q나 E로 특화를 고르세요','Choose a specialization with Q or E'))},
-    q:()=>special(0),e:()=>special(1),x:()=>{if(chosen())act('sell')},t:()=>{if($('info').querySelector('[data-do=mode]'))act('mode')},
+    q:()=>special(0),e:()=>special(1),x:()=>{if(chosen())act('sell',true)},t:()=>{if($('info').querySelector('[data-do=mode]'))act('mode')},
     Escape:()=>{if(tool||picked){tool=null;picked=0;refresh();canvas.focus({preventScroll:true})}else menu()}}[key]
   if(shortcut){e.preventDefault();audio.enable();shortcut()}
 })
@@ -342,7 +345,7 @@ function drain(){
     view.effect(e,reduced())
     audio.play(e.type==='kill'?e.kind==='whale'?'whale':'kill':e.type==='wave'?R.waveOf(e.n).some(([k])=>k==='whale')?'boss':'wave':SOUND[e.type])
     if(e.type==='zap')notify(t('포탑이 감전됐어요. 로봇이 고치러 가요.','A turret is down. A robot is on its way.'))
-    if(e.type==='wave')keep(R.pack(s)) // Leaving or losing comes back to this moment.
+    if(e.type==='wave')keep(R.pack({...s,crystals:s.crystals-e.bonus,timer:e.timer})) // Leaving comes back to the moment before the start, without the bonus for it.
     if(e.type==='leak'&&s.core&&performance.now()>leakEnd){leakEnd=performance.now()+1500;notify(t(`정제로가 공격받았어요. 내구도 ${s.core}`,`The refinery was hit. ${s.core} left`))}
     if(e.type==='done')dirty=true
     if(e.type==='clear'){
@@ -391,7 +394,7 @@ function result(won){
 }
 $('panelBody').onclick=e=>{
   const go=e.target.closest('[data-go]')?.dataset.go;if(!go)return
-  if(go==='again'&&panel.dataset.kind!=='won'&&armed!=='again'){armed='again';put(e.target.closest('button'),t('정말 처음부터?','Really restart?'));return}
+  if(go==='again'&&armed!=='again'){armed='again';put(e.target.closest('button'),t('정말 처음부터?','Really restart?'));return}
   closing=go;panel.close()
 }
 $('panelBody').oninput=e=>{
@@ -410,6 +413,7 @@ panel.onclose=()=>{
     const past=go==='rewind'?save.data.past.slice(-1):save.data.past,run=R.unpack(past[0]??save.data.run)
     return run?enter(run,past):leave()
   }
+  if(go==='back')paused=false
   if(go==='endless'){R.goOn(s);checkpoint()}
   else if(s&&R.ended(s))return result(s.phase==='won') // A browser may close the result on a second Escape.
   refresh();canvas.focus({preventScroll:true})
