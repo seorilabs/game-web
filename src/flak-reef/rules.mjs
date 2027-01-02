@@ -96,6 +96,7 @@ export const gasPay=n=>3+Math.floor(n/5)+((n+1)%10?0:8)
 export const MINER=[[110,16],[170,20],[250,26],[350,34],[480,44]] // price, extra crystals after every wave
 export const ROBOTS=[160,340]
 export const THAW=.7 // Seconds after a freeze before the same creature can freeze again, so many cryo turrets do not hold a swarm for good.
+export const SPEC_TECH=3 // A specialization opens with this much research in the turret's own ammunition. Radar takes any.
 export const TECH=10,BOOST=.33 // Research levels, and what each adds to the damage.
 export const techCost=level=>4+level*2
 const COUNTDOWN=25
@@ -224,9 +225,10 @@ export function build(s,kind,x,y){
   refresh(s);emit(s,'order',{x,y})
   return t
 }
+export const specOpen=(s,kind)=>(TURRETS[kind].ammo?[TURRETS[kind].ammo]:AMMO).some(a=>s.tech[a]>=SPEC_TECH)
 export function upgrade(s,t,spec=null){
   if(ended(s)||!t.ready||t.level>3||pending(s,t)||s.crystals<upCost(t)||s.gas<upGas(t))return false
-  if(t.level===3!==(TURRETS[t.kind].specs.includes(spec)))return false
+  if(t.level===3!==(TURRETS[t.kind].specs.includes(spec))||t.level===3&&!specOpen(s,t.kind))return false
   const pay=upCost(t),gas=upGas(t)
   s.crystals-=pay;s.gas-=gas;t.spent+=pay
   const time=TURRETS[t.kind].time*(t.level===3?1.8:1.2)

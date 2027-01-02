@@ -143,22 +143,32 @@ def touch_build(new):
         p.press('[data-do=up]')
         expect(p.at('[data-do=up]')).to_be_disabled()
         expect(p.at('#info')).to_contain_text(level, timeout=12000)
+    expect(p.at('[data-do=spec-salvo]')).to_be_disabled()
+    expect(p.at('[data-do=spec-salvo]')).to_contain_text('폭약 연구 3단계')
+    p.press('[data-do=close]')
+    expect(p.at('#info')).to_contain_text('가스가 모였어요')
+    p.press('#tabLab')
+    gas = p.number('#gas')
+    p.press('[data-do=tech-blast]')
+    assert p.number('#gas') == gas-4
+    expect(p.at('[data-do=tech-blast]')).to_contain_text('+33%')
+    p.press('[data-do=tech-blast]')
+    p.press('[data-do=tech-blast]')
+    expect(p.at('#notice')).to_contain_text('특화가 열렸어요')
+    p.deck(5, 2)
     p.press('[data-do=spec-salvo]')
+    expect(p.at('[data-do=spec-salvo]')).to_have_count(0, timeout=12000)
     expect(p.at('#info')).to_contain_text('삼연장', timeout=12000)
     p.press('[data-do=mode]')
     expect(p.at('[data-do=mode]')).to_contain_text('튼튼한 적')
     p.snap('touch-special')
     p.press('[data-do=close]')
     p.press('#tabLab')
-    gas = p.number('#gas')
-    p.press('[data-do=tech-blast]')
-    assert p.number('#gas') == gas-4
-    expect(p.at('[data-do=tech-blast]')).to_contain_text('+33%')
     p.press('[data-do=mine]')
     p.press('[data-do=robot]')
     p.snap('touch-lab')
     run = p.saved()['run']
-    assert (run['tech']['blast'], run['miner'], run['robots']) == (1, 1, 2)
+    assert (run['tech']['blast'], run['miner'], run['robots']) == (3, 1, 2)
     assert next(t for t in run['turrets'] if t['x'] == 5)['spec'] == 'salvo'
     p.context.close()
 
@@ -196,6 +206,18 @@ def keys_only(new):
     assert len(p.saved()['run']['turrets']) == 3
     p.page.keyboard.press('x')
     assert len(p.saved()['run']['turrets']) == 2
+    # Q and E choose a specialization, and say why when research has not opened it.
+    q = new().open("s.wave=12;s.crystals=900;s.gas=40;s.tech.blast=3;put('gun',5,2,3);put('missile',6,2,3)")
+    q.press('#resume')
+    q.deck(5, 2)
+    q.page.keyboard.press('q')
+    expect(q.at('#notice')).to_contain_text('Bullets research at level 3')
+    q.page.keyboard.press('Escape')
+    q.deck(6, 2)
+    q.page.keyboard.press('e')
+    expect(q.at('#info h3')).to_contain_text('Warhead', timeout=30000)
+    assert q.number('#gas') == 32
+    q.context.close()
     # The arrows work right after the mouse, and the letters with a Korean keyboard.
     p.press('[data-kind=gun]')
     p.page.keyboard.press('ArrowRight')
@@ -384,13 +406,15 @@ def nothing_moves(new):
     """Every panel of every turret keeps its rows in place and on screen, and the header keeps its buttons at any width."""
     run = ("s.wave=29;s.timer=20;s.crystals=9990;s.gas=990;s.tech={shot:10,blast:10,wave:10};const K=['gun','pulse','missile','cryo','radar','rail'];"
            "K.forEach((k,i)=>{put(k,3+i,2,1);put(k,3+i,3,2);put(k,3+i,0,3);put(k,3+i,7,4,R.TURRETS[k].specs[i%2])})")
-    mild = run.replace('{shot:10,blast:10,wave:10}', '{shot:6,blast:6,wave:6}')
+    mild = run.replace('{shot:10,blast:10,wave:10}', '{shot:2,blast:1,wave:0}')
+    order = ('ko', 'en')  # Full research in one language, closed specializations in the other, and the other way round on the next screen.
     rows = """()=>{const info=document.querySelector('#info').getBoundingClientRect(),y=q=>{const e=document.querySelector('#info '+q);return e?Math.round(e.getBoundingClientRect().top):0}
       const last=document.querySelector('#info .row:last-child').getBoundingClientRect(),cut=[...document.querySelectorAll('#info button,#info .facts,#info .facts b,#lab button')].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent)
       return {rows:[y('.row.up'),y('.row.fixed')],last:last.bottom,edge:Math.min(info.bottom,innerHeight),cut}}"""
-    for size in [(320, 568), (360, 640), (390, 844), (844, 390), (740, 360), (1024, 600), (1366, 641), (1280, 720), (1440, 900), (1920, 1080)]:
-        for lang in ('ko', 'en'):
-            p = new(size=size, lang=lang).open(run if lang == 'ko' else mild)
+    for size in [(320, 568), (360, 640), (390, 844), (844, 390), (740, 360), (568, 320), (1280, 580), (1024, 600), (1366, 641), (1280, 720), (1440, 900), (1920, 1080)]:
+        order = order[::-1]
+        for lang in order:
+            p = new(size=size, lang=lang).open(run if lang == order[0] else mild)
             p.press('#resume')
             seen, lab = set(), p.at('#lab').bounding_box() if size[0] > 1000 else None
             places = [(x, y) for x in range(3, 9) for y in (2, 3, 0, 7)]
@@ -401,9 +425,16 @@ def nothing_moves(new):
                 seen.add(tuple(got['rows']))
                 p.page.keyboard.press('x')
                 assert p.page.evaluate(rows)['last'] == got['last'], (size, lang, x, y, 'the armed sale')
-                assert got['last'] <= got['edge'] + .5 and not got['cut'], (size, lang, x, y, got)
+                assert (got['last'] <= got['edge'] + .5 or size[1] < 350) and not got['cut'], (size, lang, x, y, got)
                 p.page.keyboard.press('Escape')
             assert len(seen) == 1, (size, lang, seen)
+            if not lab:
+                p.at('#tabLab').click()
+            over = p.page.evaluate("""()=>[...document.querySelectorAll('#lab button')].map(b=>{const r=document.createRange(),o=b.getBoundingClientRect();r.selectNodeContents(b);const i=r.getBoundingClientRect()
+              return [b.textContent,Math.max(i.right-o.right,o.left-i.left,i.bottom-o.bottom,o.top-i.top)]}).filter(([,n])=>n>-1)""")
+            assert not over, (size, lang, over)
+            split = p.page.evaluate("()=>[...document.querySelectorAll('#lab .cost')].filter(c=>c.querySelector('svg')&&c.getBoundingClientRect().height>24).map(c=>c.textContent)")
+            assert not split, (size, lang, 'an icon over its number', split)
             if lab:
                 for kind in ('gun', 'pulse', 'missile', 'cryo', 'radar', 'rail'):
                     p.press(f'[data-kind={kind}]')
@@ -518,11 +549,11 @@ def sizes(new):
 def announced(new):
     """The creatures of every wave fit where they are announced, and the hint is there on every screen.
     On the lowest one, 568x320, the shop comes first and the hint is below it."""
-    for size in [(320, 568), (360, 740), (390, 844), (844, 390), (740, 360), (667, 375), (568, 320), (1366, 625), (1280, 720)]:
+    for size in [(320, 568), (360, 740), (390, 844), (844, 390), (740, 360), (667, 375), (568, 320), (1024, 592), (1366, 611), (1280, 720)]:
         for lang in ('en', 'ko'):
             p = new(size=size, lang=lang)
-            for wave in (2, 8, 19, 24, 29):
-                p.open(f"s.wave={wave};s.crystals=900;s.timer=20;put('gun',6,2)")
+            for wave in (0, 2, 6, 8, 19, 24, 29):
+                p.open(f"s.wave={wave};s.crystals=900;s.timer=20;" + ("put('gun',6,2)" if wave else ''))
                 p.press('#resume')
                 expect(p.at('#launch small')).to_contain_text('20')
                 hidden = p.page.evaluate("""()=>{const box=document.querySelector('.herd').getBoundingClientRect(),info=document.querySelector('#info'),out=[]

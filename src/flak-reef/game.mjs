@@ -108,6 +108,7 @@ function hint(){ // [kind, text]: what matters most right now.
   const fresh=kinds.find(k=>s.wave&&R.firstOf(k)===s.wave)
   if(fresh)return ['new',`<b>${t('새로운 적','New')} · ${N.foeNames()[fresh]}</b> ${N.foeNotes()[fresh]}`]
   if(s.gas>=4&&!Object.values(s.tech).some(Boolean))return ['do',t('가스가 모였어요. 연구에서 공격력을 올리세요.','You have gas. Raise your damage in Research.')]
+  if(s.turrets.some(u=>u.level===3&&!R.specOpen(s,u.kind)))return ['do',t(`연구를 ${R.SPEC_TECH}단계까지 올리면 그 탄을 쓰는 3단계 포탑을 특화할 수 있어요.`,`Research level ${R.SPEC_TECH} lets level 3 turrets of that ammunition specialize.`)]
   return ['',t('포탑을 누르면 능력을 보고 강화할 수 있어요. 다음 웨이브의 적을 보고 상성을 맞추세요.','Press a turret to inspect and upgrade it. Match your ammunition to the next wave.')]
 }
 const versus=ammo=>{
@@ -128,17 +129,19 @@ function facts(u,next){
 function nextStats(u){ // The next level, with the boosts this turret already has.
   const n=R.stats(s,u,u.level+1,null);n.dmg*=1+(u.boost??0);n.cd*=u.st.cd/R.stats(s,u).cd;return n
 }
+const needs=u=>{const a=R.TURRETS[u.kind].ammo;return a?t(`${N.ammoNames()[a]} 연구 ${R.SPEC_TECH}단계`,`${N.ammoNames()[a]} Lv ${R.SPEC_TECH}`):t(`연구 ${R.SPEC_TECH}단계`,`Any ammo Lv ${R.SPEC_TECH}`)}
+const locked=u=>t(`${needs(u)}부터 특화할 수 있어요`,`Specializations open with ${u.kind==='radar'?'any research':N.ammoNames()[R.TURRETS[u.kind].ammo]+' research'} at level ${R.SPEC_TECH}`)
 // The rows keep their places while a turret is built and upgraded, so that a second press never lands on another button.
 function infoHtml(){
   const u=chosen(),names=N.turretNames()
   if(u){
-    const job=R.pending(s,u),specs=N.specNames(),notes=N.specNotes(),busy=job?.act==='up'
+    const job=R.pending(s,u),specs=N.specNames(),notes=N.specNotes(),busy=job?.act==='up',open=R.specOpen(s,u.kind)
     const state=u.off>0?t('감전됨','Shocked'):u.spec?specs[u.spec]:t(`${u.level}단계`,`Level ${u.level}`)
     const title=`<h3><span>${names[u.kind]}</span><small>${state}</small></h3>`
     let up=`<p>${u.spec?notes[u.spec]:t('로봇이 짓고 있어요.','Your robot is building this.')}</p>`
     if(busy)up=button('up',t('강화하는 중','Upgrading'),'disabled','action')
     else if(u.ready&&u.level<3)up=button('up',`${t('강화','Upgrade')} ${cost(R.upCost(u))}`,'','action')
-    else if(u.level===3)up=R.TURRETS[u.kind].specs.map((k,i)=>button('spec-'+k,`<kbd>${'QE'[i]}</kbd><span>${specs[k]} ${cost(R.upCost(u),R.upGas(u))}</span><small>${notes[k]}</small>`,`aria-keyshortcuts="${'QE'[i]}"`)).join('')
+    else if(u.level===3)up=R.TURRETS[u.kind].specs.map((k,i)=>button('spec-'+k,`<kbd>${'QE'[i]}</kbd><span>${specs[k]} ${open?cost(R.upCost(u),R.upGas(u)):`<em>${needs(u)}</em>`}</span><small>${notes[k]}</small>`,`aria-keyshortcuts="${'QE'[i]}"`)).join('')
     const aim=!u.ready||u.kind==='pulse'||u.kind==='radar'||u.spec==='fog'?'':button('mode',`<small>${t('먼저 쏠 적','Target')}</small>${N.modeNames()[u.mode]}`)
     const away=button('sell',u.ready?`<small>${selling?t('한 번 더','Again?'):t('철거','Sell')}</small><span id="refund"></span>`:t('취소하고 전부 돌려받기','Cancel for a full refund'),'',selling?'sure':'')
     return title+facts(u,u.ready&&u.level<3&&!busy?nextStats(u):null)+`<div class="row up">${up}</div><div class="row fixed${aim?'':' wide'}">${aim}${away}${button('close',t('닫기','Close'))}</div>`
@@ -199,13 +202,13 @@ function refresh(){
   for(const b of $('shop').children)b.classList.toggle('poor',!b.disabled&&s.crystals<R.TURRETS[b.dataset.kind].cost)
   if(selling&&(!u?.ready||performance.now()>selling))selling=0
   const job=u&&R.pending(s,u),picking=Boolean(u||tool)
-  html('info',u?[lang,'u',u.id,u.level,u.spec,u.ready,u.off>0,job?.act,u.mode,selling,s.tech[R.TURRETS[u.kind].ammo],u.st.dmg,u.st.cd,u.st.aura].join():tool?[lang,'t',tool,hand,s.crystals>=R.TURRETS[tool].cost,cursor&&hand!=='mouse'&&R.canPlace(s,cursor.x,cursor.y)].join():[lang,'h',hint()].join(),infoHtml)
+  html('info',u?[lang,'u',u.id,u.level,u.spec,u.ready,u.off>0,job?.act,u.mode,selling,s.tech[R.TURRETS[u.kind].ammo],R.specOpen(s,u.kind),u.st.dmg,u.st.cd,u.st.aura].join():tool?[lang,'t',tool,hand,s.crystals>=R.TURRETS[tool].cost,cursor&&hand!=='mouse'&&R.canPlace(s,cursor.x,cursor.y)].join():[lang,'h',hint()].join(),infoHtml)
   if(aside.classList.contains('picking')!==picking)quiet=performance.now()+350
   aside.classList.toggle('picking',picking);aside.classList.toggle('chosen',Boolean(u))
   if(u){
     if($('kills'))put($('kills'),u.kills)
     if($('refund'))put($('refund'),'+'+R.refund(s,u))
-    for(const b of $('info').querySelectorAll('[data-do=up],[data-do^=spec]'))b.disabled=Boolean(job)||s.crystals<R.upCost(u)||s.gas<R.upGas(u)
+    for(const b of $('info').querySelectorAll('[data-do=up],[data-do^=spec]'))b.disabled=Boolean(job)||s.crystals<R.upCost(u)||s.gas<R.upGas(u)||u.level===3&&!R.specOpen(s,u.kind)
   }
   html('lab',[lang,Object.values(s.tech),s.miner,s.robots.length].join(),labHtml)
   const able={...Object.fromEntries(R.AMMO.map(a=>['tech-'+a,s.tech[a]<R.TECH&&s.gas>=R.techCost(s.tech[a])])),
@@ -255,11 +258,15 @@ function act(name,byKey=false){
     const back=R.refund(s,u),had=u.ready;selling=0;R.sell(s,u);notify(had?t(`철거했어요 · +${back}`,`Sold · +${back}`):t(`취소했어요 · +${back}`,`Cancelled · +${back}`),false,1800)
     picked=0;canvas.focus({preventScroll:true});audio.play('sell');dirty=true;if(s.phase==='prep')checkpoint();return refresh()}
   if((name==='up'||name.startsWith('spec-'))&&u){
+    if(u.level===3&&!R.specOpen(s,u.kind))return did(false,locked(u))
     if(s.crystals<R.upCost(u))return did(false,poor());if(s.gas<R.upGas(u))return did(false,dry())
     return did(R.upgrade(s,u,name==='up'?null:name.slice(5)))
   }
   let ok=false
-  if(name.startsWith('tech-'))ok=R.research(s,name.slice(5))
+  if(name.startsWith('tech-')){
+    const a=name.slice(5);ok=R.research(s,a)
+    if(ok&&s.tech[a]===R.SPEC_TECH)notify(t(`${N.ammoNames()[a]} 포탑의 특화가 열렸어요`,`${N.ammoNames()[a]} turrets can now specialize`))
+  }
   if(name==='mine')ok=R.mine(s)
   if(name==='robot')ok=R.hire(s)
   if(ok)audio.play('tech')
@@ -331,7 +338,7 @@ addEventListener('keydown',e=>{
   if((key==='Enter'||key===' ')&&inCanvas&&cursor){e.preventDefault();if(e.repeat)return;hand='key';if(tool&&R.at(s,cursor.x,cursor.y))tool=null;return tool?place(cursor.x,cursor.y):select(cursor)}
   if(e.repeat)return
   const shortcut={p:()=>$('pause').click(),f:()=>$('speed').click(),n:()=>{if(!$('launch').disabled)$('launch').click()},
-    u:()=>{const k=chosen();if(k?.ready&&k.level<3)act('up');else if(k?.level===3)notify(t('Q나 E로 특화를 고르세요','Choose a specialization with Q or E'))},
+    u:()=>{const k=chosen();if(k?.ready&&k.level<3)act('up');else if(k?.level===3)notify(R.specOpen(s,k.kind)?t('Q나 E로 특화를 고르세요','Choose a specialization with Q or E'):locked(k))},
     q:()=>special(0),e:()=>special(1),x:()=>{if(chosen())act('sell',true)},t:()=>{if($('info').querySelector('[data-do=mode]'))act('mode')},
     Escape:()=>{if(tool||picked){tool=null;picked=0;refresh();canvas.focus({preventScroll:true})}else menu()}}[key]
   if(shortcut){e.preventDefault();audio.enable();shortcut()}
@@ -373,7 +380,7 @@ const check=(id,label)=>`<label class="toggle"><span>${label}</span><input type=
 function guide(){
   const names=N.turretNames(),notes=N.turretNotes(),foes=N.foeNames(),about=N.foeNotes(),sizes=N.sizeNames()
   const keys=[['1–6',t('포탑 고르기','Choose a turret')],[t('방향키, Enter','Arrows, Enter'),t('칸 옮기기, 짓기와 고르기','Move, build and select')],['N',t('웨이브 시작','Start the wave')],['U, Q / E',t('강화, 특화 고르기','Upgrade, choose a specialization')],['T / X',t('먼저 쏠 적 / 철거(두 번)','Target / sell (twice)')],['P / F',t('멈춤 / 빠르기','Pause / speed')],['Esc',t('취소, 메뉴','Cancel, menu')]]
-  return `<details><summary>${t('하는 법','How to play')}</summary><div class="guide"><p>${t('로봇은 명령을 받은 순서대로 날아가서 짓고 강화해요. 적을 격추하거나 웨이브를 막으면 수정과 가스를 받아요. 수정으로는 포탑을, 가스로는 연구와 특화를 해요. 카운트다운이 끝나기 전에 시작하면 남은 시간만큼 수정을 더 받아요.','Robots take your orders in turn. Kills and cleared waves pay crystals and gas. Crystals buy turrets, gas buys research and specializations. Start a wave before the countdown ends to earn extra crystals.')}</p></div></details>
+  return `<details><summary>${t('하는 법','How to play')}</summary><div class="guide"><p>${t('로봇은 명령을 받은 순서대로 날아가서 짓고 강화해요. 적을 격추하거나 웨이브를 막으면 수정과 가스를 받아요. 수정으로는 포탑을, 가스로는 연구와 특화를 해요. 특화는 그 탄의 연구가 3단계일 때 열려요. 카운트다운이 끝나기 전에 시작하면 남은 시간만큼 수정을 더 받아요.','Robots take your orders in turn. Kills and cleared waves pay crystals and gas. Crystals buy turrets, gas buys research and specializations. A specialization opens when its ammunition reaches research level 3. Start a wave before the countdown ends to earn extra crystals.')}</p></div></details>
   <details><summary>${t('포탑과 상성','Turrets and matchups')}</summary><div class="guide">${R.KINDS.map(k=>`<div>${turretPic(k,52)}<p><b>${names[k]}</b><small>${notes[k]}</small></p></div>`).join('')}</div></details>
   <details><summary>${t('하늘바다의 적','Creatures')}</summary><div class="guide">${Object.keys(R.FOES).map(k=>`<div>${foePic(k,48)}<p><b>${foes[k]} · ${sizes[R.FOES[k].size]}</b><small>${about[k]}</small></p></div>`).join('')}</div></details>
   <details><summary>${t('키보드','Keyboard')}</summary><div class="guide">${keys.map(([k,v])=>`<div style="grid-template-columns:110px 1fr"><b>${k}</b><span>${v}</span></div>`).join('')}</div></details>`

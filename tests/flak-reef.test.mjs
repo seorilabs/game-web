@@ -71,7 +71,7 @@ test('an unfinished order is refunded in full, a finished turret at three quarte
   assert.equal(R.sell(s,t),50);assert.equal(s.crystals,1e5);assert.equal(s.jobs.length,0)
   const u=built(s,'gun',5,2);assert.equal(R.refund(s,u),37);assert.ok(R.upgrade(s,u));assert.equal(R.refund(s,u),45+37,'what the button shows')
   assert.equal(R.sell(s,u),45+37);assert.ok(!s.jobs.length)
-  const w=built(s,'gun',5,2,3),gas=s.gas,money=s.crystals;assert.ok(R.upgrade(s,w,'twin'));assert.equal(s.gas,gas-6)
+  s.tech.shot=3;const w=built(s,'gun',5,2,3),gas=s.gas,money=s.crystals;assert.ok(R.upgrade(s,w,'twin'));assert.equal(s.gas,gas-6)
   R.sell(s,w);assert.equal(s.gas,gas);assert.equal(s.crystals,money+37)
 })
 
@@ -80,7 +80,9 @@ test('upgrades take three levels, then one of two specializations for gas',()=>{
   assert.ok(!R.upgrade(s,t,'salvo'),'too early');let dmg=t.st.dmg
   for(const level of [2,3]){assert.ok(R.upgrade(s,t));assert.ok(!R.upgrade(s,t),'one order at a time');run(s,8);assert.equal(t.level,level);assert.ok(t.st.dmg>dmg);dmg=t.st.dmg}
   assert.ok(!R.upgrade(s,t));assert.ok(!R.upgrade(s,t,'twin'),'of another turret')
-  s.gas=0;assert.ok(!R.upgrade(s,t,'salvo'));s.gas=20
+  s.gas=20;s.tech={shot:10,blast:2,wave:10};assert.ok(!R.upgrade(s,t,'salvo'),'explosives research 3 opens it');assert.ok(R.specOpen(s,'radar')&&!R.specOpen(s,'missile'))
+  s.tech.blast=3;s.gas=0;assert.ok(!R.upgrade(s,t,'salvo'));s.gas=20
+  s.tech={shot:2,blast:2,wave:2};assert.ok(!R.specOpen(s,'radar'));s.tech.blast=3
   assert.ok(R.upgrade(s,t,'salvo'));run(s,8);assert.deepEqual([t.level,t.spec,t.st.count,s.gas],[4,'salvo',3,12]);assert.ok(!R.upgrade(s,t,'warhead'))
   for(const k of R.KINDS)for(const spec of R.TURRETS[k].specs){
     const a=R.stats(s,{kind:k,level:3,spec:null}),b=R.stats(s,{kind:k,level:4,spec})
@@ -181,7 +183,7 @@ test('thirty waves win the run, and it can go on without end',()=>{
 })
 
 test('a saved run comes back whole and plays on exactly the same',()=>{
-  const s=R.fresh({map:1,level:'hard',seed:9});s.crystals=5000;s.gas=40;s.wave=12;R.hire(s);R.mine(s);R.research(s,'wave')
+  const s=R.fresh({map:1,level:'hard',seed:9});s.crystals=5000;s.gas=40;s.wave=12;R.hire(s);R.mine(s);R.research(s,'wave');s.tech.shot=3
   built(s,'rail',3,2,3).mode='strong';built(s,'pulse',4,4,4,'wide');R.upgrade(s,s.turrets[0],'harpoon');R.build(s,'gun',5,2)
   const a=R.unpack(JSON.parse(JSON.stringify(R.pack(s)))),b=R.unpack(R.pack(s));assert.ok(a)
   assert.deepEqual(R.pack(a),R.pack(s));assert.equal(a.turrets[0].mode,'strong');assert.equal(a.jobs.length,2)

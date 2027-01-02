@@ -36,7 +36,7 @@ export function shop(s,plan,rand){
     const mine=s.turrets.filter(t=>t.kind===kind&&t.ready&&t.level<4&&!R.pending(s,t)).sort((a,b)=>coverage(s,b.x,b.y,2.5)-coverage(s,a.x,a.y,2.5))
     const count=s.turrets.filter(t=>t.kind===kind).length
     const up=mine[0]
-    if(up&&count>=2+s.wave/6&&(up.level<3||s.gas>=R.upGas(up))){
+    if(up&&count>=2+s.wave/6&&(up.level<3||R.specOpen(s,kind)&&s.gas>=R.upGas(up))){
       if(s.crystals<R.upCost(up))return
       const specs=R.TURRETS[kind].specs
       R.upgrade(s,up,up.level===3?specs[Math.floor(rand()*2)]:null);continue
@@ -53,7 +53,7 @@ export function shop(s,plan,rand){
 }
 function study(s,plan){
   for(const a of plan.tech.toSorted((a,b)=>s.tech[a]-s.tech[b])){
-    if(s.turrets.some(t=>t.level===3)&&s.wave>8&&s.wave%3===0)return // Keep some gas for special turrets.
+    if(s.turrets.some(t=>t.level===3&&R.specOpen(s,t.kind))&&s.wave>8&&s.wave%3===0)return // Keep some gas for special turrets.
     R.research(s,a)
   }
 }
