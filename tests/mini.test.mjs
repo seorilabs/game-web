@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
-const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge','glade-sixes']
+const ids = ['snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge','glade-sixes','picnic-trio']
 const load = async id => (await import('../src/mini/'+id+'.mjs')).default
 const step = (game,s,n=1) => { for(let i=0;i<n && s.phase==='running';i++) game.tick(s,1/120) }
 const files = name => readFileSync(new URL('../'+name,import.meta.url),'utf8')
 
-test('AC-1 twenty-one direct entry points and daily challenge',()=>{
+test('AC-1 twenty-two direct entry points and daily challenge',()=>{
   for (const id of ids) {
     assert.ok(files('index.html').includes('href="play/'+id+'/"'))
     assert.match(files('play/'+id+'/index.html'),/common.mjs/)
@@ -2336,7 +2336,8 @@ test('life ladder AC-3 swipes, points on a loss and merge notes are only for gam
   for(const id of ids.filter(id=>id!=='life-ladder')){
     const other=await load(id)
     // Leaf heap also keeps its points when the round ends with leaves left, and says why it ended.
-    const kept=id==='leaf-heap'
+    // Picnic trio keeps the trios of a round that ends with a full basket too.
+    const kept=['leaf-heap','picnic-trio'].includes(id)
     assert.deepEqual([other.swipe,other.points,other.note,typeof other.why],[undefined,kept||undefined,undefined,kept?'function':'undefined'],id)
   }
   const s=tray(g.create(),[1,1,0,0,...Array(12).fill(0)])
@@ -3270,5 +3271,233 @@ test('glade sixes AC-1 labels, display and units in both languages',async()=>{
   assert.match(g.result(s,gen),/1:23/)
   const page=files('play/glade-sixes/index.html')
   assert.match(page,/data-game="glade-sixes"/)
+  assert.doesNotMatch(page,/https?:/)
+})
+
+const picnic=()=>load('picnic-trio')
+// Picks as if each came a second after the last, past the guard for a quick second tap.
+const later=s=>{ if(s) s.at=-1e9 }
+const pko=ko=>ko,pen=(_,en)=>en
+// Tiles still on the cloth that no other tile lies on.
+const open=(g,s)=>s.kinds.map((_,i)=>i).filter(i=>g.free(s,i))
+// Picks the tiles in the order the board was dealt in, which always clears it.
+function clearAll(g,s,watch=()=>{}){
+  for(const i of [...s.order]){ later(s); g.move(s,'pick',i); watch(s) }
+}
+
+test('picnic trio AC-1 starts still with 45 tiles in three layers, 15 trios and an empty basket',async()=>{
+  const g=await picnic(),s=g.create()
+  assert.equal(s.phase,'running')
+  assert.equal(s.kinds.length,45)
+  assert.deepEqual(s.gone,Array(45).fill(false))
+  assert.deepEqual(s.tray,[])
+  assert.equal(s.score,0)
+  assert.equal(g.spots.filter(p=>p.z===0).length,24)
+  assert.equal(g.spots.filter(p=>p.z===1).length,15)
+  assert.equal(g.spots.filter(p=>p.z===2).length,6)
+  const count=Array(g.names.length).fill(0)
+  for(const k of s.kinds) count[k]++
+  assert.ok(count.every(n=>n%3===0&&n>0),String(count))
+  assert.equal(g.names.length,8)
+  // Only the top layer and the uncovered edges are free at the start; every top tile is free.
+  const free=open(g,s)
+  for(const i of g.spots.map((p,i)=>p.z===2?i:-1).filter(i=>i>=0)) assert.ok(free.includes(i))
+  assert.ok(free.length>=6&&free.length<45)
+  // The middle of the bottom layer is covered.
+  const middle=g.spots.findIndex(p=>p.z===0&&p.x===4&&p.y===2)
+  assert.equal(g.free(s,middle),false)
+})
+
+test('picnic trio AC-2 every new cloth can be cleared, and its dealt order never holds more than three',async()=>{
+  const g=await picnic()
+  for(let n=0;n<200;n++){
+    const s=g.create()
+    let most=0
+    assert.equal(s.order.length,45)
+    assert.equal(new Set(s.order).size,45)
+    clearAll(g,s,x=>{ most=Math.max(most,x.tray.length) })
+    assert.equal(s.phase,'won')
+    assert.equal(s.score,15)
+    assert.ok(most<=2,most)
+  }
+  // Boards change from round to round.
+  assert.notDeepEqual(g.create().kinds,g.create().kinds)
+})
+
+test('picnic trio AC-2 a free tile goes to the basket next to its kind, three of a kind clear and count one trio',async()=>{
+  const g=await picnic(),s=g.create()
+  const free=open(g,s)
+  const a=free[0],kind=s.kinds[a]
+  g.move(s,'pick',a)
+  assert.equal(s.gone[a],true)
+  assert.deepEqual(s.tray,[kind])
+  // A tile of another kind goes after it, one more of the first kind joins its kind.
+  s.tray=[1,2]
+  s.kinds[a]=1
+  s.gone[a]=false
+  g.move(s,'pick',a)
+  assert.deepEqual(s.tray,[1,1,2])
+  s.tray=[1,1,2]
+  s.gone[a]=false
+  g.move(s,'pick',a)
+  assert.deepEqual(s.tray,[2])
+  assert.equal(s.score,1)
+  assert.equal(s.phase,'running')
+  assert.equal(s.note,'trio')
+})
+
+test('picnic trio AC-2 covered tiles, gone tiles and bad input change nothing',async()=>{
+  const g=await picnic(),s=g.create()
+  const covered=s.kinds.map((_,i)=>i).find(i=>!g.free(s,i))
+  const before=JSON.stringify(s)
+  for(const bad of [covered,-1,45,1.5,'3',null,undefined,NaN]) g.move(s,'pick',bad)
+  g.move(s,'start')
+  g.move(s,'left')
+  assert.equal(JSON.stringify(s),before)
+  const a=open(g,s)[0]
+  g.move(s,'pick',a)
+  const after=JSON.stringify(s)
+  g.move(s,'pick',a)
+  assert.equal(JSON.stringify(s),after)
+  // Removing a tile frees the ones it covered.
+  const under=s.kinds.map((_,i)=>i).filter(i=>!s.gone[i]&&g.covers(a,i))
+  for(const i of under) if(g.spots.every((p,j)=>j===a||s.gone[j]||!g.covers(j,i))) assert.ok(g.free(s,i))
+})
+
+test('picnic trio AC-2 a seventh tile without a trio fills the basket and ends the round once',async()=>{
+  const g=await picnic(),s=g.create()
+  s.tray=[0,0,1,1,2,2]
+  const a=open(g,s).find(i=>s.kinds[i]>2)??open(g,s)[0]
+  s.kinds[a]=3
+  g.move(s,'pick',a)
+  assert.equal(s.phase,'lost')
+  assert.equal(s.tray.length,7)
+  const after=JSON.stringify(s)
+  g.move(s,'pick',open(g,s)[0])
+  assert.equal(JSON.stringify(s),after)
+  // The seventh tile that makes a trio does not end the round.
+  const t=g.create()
+  t.tray=[0,0,1,1,2,2]
+  const b=open(g,t)[0]
+  t.kinds[b]=2
+  g.move(t,'pick',b)
+  assert.equal(t.phase,'running')
+  assert.deepEqual(t.tray,[0,0,1,1])
+  assert.equal(g.points,true)
+  assert.match(g.why(s,pko),/일곱 칸/)
+  assert.match(g.why(s,pen),/seven/)
+  assert.equal(g.why(t,pko),'')
+})
+
+test('picnic trio AC-2 the last trio wins once and later input is ignored',async()=>{
+  const g=await picnic(),s=g.create()
+  clearAll(g,s)
+  assert.equal(s.phase,'won')
+  const after=JSON.stringify(s)
+  g.move(s,'pick',s.order[0])
+  assert.equal(JSON.stringify(s),after)
+  assert.equal(g.aim(s),null)
+})
+
+test('picnic trio AC-3 arrow keys walk between free tiles and stop at the edge',async()=>{
+  const g=await picnic(),s=g.create()
+  const at=i=>[g.spots[i].x,g.spots[i].y]
+  const reading=(a,b)=>at(a)[1]-at(b)[1]||at(a)[0]-at(b)[0]||g.spots[b].z-g.spots[a].z
+  for(const order of [s.order,[...s.order].reverse()]){
+    const t=g.create()
+    Object.assign(t,{kinds:s.kinds,gone:Array(45).fill(false),tray:[],phase:'running'})
+    for(const taken of order.slice(0,40)){
+      const free=open(g,t)
+      const line=[...free].sort(reading)
+      for(const i of free){
+        // Left and right step one tile in reading order and stop at both ends.
+        assert.equal(g.walk(t,i,'ArrowRight'),line[Math.min(line.length-1,line.indexOf(i)+1)])
+        assert.equal(g.walk(t,i,'ArrowLeft'),line[Math.max(0,line.indexOf(i)-1)])
+        for(const [code,dy] of [['ArrowUp',-1],['ArrowDown',1]]){
+          const j=g.walk(t,i,code)
+          assert.ok(free.includes(j),code)
+          if(j===i) assert.ok(!free.some(k=>(at(k)[1]-at(i)[1])*dy>0),code+' '+i)
+          else assert.ok((at(j)[1]-at(i)[1])*dy>0,code)
+        }
+      }
+      // Every free tile can be reached from any other with the arrow keys alone (review 1).
+      for(const i of free){
+        const seen=new Set([i]),queue=[i]
+        for(const here of queue) for(const code of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']){
+          const next=g.walk(t,here,code)
+          if(!seen.has(next)){ seen.add(next); queue.push(next) }
+        }
+        assert.equal(seen.size,free.length)
+      }
+      t.cursor=null
+      later(t)
+      g.move(t,'pick',taken)
+      if(t.phase!=='running') break
+    }
+  }
+  const free=open(g,s)
+  assert.equal(g.walk(s,free[0],'KeyQ'),undefined)
+  // From the cloth itself an arrow starts on a free tile.
+  assert.ok(free.includes(g.walk(s,null,'ArrowDown')))
+})
+
+test('picnic trio AC-2 review fix: a quick second tap does not take the tile it just uncovered',async()=>{
+  const g=await picnic(),s=g.create()
+  // A top tile and a tile that only it covers.
+  const top=open(g,s).find(i=>s.kinds.some((_,j)=>g.covers(i,j)&&g.spots.every((_,k)=>k===i||!g.covers(k,j))))
+  const under=s.kinds.map((_,j)=>j).find(j=>g.covers(top,j)&&g.spots.every((_,k)=>k===top||!g.covers(k,j)))
+  assert.ok(top!==undefined&&under!==undefined)
+  g.move(s,'pick',top)
+  assert.ok(g.free(s,under))
+  const after=JSON.stringify(s)
+  g.move(s,'pick',under)
+  assert.equal(JSON.stringify(s),after)
+  // A tile that was already free is taken at once, and the uncovered one a moment later.
+  const other=open(g,s).find(i=>!s.freed.includes(i))
+  g.move(s,'pick',other)
+  assert.ok(s.gone[other])
+  later(s)
+  g.move(s,'pick',under)
+  assert.ok(s.gone[under])
+  // Keyboard focus moves on to a tile that was already free when there is one, so a quick Enter still takes it.
+  for(let n=0;n<30;n++){
+    const t=g.create()
+    for(const i of t.order.slice(0,20)){
+      later(t)
+      g.move(t,'pick',i)
+      const old=open(g,t).filter(j=>!t.freed.includes(j))
+      if(old.length) assert.ok(!t.freed.includes(t.cursor),String(t.cursor))
+    }
+  }
+})
+
+test('picnic trio AC-1 labels, display and units in both languages',async()=>{
+  const g=await picnic(),s=g.create()
+  assert.equal(g.display(s,pko),'0/15 묶음')
+  assert.equal(g.display(s,pen),'0/15 trios')
+  assert.equal(g.units(1,pen),'1 trio')
+  assert.equal(g.units(15,pen),'15 trios')
+  assert.equal(g.units(4,pko),'4묶음')
+  assert.match(g.message(s,pko),/셋/)
+  assert.match(g.message(s,pen),/three/i)
+  const a=open(g,s)[0]
+  s.tray=[s.kinds[a]]
+  const ko=g.paint(s,pko),en=g.paint(s,pen)
+  assert.ok(ko.includes(`aria-label="${g.names[s.kinds[a]][0]} · 바구니에 같은 그림 1개`))
+  assert.match(en,/aria-label="[a-z ]+ · 1 like it in the basket/)
+  assert.match(ko,/aria-label="바구니 1\/7칸: /)
+  assert.match(en,/aria-label="Basket 1\/7: /)
+  // Covered tiles are only pictures, not buttons.
+  assert.equal((ko.match(/<button/g)||[]).length,open(g,s).length)
+  assert.doesNotMatch(ko+en,/https?:(?!\/\/www\.w3\.org)/)
+  g.move(s,'pick',a)
+  assert.match(g.message(s,pko),/담았어요/)
+  assert.match(g.message(s,pen),/basket/)
+  const w=g.create()
+  clearAll(g,w)
+  assert.match(g.result(w,pko),/보자기를 다 비웠어요![\s\S]*15묶음/)
+  assert.match(g.result(w,pen),/15 trios/)
+  const page=files('play/picnic-trio/index.html')
+  assert.match(page,/data-game="picnic-trio"/)
   assert.doesNotMatch(page,/https?:/)
 })

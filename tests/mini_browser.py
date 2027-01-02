@@ -1,4 +1,4 @@
-"""Twenty-one games, one temporary profile per engine. Only the test browser controls the shuffle."""
+"""Twenty-two games, one temporary profile per engine. Only the test browser controls the shuffle."""
 from pathlib import Path
 import json
 import re
@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 ORIGIN = os.getenv('GAME_ORIGIN', 'http://127.0.0.1:17649')
 BASE = ORIGIN+'/ko'
 OUT = os.getenv('QA_SHOTS')
-GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge','glade-sixes')
+GAMES = ('snake','sky-ray','solitaire','mines','pairs','bricks','acorn-peek','chirp-echo','forest-peddler','grove-slide','meadow-bloom','treetop-planks','berry-lock','firefly-wake','burrow-line','brook-cairns','life-ladder','tally-pads','leaf-heap','acorn-nudge','glade-sixes','picnic-trio')
 
 
 FIREFLIES=[6,8,12,16,18]
@@ -53,7 +53,8 @@ LONG={'mines':('Flags 8 / 8 · 12:34','깃발 8 / 8 · 12:34'),'pairs':('7 / 8 p
   'tally-pads':('Pond 5/5 · +88 jumps','연못 5/5 · 88번 더'),
   'leaf-heap':('2,962 pts · 54 left','2,962점 · 남은 잎 54'),
   'acorn-nudge':('Yard 5/5 · 888 total','마당 5/5 · 모두 888번'),
-  'glade-sixes':('20 empty','빈칸 20')}
+  'glade-sixes':('20 empty','빈칸 20'),
+  'picnic-trio':('14/15 trios','14/15 묶음')}
 
 
 def still(browser,name):
@@ -117,7 +118,9 @@ def fixtures():
                # Fixed pad numbers for the first tries; the test reads each pond from the board and crosses it.
                'tally-pads':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85]*80,
                # One fixed heap; the test reads the leaves from the board and sweeps the biggest group each time.
-               'leaf-heap':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85,.05,.55]*20}
+               'leaf-heap':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85,.05,.55]*20,
+               # One fixed cloth; the test reads the tiles from the board and clears them.
+               'picnic-trio':[.3,.7,.1,.9,.5,.2,.8,.6,.4,.15,.85,.05,.55]*20}
     return """(() => {
         const seq="""+json.dumps(sequences)+"""[location.pathname.split('/').at(-2)]
         if(!seq)return
@@ -294,7 +297,7 @@ def run(browser,name):
     expect(tab('#score')).to_contain_text('1 / 8')
     assert not errors,errors
     p.close()
-    print(name, 'PASS all twenty-one games, UI, results, new rounds, records and blocked storage',flush=True)
+    print(name, 'PASS all twenty-two games, UI, results, new rounds, records and blocked storage',flush=True)
 
 
 def acorn(browser,name):
@@ -2832,6 +2835,182 @@ def glade(browser,name):
     p.close()
     print(name,'PASS glade sixes first tap, clash, erase, fixed spots, pause, language, keys, touch, win, new round, record and blocked storage',flush=True)
 
+def basket_plan(spots,kinds,gone,tray):
+    """An order of taps that clears the cloth without filling the basket, found by a depth-first search."""
+    n=len(kinds)
+    covers=lambda a,b:spots[a][2]>spots[b][2] and abs(spots[a][0]-spots[b][0])<2 and abs(spots[a][1]-spots[b][1])<2
+    seen=set()
+    def go(gone,tray):
+        if all(gone):
+            return []
+        key=(tuple(gone),tuple(sorted(tray)))
+        if key in seen:
+            return None
+        seen.add(key)
+        free=[i for i in range(n) if not gone[i] and not any(not gone[j] and covers(j,i) for j in range(n))]
+        free.sort(key=lambda i:-tray.count(kinds[i]))
+        for i in free:
+            k=kinds[i]
+            nt=[x for x in tray if x!=k] if tray.count(k)==2 else tray+[k]
+            if len(nt)>=7:
+                continue
+            ng=list(gone)
+            ng[i]=True
+            rest=go(ng,nt)
+            if rest is not None:
+                return [i]+rest
+        return None
+    return go(list(gone),list(tray))
+
+
+def picnic(browser,name):
+    p=browser.new_page(locale='ko-KR',viewport={'width':390,'height':844},has_touch=True,reduced_motion='reduce')
+    p.set_default_timeout(5500)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.on('console',lambda msg:msg.type=='error' and errors.append(msg.text))
+    p.add_init_script(fixtures())
+    tab=p.locator
+    tile=lambda i:tab('#mini-board button[data-pick="'+str(i)+'"]')
+    cloth=lambda:tab('#mini-board .picnic')
+    kinds=lambda:[int(c) for c in cloth().get_attribute('data-kinds').split(',')]
+    gone=lambda:[c=='1' for c in cloth().get_attribute('data-gone')]
+    tray=lambda:[int(c) for c in (cloth().get_attribute('data-tray') or '').split(',') if c]
+    p.goto(BASE+'/play/picnic-trio/')
+    tab('#mini-board').wait_for()
+    layout(p)
+    expect(tab('#mini-board [data-at]')).to_have_count(45)
+    spots=[tuple(int(e.get_attribute(a)) for a in ('data-x','data-y','data-z')) for e in tab('#mini-board [data-at]').all()]
+    order=[int(e.get_attribute('data-at')) for e in tab('#mini-board [data-at]').all()]
+    spots=[spots[order.index(i)] for i in range(45)]
+    start=kinds()
+    expect(tab('#score')).to_contain_text('0/15 묶음')
+    expect(tab('#help')).to_contain_text('셋')
+    p.wait_for_timeout(600)
+    assert gone()==[False]*45,'nothing moves before the first tap'
+    # Free tiles are buttons of at least 44px on a phone; covered tiles are only pictures.
+    free=[int(e.get_attribute('data-pick')) for e in tab('#mini-board button[data-pick]').all()]
+    assert 6<=len(free)<45,free
+    box=tile(free[0]).bounding_box()
+    assert box['width']>=44 and box['height']>=44,box
+    help_box=tab('#help').bounding_box()
+    assert help_box['y']+help_box['height']<=844,help_box
+    capture(p,name+'-picnic-ready')
+    # A tap puts a tile into the basket.
+    first=free[0]
+    tile(first).tap()
+    expect(tab('#mini-board .tray .full')).to_have_count(1)
+    expect(tab('#help')).to_contain_text('담았어요')
+    assert gone()[first] and tray()==[start[first]]
+    # The language changes and the cloth stays.
+    now=gone()
+    tab('#language').click()
+    expect(tab('#score')).to_contain_text('0/15 trios')
+    expect(tab('#help')).to_contain_text('basket')
+    assert gone()==now
+    tab('#language').click()
+    # Arrow keys walk to a free tile; a held Enter takes only that tile.
+    tab('#mini-board').focus()
+    p.keyboard.press('ArrowRight')
+    picked=p.evaluate('document.activeElement.dataset.pick')
+    assert picked is not None
+    before=sum(gone())
+    for _ in range(3):
+        p.keyboard.down('Enter')
+    p.keyboard.up('Enter')
+    expect(tab('#mini-board .picnic')).to_have_attribute('data-gone',re.compile('1'))
+    p.wait_for_timeout(200)
+    assert sum(gone())==before+1,(sum(gone()),before)
+    assert p.evaluate('document.activeElement.closest("#mini-board")!==null')
+    # Clear the rest; a quick second tap on the last tile does not press the result.
+    plan=basket_plan(spots,start,gone(),tray())
+    assert plan,'the dealt cloth can be cleared'
+    for i in plan[:-1]:
+        was=cloth().get_attribute('data-gone')
+        # A tile the last tap uncovered waits a moment, so a quick second tap takes nothing (review 2).
+        p.wait_for_timeout(360)
+        tile(i).tap()
+        expect(cloth()).not_to_have_attribute('data-gone',was)
+        assert sum(gone())==was.count('1')+1
+    last=plan[-1]
+    p.wait_for_timeout(360)
+    tile(last).scroll_into_view_if_needed()
+    box=tile(last).bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(250)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('dialog')).to_be_visible()
+    assert p.url==BASE+'/play/picnic-trio/'
+    expect(tab('#outcome')).to_contain_text('성공')
+    expect(tab('#result')).to_contain_text('15묶음')
+    capture(p,name+'-picnic-result')
+    p.wait_for_timeout(400)
+    tab('#inspect').click()
+    assert not tab('dialog').is_visible()
+    tab('.bottom [data-act="new"]').click()
+    expect(tab('#score')).to_contain_text('0/15 묶음')
+    expect(tab('#best')).to_contain_text('15묶음')
+    p.reload()
+    expect(tab('#best')).to_contain_text('15묶음')
+    tab('#language').click()
+    expect(tab('#best')).to_contain_text('15 trios')
+    tab('#language').click()
+    # Filling the basket with no trio ends the round, keeps a lower score and explains why.
+    while not tab('dialog').is_visible():
+        ks,tr=kinds(),tray()
+        free=[int(e.get_attribute('data-pick')) for e in tab('#mini-board button[data-pick]').all()]
+        safe=[i for i in free if tr.count(ks[i])<2] or free
+        n=len(tr)
+        p.wait_for_timeout(360)
+        tile(safe[0]).tap()
+        expect(tab('#mini-board .tray .full')).not_to_have_count(n)
+    expect(tab('#outcome')).to_contain_text('이번 판 끝')
+    expect(tab('#summary')).to_contain_text('일곱 칸')
+    expect(tab('#best')).to_contain_text('15묶음')
+    tab('dialog .primary').click()
+    expect(tab('#score')).to_contain_text('0/15 묶음')
+    # A quick double tap on a top tile takes only that tile, not the one it uncovers (review 2).
+    top=tab('#mini-board button[data-z="2"]').first
+    box=top.bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(120)
+    p.touchscreen.tap(x,y)
+    p.wait_for_timeout(300)
+    expect(tab('#mini-board .tray .full')).to_have_count(1)
+    # On a short landscape screen the whole result dialog fits, buttons included (review 2).
+    p.set_viewport_size({'width':844,'height':390})
+    while not tab('dialog').is_visible():
+        ks,tr=kinds(),tray()
+        free=[int(e.get_attribute('data-pick')) for e in tab('#mini-board button[data-pick]').all()]
+        safe=[i for i in free if tr.count(ks[i])<2] or free
+        p.wait_for_timeout(360)
+        tile(safe[0]).click()
+    box=tab('dialog').bounding_box()
+    assert box['y']>=0 and box['y']+box['height']<=390,box
+    assert tab('dialog').evaluate('d=>d.scrollHeight<=d.clientHeight')
+    tab('dialog .primary').click()
+    p.set_viewport_size({'width':390,'height':844})
+    # A narrow screen with large text still fits.
+    p.set_viewport_size({'width':320,'height':568})
+    p.evaluate("document.documentElement.style.fontSize='21px'")
+    layout(p)
+    p.evaluate("document.documentElement.style.fontSize=''")
+    # A blocked store still lets the round run.
+    p.set_viewport_size({'width':390,'height':844})
+    p.add_init_script("""Object.defineProperty(window,'localStorage',{get(){throw Error('denied')}})""")
+    p.reload()
+    tab('#warning').wait_for()
+    free=int(tab('#mini-board button[data-pick]').first.get_attribute('data-pick'))
+    tile(free).tap()
+    expect(tab('#mini-board .tray .full')).to_have_count(1)
+    assert not errors,errors
+    p.close()
+    print(name,'PASS picnic trio first tap, basket, keys, language, clear, full basket, new round, record and blocked storage',flush=True)
+
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for engine in (pw.chromium,pw.webkit):
@@ -2854,5 +3033,6 @@ if __name__=='__main__':
                 leaf(browser,engine.name)
                 nudge(browser,engine.name)
                 glade(browser,engine.name)
+                picnic(browser,engine.name)
             finally:
                 browser.close()
