@@ -3275,12 +3275,14 @@ test('glade sixes AC-1 labels, display and units in both languages',async()=>{
 })
 
 const picnic=()=>load('picnic-trio')
+// Picks as if each came a second after the last, past the guard for a quick second tap.
+const later=s=>{ if(s) s.at=-1e9 }
 const pko=ko=>ko,pen=(_,en)=>en
 // Tiles still on the cloth that no other tile lies on.
 const open=(g,s)=>s.kinds.map((_,i)=>i).filter(i=>g.free(s,i))
 // Picks the tiles in the order the board was dealt in, which always clears it.
 function clearAll(g,s,watch=()=>{}){
-  for(const i of [...s.order]){ g.move(s,'pick',i); watch(s) }
+  for(const i of [...s.order]){ later(s); g.move(s,'pick',i); watch(s) }
 }
 
 test('picnic trio AC-1 starts still with 45 tiles in three layers, 15 trios and an empty basket',async()=>{
@@ -3428,6 +3430,7 @@ test('picnic trio AC-3 arrow keys walk between free tiles and stop at the edge',
         assert.equal(seen.size,free.length)
       }
       t.cursor=null
+      later(t)
       g.move(t,'pick',taken)
       if(t.phase!=='running') break
     }
@@ -3436,6 +3439,26 @@ test('picnic trio AC-3 arrow keys walk between free tiles and stop at the edge',
   assert.equal(g.walk(s,free[0],'KeyQ'),undefined)
   // From the cloth itself an arrow starts on a free tile.
   assert.ok(free.includes(g.walk(s,null,'ArrowDown')))
+})
+
+test('picnic trio AC-2 review fix: a quick second tap does not take the tile it just uncovered',async()=>{
+  const g=await picnic(),s=g.create()
+  // A top tile and a tile that only it covers.
+  const top=open(g,s).find(i=>s.kinds.some((_,j)=>g.covers(i,j)&&g.spots.every((_,k)=>k===i||!g.covers(k,j))))
+  const under=s.kinds.map((_,j)=>j).find(j=>g.covers(top,j)&&g.spots.every((_,k)=>k===top||!g.covers(k,j)))
+  assert.ok(top!==undefined&&under!==undefined)
+  g.move(s,'pick',top)
+  assert.ok(g.free(s,under))
+  const after=JSON.stringify(s)
+  g.move(s,'pick',under)
+  assert.equal(JSON.stringify(s),after)
+  // A tile that was already free is taken at once, and the uncovered one a moment later.
+  const other=open(g,s).find(i=>!s.freed.includes(i))
+  g.move(s,'pick',other)
+  assert.ok(s.gone[other])
+  later(s)
+  g.move(s,'pick',under)
+  assert.ok(s.gone[under])
 })
 
 test('picnic trio AC-1 labels, display and units in both languages',async()=>{

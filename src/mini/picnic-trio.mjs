@@ -33,6 +33,9 @@ const art=[
    <path d="M17 18H22M18 25H21" stroke="#8a4100" stroke-width="1.4" stroke-linecap="round"/>
    <path d="M20 12L15 3M20 12L21 2M21 12L27 4" stroke="#3f8a35" stroke-width="2.8" stroke-linecap="round"/>`]
 const picture=k=>`<svg viewBox="0 0 40 40" aria-hidden="true">${art[k]}</svg>`
+// A tile that the last pick uncovered waits this long, so a quick second tap on the same spot takes nothing (review 2).
+const GUARD=350
+const now=()=>globalThis.performance?.now?.()??Date.now()
 const keys={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
 
 // A tile higher up lies on a lower tile when they overlap; tiles that only touch at an edge do not.
@@ -131,8 +134,12 @@ export default {
   aim:s=>s.phase==='running'&&s.cursor!==null?`#mini-board [data-pick="${s.cursor}"]`:null,
   move(s,a,i){
     if(s.phase!=='running'||a!=='pick'||!free(s,i)) return
+    if(s.freed?.includes(i)&&now()-s.at<GUARD) return
     const k=s.kinds[i]
+    const before=new Set(opened(s))
     s.gone[i]=true
+    s.freed=opened(s).filter(j=>!before.has(j))
+    s.at=now()
     const at=s.tray.lastIndexOf(k)
     if(at<0) s.tray.push(k)
     else s.tray.splice(at+1,0,k)

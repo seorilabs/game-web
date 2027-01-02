@@ -30,6 +30,15 @@
   #mini-board .tile:focus-visible { outline:5px solid CanvasText;outline-offset:-5px }
   .slot { border:1px solid CanvasText }
 }
+/* A short landscape screen keeps the whole result dialog in view, buttons included (review 2). */
+@media(max-height:540px) {
+  [data-game="picnic-trio"] dialog { padding:10px 26px }
+  [data-game="picnic-trio"] #burst { font-size:1.2rem;line-height:1;margin-bottom:0 }
+  [data-game="picnic-trio"] #outcome { margin:6px 0 }
+  [data-game="picnic-trio"] #result { font-size:1.3rem;line-height:1.2;margin:4px auto 2px }
+  [data-game="picnic-trio"] #summary { margin:4px 0 }
+  [data-game="picnic-trio"] dialog .primary { margin:8px 0 4px }
+}
 @media(min-width:600px) and (max-height:540px) {
   [data-game="picnic-trio"] .mini .stage { width:min(100%,max(240px,calc((100svh - 110px) * 1.2))) }
 }
