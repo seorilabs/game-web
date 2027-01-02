@@ -455,6 +455,20 @@ def nothing_moves(new):
                     assert button['y'] + button['height'] <= box['y'] + box['height'], (size, lang, kind)
                     p.page.keyboard.press('Escape')
             p.context.close()
+    # The longest labels of the last row: an order that can still be cancelled, and the strongest target.
+    for size in [(320, 568), (390, 844), (568, 320), (640, 360), (844, 390), (1280, 580), (1366, 641), (1920, 1080)]:
+        for lang in ('ko', 'en'):
+            p = new(size=size, lang=lang).open("s.wave=5;s.crystals=900;put('gun',6,2);s.turrets[0].mode='strong';R.build(s,'gun',5,2)")
+            p.press('#resume')
+            p.press('#pause')
+            for (x, label), spot in zip([(5, ('취소', 'Cancel')), (6, ('튼튼한 적', 'Strongest'))], p.plates([(5, 2), (6, 2)])):
+                p.page.mouse.click(*spot)
+                expect(p.at('#info .row.fixed')).to_contain_text(label[lang == 'en'])
+                past = p.page.evaluate("""()=>[...document.querySelectorAll('#info .row button')].map(b=>{const r=document.createRange(),o=b.getBoundingClientRect();r.selectNodeContents(b);const i=r.getBoundingClientRect()
+                  return [b.textContent,Math.max(i.right-o.right,o.left-i.left,i.bottom-o.bottom,o.top-i.top)]}).filter(([,n])=>n>-1)""")
+                assert not past, (size, lang, past)
+                p.page.keyboard.press('Escape')
+            p.context.close()
     # Cryo has four numbers, and research and a radar give them decimals.
     for size in [(320, 568), (844, 390), (1280, 720), (1920, 1080)]:
         p = new(size=size)
