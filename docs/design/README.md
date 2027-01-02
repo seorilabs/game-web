@@ -39,6 +39,7 @@
 | 2027-01-01 | [창문 너머](2027-01-01-clear-skies/design.md) · [테스트 계획](2027-01-01-clear-skies/test-plan.json) | A 햇살 항구 | 소유자가 대화에서 4c1687e와 웹 공개 승인 | [#54](https://github.com/seorilabs/game-web/issues/54) · [설계 검토](../design-review/2027-01-01-clear-skies-design-pack.md) · [웹 검수](../qa/2027-01-01-clear-skies/reviews.md) |
 | 2027-01-02 | [숲속 여섯 칸](2027-01-02-mini-glade-sixes/design.md) · [테스트 계획](2027-01-02-mini-glade-sixes/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #57](https://github.com/seorilabs/game-web/pull/57) |
 | 2027-01-02 | [플랙 리프](2027-01-02-flak-reef/design.md) · [테스트 계획](2027-01-02-flak-reef/test-plan.json) | 저장소 소유자 세션 요청, 사람 설계 승인 없음 | 세션 요청(2027-01-02)에서 제작과 배포 지시 | [검수 기록](../qa/2027-01-02-flak-reef/reviews.md) |
+| 2027-01-03 | [소풍 바구니 셋](2027-01-03-mini-picnic-trio/design.md) · [테스트 계획](2027-01-03-mini-picnic-trio/test-plan.json) | 예약 작업 자동 생성, 사람 설계 승인 없음 | 예약 작업 상시 공개 승인(2026-12-20) | [PR #59](https://github.com/seorilabs/game-web/pull/59) |
 
 ## 예약 작업 미니게임의 공개 승인
 
