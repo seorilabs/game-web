@@ -45,11 +45,12 @@ const opened=s=>spots.map((_,i)=>i).filter(i=>free(s,i))
 const left=s=>s.gone.filter(g=>!g).length
 const name=(k,t)=>t(names[k][0],names[k][1])
 const trios=(n,t)=>t(n+'묶음',n+(n===1?' trio':' trios'))
-// The free tile nearest to a spot, for the keyboard once the tile there is taken.
+// The free tile nearest to a spot, for the keyboard once the tile there is taken. Tiles that were free before
+// come first, so a quick second Enter is not held back by the guard for tiles just uncovered (review 2).
 function nearest(s,from){
   let best=null,far=Infinity
   for(const i of opened(s)){
-    const d=Math.abs(spots[i].x-spots[from].x)+Math.abs(spots[i].y-spots[from].y)+spots[from].z-spots[i].z
+    const d=Math.abs(spots[i].x-spots[from].x)+Math.abs(spots[i].y-spots[from].y)+spots[from].z-spots[i].z+(s.freed?.includes(i)?100:0)
     if(d<far){ far=d; best=i }
   }
   return best

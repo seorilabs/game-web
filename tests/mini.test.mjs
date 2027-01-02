@@ -3459,6 +3459,16 @@ test('picnic trio AC-2 review fix: a quick second tap does not take the tile it 
   later(s)
   g.move(s,'pick',under)
   assert.ok(s.gone[under])
+  // Keyboard focus moves on to a tile that was already free when there is one, so a quick Enter still takes it.
+  for(let n=0;n<30;n++){
+    const t=g.create()
+    for(const i of t.order.slice(0,20)){
+      later(t)
+      g.move(t,'pick',i)
+      const old=open(g,t).filter(j=>!t.freed.includes(j))
+      if(old.length) assert.ok(!t.freed.includes(t.cursor),String(t.cursor))
+    }
+  }
 })
 
 test('picnic trio AC-1 labels, display and units in both languages',async()=>{

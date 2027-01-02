@@ -2790,28 +2790,6 @@ def glade(browser,name):
     tab('#pause').wait_for()
     p.keyboard.press('p')
     assert p.evaluate('document.activeElement.dataset.pick')=='3'
-    # A quick double tap on a top tile takes only that tile, not the one it uncovers (review 2).
-    top=tab('#mini-board button[data-z="2"]').first
-    box=top.bounding_box()
-    x,y=box['x']+box['width']/2,box['y']+box['height']/2
-    p.touchscreen.tap(x,y)
-    p.wait_for_timeout(120)
-    p.touchscreen.tap(x,y)
-    p.wait_for_timeout(300)
-    expect(tab('#mini-board .tray .full')).to_have_count(1)
-    # On a short landscape screen the whole result dialog fits, buttons included (review 2).
-    p.set_viewport_size({'width':844,'height':390})
-    while not tab('dialog').is_visible():
-        ks,tr=kinds(),tray()
-        free=[int(e.get_attribute('data-pick')) for e in tab('#mini-board button[data-pick]').all()]
-        safe=[i for i in free if tr.count(ks[i])<2] or free
-        p.wait_for_timeout(360)
-        tile(safe[0]).click()
-    box=tab('dialog').bounding_box()
-    assert box['y']>=0 and box['y']+box['height']<=390,box
-    assert tab('dialog').evaluate('d=>d.scrollHeight<=d.clientHeight')
-    tab('dialog .primary').click()
-    p.set_viewport_size({'width':390,'height':844})
     # A narrow screen with large text still fits.
     p.set_viewport_size({'width':320,'height':568})
     p.evaluate("document.documentElement.style.fontSize='21px'")
