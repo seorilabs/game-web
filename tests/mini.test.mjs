@@ -3399,18 +3399,40 @@ test('picnic trio AC-2 the last trio wins once and later input is ignored',async
 
 test('picnic trio AC-3 arrow keys walk between free tiles and stop at the edge',async()=>{
   const g=await picnic(),s=g.create()
-  const free=open(g,s)
   const at=i=>[g.spots[i].x,g.spots[i].y]
-  for(const i of free){
-    for(const [code,dx,dy] of [['ArrowLeft',-1,0],['ArrowRight',1,0],['ArrowUp',0,-1],['ArrowDown',0,1]]){
-      const j=g.walk(s,i,code)
-      assert.ok(free.includes(j),code)
-      if(j===i){
-        // Nothing free lies that way.
-        assert.ok(!free.some(k=>(at(k)[0]-at(i)[0])*dx+(at(k)[1]-at(i)[1])*dy>0),code+' '+i)
-      } else assert.ok((at(j)[0]-at(i)[0])*dx+(at(j)[1]-at(i)[1])*dy>0,code)
+  const reading=(a,b)=>at(a)[1]-at(b)[1]||at(a)[0]-at(b)[0]||g.spots[b].z-g.spots[a].z
+  for(const order of [s.order,[...s.order].reverse()]){
+    const t=g.create()
+    Object.assign(t,{kinds:s.kinds,gone:Array(45).fill(false),tray:[],phase:'running'})
+    for(const taken of order.slice(0,40)){
+      const free=open(g,t)
+      const line=[...free].sort(reading)
+      for(const i of free){
+        // Left and right step one tile in reading order and stop at both ends.
+        assert.equal(g.walk(t,i,'ArrowRight'),line[Math.min(line.length-1,line.indexOf(i)+1)])
+        assert.equal(g.walk(t,i,'ArrowLeft'),line[Math.max(0,line.indexOf(i)-1)])
+        for(const [code,dy] of [['ArrowUp',-1],['ArrowDown',1]]){
+          const j=g.walk(t,i,code)
+          assert.ok(free.includes(j),code)
+          if(j===i) assert.ok(!free.some(k=>(at(k)[1]-at(i)[1])*dy>0),code+' '+i)
+          else assert.ok((at(j)[1]-at(i)[1])*dy>0,code)
+        }
+      }
+      // Every free tile can be reached from any other with the arrow keys alone (review 1).
+      for(const i of free){
+        const seen=new Set([i]),queue=[i]
+        for(const here of queue) for(const code of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']){
+          const next=g.walk(t,here,code)
+          if(!seen.has(next)){ seen.add(next); queue.push(next) }
+        }
+        assert.equal(seen.size,free.length)
+      }
+      t.cursor=null
+      g.move(t,'pick',taken)
+      if(t.phase!=='running') break
     }
   }
+  const free=open(g,s)
   assert.equal(g.walk(s,free[0],'KeyQ'),undefined)
   // From the cloth itself an arrow starts on a free tile.
   assert.ok(free.includes(g.walk(s,null,'ArrowDown')))
@@ -3440,7 +3462,7 @@ test('picnic trio AC-1 labels, display and units in both languages',async()=>{
   assert.match(g.message(s,pen),/basket/)
   const w=g.create()
   clearAll(g,w)
-  assert.match(g.result(w,pko),/15묶음/)
+  assert.match(g.result(w,pko),/보자기를 다 비웠어요![\s\S]*15묶음/)
   assert.match(g.result(w,pen),/15 trios/)
   const page=files('play/picnic-trio/index.html')
   assert.match(page,/data-game="picnic-trio"/)

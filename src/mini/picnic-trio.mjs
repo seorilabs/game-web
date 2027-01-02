@@ -94,16 +94,23 @@ export default {
     state.cursor=nearest(state,order[0])
     return state
   },
-  // Where an arrow key moves focus from a tile: the nearest free tile that way, or the same tile at the edge.
+  // Where an arrow key moves focus from a tile. Left and right step through the free tiles in reading order,
+  // top row first, so every free tile can be reached (review 1); up and down go to the nearest free tile that way.
+  // At either end the focus stays.
   walk(s,from,code){
     const d=keys[code]
     if(!d) return
     const open=opened(s)
     if(from===null||from===undefined||!open.includes(from)) return s.cursor!==null&&open.includes(s.cursor)?s.cursor:open[0]
+    if(d[0]){
+      const line=[...open].sort((a,b)=>spots[a].y-spots[b].y||spots[a].x-spots[b].x||spots[b].z-spots[a].z)
+      const at=line.indexOf(from)+d[0]
+      return line[Math.max(0,Math.min(line.length-1,at))]
+    }
     let best=from,far=Infinity
     for(const i of open){
       const dx=spots[i].x-spots[from].x,dy=spots[i].y-spots[from].y
-      const ahead=dx*d[0]+dy*d[1],aside=Math.abs(dx*d[1])+Math.abs(dy*d[0])
+      const ahead=dy*d[1],aside=Math.abs(dx)
       if(ahead<=0) continue
       const score=ahead+aside*2
       if(score<far){ far=score; best=i }
@@ -143,7 +150,7 @@ export default {
   display:(s,t)=>t(`${s.score}/${TRIOS} 묶음`,`${s.score}/${TRIOS} trios`),
   units:trios,
   // Two lines, so a narrow dialog never breaks the count in the middle.
-  result:(s,t)=>(s.phase==='won'?t('소풍 바구니를 다 비웠어요!','The picnic cloth is clear!')
+  result:(s,t)=>(s.phase==='won'?t('소풍 보자기를 다 비웠어요!','The picnic cloth is clear!')
     :t(`남은 그림 ${left(s)}개`,`${left(s)} ${left(s)===1?'picture':'pictures'} left`))+'\n'+trios(s.score,t),
   why:(s,t)=>s.phase==='lost'?t('바구니 일곱 칸이 가득 찼어요.','All seven basket spots are full.'):'',
   message(s,t){
