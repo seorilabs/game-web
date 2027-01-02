@@ -144,7 +144,7 @@ def touch_build(new):
         expect(p.at('[data-do=up]')).to_be_disabled()
         expect(p.at('#info')).to_contain_text(level, timeout=12000)
     expect(p.at('[data-do=spec-salvo]')).to_be_disabled()
-    expect(p.at('[data-do=spec-salvo]')).to_contain_text('폭약 연구 3단계')
+    expect(p.at('[data-do=spec-salvo]')).to_contain_text('폭약 연구 0/3')
     p.press('[data-do=close]')
     expect(p.at('#info')).to_contain_text('가스가 모였어요')
     p.press('#tabLab')
@@ -153,6 +153,10 @@ def touch_build(new):
     assert p.number('#gas') == gas-4
     expect(p.at('[data-do=tech-blast]')).to_contain_text('+33%')
     p.press('[data-do=tech-blast]')
+    p.deck(5, 2)
+    expect(p.at('[data-do=spec-salvo]')).to_contain_text('폭약 연구 2/3')
+    p.press('[data-do=close]')
+    p.press('#tabLab')
     p.press('[data-do=tech-blast]')
     expect(p.at('#notice')).to_contain_text('특화가 열렸어요')
     p.deck(5, 2)
@@ -411,6 +415,9 @@ def nothing_moves(new):
     rows = """()=>{const info=document.querySelector('#info').getBoundingClientRect(),y=q=>{const e=document.querySelector('#info '+q);return e?Math.round(e.getBoundingClientRect().top):0}
       const last=document.querySelector('#info .row:last-child').getBoundingClientRect(),cut=[...document.querySelectorAll('#info button,#info .facts,#info .facts b,#lab button')].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent)
       return {rows:[y('.row.up'),y('.row.fixed')],last:last.bottom,edge:Math.min(info.bottom,innerHeight),cut}}"""
+    # Nothing in the panel may pass its sides, a whole button or chip included.
+    out = """()=>{const edge=document.querySelector('#info').getBoundingClientRect(),a=[]
+      for(const e of document.querySelectorAll('#info *')){const r=document.createRange();r.selectNodeContents(e);for(const b of [e.getBoundingClientRect(),r.getBoundingClientRect()])if(b.width&&(b.right>edge.right-1||b.left<edge.left+1))a.push([e.tagName,e.textContent,b.right-edge.right])}return a}"""
     for size in [(320, 568), (360, 640), (390, 844), (844, 390), (740, 360), (568, 320), (1280, 580), (1024, 600), (1366, 641), (1280, 720), (1440, 900), (1920, 1080)]:
         order = order[::-1]
         for lang in order:
@@ -425,7 +432,7 @@ def nothing_moves(new):
                 seen.add(tuple(got['rows']))
                 p.page.keyboard.press('x')
                 assert p.page.evaluate(rows)['last'] == got['last'], (size, lang, x, y, 'the armed sale')
-                assert (got['last'] <= got['edge'] + .5 or size[1] < 350) and not got['cut'], (size, lang, x, y, got)
+                assert (got['last'] <= got['edge'] + .5 or size[1] < 350) and not got['cut'] and not p.page.evaluate(out), (size, lang, x, y, got, p.page.evaluate(out))
                 p.page.keyboard.press('Escape')
             assert len(seen) == 1, (size, lang, seen)
             if not lab:
@@ -435,6 +442,11 @@ def nothing_moves(new):
             assert not over, (size, lang, over)
             split = p.page.evaluate("()=>[...document.querySelectorAll('#lab .cost')].filter(c=>c.querySelector('svg')&&c.getBoundingClientRect().height>24).map(c=>c.textContent)")
             assert not split, (size, lang, 'an icon over its number', split)
+            for kind in ('gun', 'pulse', 'missile', 'cryo', 'radar', 'rail'):
+                p.page.keyboard.press(str(1 + ['gun', 'pulse', 'missile', 'cryo', 'radar', 'rail'].index(kind)))
+                expect(p.at('[data-do=cancel]')).to_be_visible()
+                assert not p.page.evaluate(out), (size, lang, kind, p.page.evaluate(out))
+                p.page.keyboard.press('Escape')
             if lab:
                 for kind in ('gun', 'pulse', 'missile', 'cryo', 'radar', 'rail'):
                     p.press(f'[data-kind={kind}]')

@@ -129,8 +129,9 @@ function facts(u,next){
 function nextStats(u){ // The next level, with the boosts this turret already has.
   const n=R.stats(s,u,u.level+1,null);n.dmg*=1+(u.boost??0);n.cd*=u.st.cd/R.stats(s,u).cd;return n
 }
-const needs=u=>{const a=R.TURRETS[u.kind].ammo;return a?t(`${N.ammoNames()[a]} 연구 ${R.SPEC_TECH}단계`,`${N.ammoNames()[a]} Lv ${R.SPEC_TECH}`):t(`연구 ${R.SPEC_TECH}단계`,`Any ammo Lv ${R.SPEC_TECH}`)}
-const locked=u=>t(`${needs(u)}부터 특화할 수 있어요`,`Specializations open with ${u.kind==='radar'?'any research':N.ammoNames()[R.TURRETS[u.kind].ammo]+' research'} at level ${R.SPEC_TECH}`)
+const studied=u=>{const a=R.TURRETS[u.kind].ammo;return a?s.tech[a]:Math.max(...Object.values(s.tech))} // The level that opens a specialization
+const needs=u=>{const a=R.TURRETS[u.kind].ammo,have=`${studied(u)}/${R.SPEC_TECH}`;return a?t(`${N.ammoNames()[a]} 연구 ${have}`,`${N.ammoNames()[a]} Lv ${have}`):t(`아무 연구 ${have}`,`Any ammo Lv ${have}`)}
+const locked=u=>{const a=R.TURRETS[u.kind].ammo,name=a&&N.ammoNames()[a];return t(`${name??'아무'} 연구 ${R.SPEC_TECH}단계부터 특화할 수 있어요. 지금 ${studied(u)}단계예요`,`Specializations open with ${name??'any'} research at level ${R.SPEC_TECH}. It is at ${studied(u)} now`)}
 // The rows keep their places while a turret is built and upgraded, so that a second press never lands on another button.
 function infoHtml(){
   const u=chosen(),names=N.turretNames()
@@ -202,7 +203,7 @@ function refresh(){
   for(const b of $('shop').children)b.classList.toggle('poor',!b.disabled&&s.crystals<R.TURRETS[b.dataset.kind].cost)
   if(selling&&(!u?.ready||performance.now()>selling))selling=0
   const job=u&&R.pending(s,u),picking=Boolean(u||tool)
-  html('info',u?[lang,'u',u.id,u.level,u.spec,u.ready,u.off>0,job?.act,u.mode,selling,s.tech[R.TURRETS[u.kind].ammo],R.specOpen(s,u.kind),u.st.dmg,u.st.cd,u.st.aura].join():tool?[lang,'t',tool,hand,s.crystals>=R.TURRETS[tool].cost,cursor&&hand!=='mouse'&&R.canPlace(s,cursor.x,cursor.y)].join():[lang,'h',hint()].join(),infoHtml)
+  html('info',u?[lang,'u',u.id,u.level,u.spec,u.ready,u.off>0,job?.act,u.mode,selling,studied(u),u.st.dmg,u.st.cd,u.st.aura].join():tool?[lang,'t',tool,hand,s.crystals>=R.TURRETS[tool].cost,cursor&&hand!=='mouse'&&R.canPlace(s,cursor.x,cursor.y)].join():[lang,'h',hint()].join(),infoHtml)
   if(aside.classList.contains('picking')!==picking)quiet=performance.now()+350
   aside.classList.toggle('picking',picking);aside.classList.toggle('chosen',Boolean(u))
   if(u){
