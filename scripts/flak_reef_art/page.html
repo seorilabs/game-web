@@ -1,0 +1,100 @@
+<!doctype html><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import {T,base,head,creature,robot,missile,deck,stage,W,H} from './models.mjs'
+const TILT=Math.PI/3,OVER=2 // The camera looks down at 60 degrees. Pictures are taken twice as large, then shrunk.
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+function camera(w,h,cx,cz,lift=0){
+  const c=new T.OrthographicCamera(-w/2,w/2,h/2,-h/2,.1,80),d=30
+  c.position.set(cx,lift+Math.sin(TILT)*d,cz+Math.cos(TILT)*d);c.lookAt(cx,lift,cz);return c
+}
+function sheet(cols,rows,size,units,make,lift){
+  const out=Object.assign(document.createElement('canvas'),{width:cols*size,height:rows*size}),c=out.getContext('2d')
+  c.imageSmoothingQuality='high'
+  const {scene,sun}=stage(renderer),cam=camera(units,units,0,0,lift);renderer.setSize(size*OVER,size*OVER,false)
+  Object.assign(sun.shadow.camera,{left:-units*.7,right:units*.7,top:units*.7,bottom:-units*.7});sun.shadow.camera.updateProjectionMatrix()
+  for(let r=0;r<rows;r++)for(let q=0;q<cols;q++){
+    const model=make(q,r);scene.add(model);renderer.render(scene,cam);scene.remove(model)
+    model.traverse(o=>o.geometry?.dispose())
+    c.drawImage(renderer.domElement,q*size,r*size,size,size)
+  }
+  return out
+}
+const turned=(model,i,n)=>{model.rotation.y=-i/n*Math.PI*2;const g=new T.Group();g.add(model);return g}
+function clouds(){ // Seamless: the noise wraps every tile.
+  const size=768,out=Object.assign(document.createElement('canvas'),{width:size,height:size}),c=out.getContext('2d'),img=c.createImageData(size,size)
+  const hash=(x,y,n)=>{let h=(x%n+n)%n*374761393+((y%n+n)%n)*668265263+n*1447;h=(h^h>>>13)*1274126177;return ((h^h>>>16)>>>0)/4294967295}
+  const noise=(x,y,n)=>{x*=n;y*=n;const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g),h=(a,b)=>hash(a,b,n);return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v}
+  const fbm=(x,y,n)=>{let s=0,a=.5;for(let k=0;k<6;k++){s+=a*noise(x,y,n);n*=2;a*=.52}return s}
+  const stops=[[.0,'#0a2430'],[.34,'#12404c'],[.5,'#23666c'],[.62,'#5f9a8e'],[.74,'#c9b685'],[.9,'#f6dfae']].map(([t,h])=>[t,new T.Color(h).convertLinearToSRGB()])
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const u=x/size,v=y/size,a=fbm(u,v,3),b=fbm(u+.31,v+.7,4),d=fbm(u+a*.28,v+b*.34,3)
+    let t=Math.max(0,Math.min(.99,(d-.24)*1.62)),i=stops.findIndex(([q])=>q>t);if(i<1)i=stops.length-1
+    const [p,ca]=stops[i-1],[q,cb]=stops[i],k=(t-p)/(q-p),o=(y*size+x)*4
+    img.data[o]=(ca.r+(cb.r-ca.r)*k)*255;img.data[o+1]=(ca.g+(cb.g-ca.g)*k)*255;img.data[o+2]=(ca.b+(cb.b-ca.b)*k)*255;img.data[o+3]=255
+  }
+  c.putImageData(img,0,0);return out
+}
+function cover(){ // The same models seen from the edge of the deck, for the home card, the title and shared links.
+  const w=1200,h=630,{scene,sun}=stage(renderer),cam=new T.PerspectiveCamera(34,w/h,.1,120)
+  const sky=new T.CanvasTexture(clouds());sky.colorSpace=T.SRGBColorSpace;sky.wrapS=sky.wrapT=T.RepeatWrapping;sky.repeat.set(5,5)
+  const floor=new T.Mesh(new T.PlaneGeometry(160,160),new T.MeshBasicMaterial({map:sky,toneMapped:false}));floor.rotation.x=-Math.PI/2;floor.position.set(8,-7,0);scene.add(floor)
+  {
+    const b=Object.assign(document.createElement('canvas'),{width:w,height:h}),c=b.getContext('2d'),g=c.createLinearGradient(0,0,0,320)
+    for(const [t,color] of [[0,'#0b2a3d'],[.2,'#1d5a68'],[.36,'#7fa08c'],[.45,'#e9c48a'],[1,'#e9c48a']])g.addColorStop(t,color)
+    c.fillStyle=g;c.fillRect(0,0,w,h)
+    for(let i=0;i<90;i++){c.globalAlpha=.25+(i*37%60)/100;c.fillStyle='#e8fbff';c.fillRect(i*191%w,(i*i*7+i*53)%120,1.6,1.6)}
+    c.globalAlpha=1;const m=c.createRadialGradient(975,40,10,1010,70,150);m.addColorStop(0,'#fbe6bd');m.addColorStop(1,'#b9835c');c.fillStyle=m;c.beginPath();c.arc(1010,66,92,0,7);c.fill()
+    c.strokeStyle='#f6dcae';c.lineWidth=9;c.globalAlpha=.75;c.beginPath();c.ellipse(1010,66,160,26,-.32,-.35,Math.PI+.35);c.stroke();c.lineWidth=3;c.beginPath();c.ellipse(1010,66,182,33,-.32,-.35,Math.PI+.35);c.stroke()
+    c.globalCompositeOperation='soft-light';c.globalAlpha=.75;c.drawImage(clouds(),0,0,768,300,-200,-60,1700,290);c.globalCompositeOperation='source-over'
+    const q=c.createRadialGradient(600,235,10,600,235,430);q.addColorStop(0,'#fff0c8cc');q.addColorStop(1,'#ffdf9e00');c.globalAlpha=.55;c.fillStyle=q;c.fillRect(0,0,w,h)
+    const z=c.createLinearGradient(0,40,0,146);z.addColorStop(0,'#e9c48a00');z.addColorStop(.97,'#e9c48a');c.globalAlpha=1;c.fillStyle=z;c.fillRect(0,40,w,h)
+    const t=new T.CanvasTexture(b);t.colorSpace=T.SRGBColorSpace;scene.background=t
+  }
+  scene.fog=new T.Fog('#e9c48a',17,58)
+  sun.color.set('#ffd29a');sun.intensity=3.2;sun.position.set(-3,11,-7);sun.target.position.set(8,0,4);Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,far:50});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096)
+  scene.add(deck(0,false))
+  const put=(model,x,y,z,a=0,s=1,roll=0)=>{const g=new T.Group();model.rotation.y=-a;model.rotation.x=roll;g.add(model);g.position.set(x,y,z);g.scale.setScalar(s);scene.add(g);return g}
+  const aim=(kind,stage,x,z,u,v)=>{put(base(stage),x,0,z);put(head(kind,stage),x,0,z,Math.atan2(v-z,u-x))}
+  const whale=[7.7,2.3,1.9]
+  put(creature('whale',.2),...whale,2.66,1.75,.1)
+  aim('gun',2,5,5,7.3,2.7);aim('missile',2,7,5,7.5,2.5);aim('rail',2,9,5,7.9,2.5);aim('cryo',1,10,6,6,2);aim('pulse',2,4,6,0,0);aim('radar',1,11,5,14,3);aim('gun',1,3,5,4.4,3.4);aim('missile',1,12,6,10,3);aim('gun',2,8,6,10.2,3.4);aim('pulse',1,11,2,0,0);aim('rail',1,2,3,5,4)
+  for(const [kind,p,x,y,z,a,s] of [['ray',.1,4.5,1.2,3.5,.5,1.25],['ray',.5,3.3,1.6,2.3,.35,1.2],['ray',.8,10.3,1.15,3.7,2.9,1.25],['ray',.3,11.7,1.7,1.6,2.75,1.2],['ray',.6,1.7,1.9,1.1,.3,1.2],['jelly',.3,5.9,1.0,4.0,1.6,1.15],['needle',.2,9.6,.95,4.15,2.7,1.2],['needle',.7,11.2,1.1,3.9,2.9,1.2],['shell',.2,12.9,1.2,2.4,2.8,1.35],['squid',.4,2.3,1.1,3.9,.2,1.2],['jelly',.7,13.6,2,0,2.6,1.3],['ray',.2,6.1,3.2,-2.4,1.1,1.2],['ray',.7,9.9,3.5,-3.2,2,1.2]])put(creature(kind,p),x,y,z,a,s)
+  put(robot(1),6.15,.75,5.7,-.7,1.15)
+  const beam=(a,b,r,color,power=1)=>{const p=new T.Vector3(...a),q=new T.Vector3(...b),m=new T.Mesh(new T.CylinderGeometry(r,r,p.distanceTo(q),10),new T.MeshBasicMaterial({color,toneMapped:false,fog:false,transparent:true,opacity:power,blending:T.AdditiveBlending,depthWrite:false}));m.position.copy(p).lerp(q,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),q.sub(p).normalize());scene.add(m)}
+  const flare=(x,y,z,size,color)=>{const c=Object.assign(document.createElement('canvas'),{width:128,height:128}),k=c.getContext('2d'),g=k.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#fff');g.addColorStop(.22,color);g.addColorStop(1,color+'00');k.fillStyle=g;k.fillRect(0,0,128,128);const m=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),blending:T.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false}));m.position.set(x,y,z);m.scale.setScalar(size);scene.add(m)}
+  beam([8.75,.48,4.3],[7.75,1.75,2.5],.03,'#ffffff');beam([8.75,.48,4.3],[7.75,1.75,2.5],.08,'#3f86ff',.8);flare(7.75,1.75,2.55,1.5,'#6aa8ff')
+  for(const t of [.1,.42,.7])beam([5.4+1.75*t,.5+1.35*t,4.5-2.1*t],[5.4+1.75*(t+.13),.5+1.35*(t+.13),4.5-2.1*(t+.13)],.026,'#ffb648')
+  flare(5.5,.52,4.45,.75,'#ffb340');flare(6.95,1.65,2.75,1.1,'#ff9a3c');flare(8.35,.5,5.55,.6,'#ffb340');flare(6.2,.6,5.45,.55,'#8fe3ff')
+  for(const [x,y,z] of [[6.9,1.05,3.9],[7.35,1.3,3.5]]){const m=put(missile(),x,y,z,-1.25,1.3);m.children[0].rotation.z=.5;for(let i=1;i<8;i++)flare(x-.03*i,y-.085*i,z+.1*i,.3-.015*i,i<2?'#ffb35a':'#8a7f74')}
+  cam.position.set(7.1,4.1,12.3);cam.lookAt(7.5,1.25,2.6);renderer.setPixelRatio(1);renderer.setSize(w*2,h*2,false);renderer.render(scene,cam)
+  const out=Object.assign(document.createElement('canvas'),{width:w,height:h}),c=out.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(renderer.domElement,0,0,w,h);return out
+}
+const size={ray:[96,1.2],needle:[88,1.1],jelly:[104,1.3],polyp:[72,1.3],shell:[96,1.15],squid:[96,1.15],eel:[96,1.25],lantern:[104,1.3],whale:[208,2.9]}
+window.bake=(name,quality=.8)=>{
+  const [what,a,b]=name.split('-')
+  let out
+  if(what==='base')out=sheet(3,1,128,1.6,q=>base(q),.3)
+  if(what==='head')out=sheet(a==='pulse'?1:24,3,128,1.6,(q,r)=>turned(head(a,r),q,24),.3)
+  if(what==='foe')out=sheet(6,16,...size[a],(q,r)=>turned(creature(a,q/6),r,16),0)
+  if(what==='robot')out=sheet(16,2,72,.9,(q,r)=>turned(robot(r),q,16),0)
+  if(what==='missile')out=sheet(24,1,48,.6,q=>turned(missile(),q,24),0)
+  if(what==='clouds')out=clouds()
+  if(what==='cover')out=cover()
+  if(what==='deck'){
+    const tall=b==='tall',cols=tall?H:W,rows=tall?W:H,px=96,w=cols+1,h=(rows+1)*Math.sin(TILT)+.9
+    const {scene,sun}=stage(renderer),model=deck(+a,tall);scene.add(model)
+    sun.position.set(cols/2-9,18,rows/2-6);sun.target.position.set(cols/2,0,rows/2)
+    Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,far:60});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096)
+    // The picture's middle is the deck's middle, shifted down a little to show the front wall.
+    const cam=camera(w,h,(cols-1)/2,(rows-1)/2,-.12)
+    renderer.setPixelRatio(1);renderer.setSize(Math.round(w*px*1.5),Math.round(h*px*1.5),false);renderer.render(scene,cam)
+    out=Object.assign(document.createElement('canvas'),{width:Math.round(w*px),height:Math.round(h*px)});const c=out.getContext('2d');c.imageSmoothingQuality='high'
+    c.drawImage(renderer.domElement,0,0,out.width,out.height)
+  }
+  return out.toDataURL('image/webp',quality)
+}
+window.ready=true
+</script>
