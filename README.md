@@ -2,6 +2,16 @@
 
 [엄마한테 가자](https://game.seorilabs.com/play/duckling-crossing/)는 UTC 자정마다 세 연못이 열리는 웹 퍼즐이다. 다리의 회전 표시를 눌러 아래 아기 오리부터 위 엄마 오리까지 한 줄로 잇는다. 같은 날짜는 같은 퍼즐을 제공한다. 진행과 기록은 그 브라우저에만 저장한다.
 
+## 플랙 리프
+
+[플랙 리프](https://game.seorilabs.com/ko/play/flak-reef/)와 [Flak Reef](https://game.seorilabs.com/play/flak-reef/)는 정비 로봇으로 포탑을 짓고 하늘바다 떼를 30웨이브 동안 막는 터렛 디펜스다. 갑판 세 곳과 난이도 세 가지가 있다. 포탑 여섯 종을 세 단계까지 강화한 뒤 특화를 둘 중 하나 고르고, 가스로 탄 종류별 공격력을 연구한다. 특화는 그 탄의 연구가 3단계일 때 열린다. 소형에는 파동, 대형에는 미사일이 잘 듣고, 은신한 적은 레이더 안에서만 맞는다. 30웨이브를 막으면 끝없는 웨이브로 이어진다.
+
+마우스는 포탑을 고르고 칸을 누르면 바로 짓는다. 터치는 자리를 고른 뒤 ‘여기에 짓기’나 같은 칸을 다시 누른다. 키보드는 1~6으로 포탑, 방향키와 Enter로 칸, N으로 웨이브 시작이고 나머지는 메뉴의 ‘키보드’에 있다. 진행 중인 판, 기록과 설정은 현재 브라우저의 `seori:flak-reef:v1`에 저장한다. 웨이브 도중에 나가면 그 웨이브를 시작하기 직전으로 돌아간다. 지면 그 웨이브에 수정을 쓰기 전이나 최대 세 웨이브 전으로 돌아갈 수 있다.
+
+규칙은 `src/flak-reef/rules.mjs`, 그리기는 `view.mjs`, 화면과 입력은 `game.mjs`에 있다. 숫자를 바꾸면 `node tests/flak_reef_sim.mjs 8 <갑판 0~2> <easy|normal|hard>`로 전략별 승률을 다시 잰다. 그림은 `scripts/flak_reef_art/`의 three.js 모형을 구운 WebP다. 다시 구우려면 저장소 밖에 three 0.180.0을 설치하고 `THREE=<폴더>/node_modules/three node scripts/flak_reef_art/bake.mjs [이름]`을 실행한다. 공유 그림은 `cover.webp`에서 만들었으므로 `scripts/share.py`를 쓰지 않는다.
+
+검수할 때는 `node --test tests/flak-reef.test.mjs tests/build.test.mjs`를 실행한다. 빌드한 사이트를 띄우고 `python3 tests/flak_reef_browser.py chromium`과 `webkit`을 나란히 실행한다. 여정 이름을 덧붙이면 그것만 실행한다. 홈 연결은 `tests/site_browser.py --game flak-reef`로 확인한다. [설계와 난이도 근거](docs/design/2027-01-02-flak-reef/design.md)를 함께 본다.
+
 ## 창문 너머
 
 [창문 너머](https://game.seorilabs.com/ko/play/clear-skies/)와 [Clear Skies](https://game.seorilabs.com/play/clear-skies/)는 세 가지 배치의 창문을 시간제한 없이 닦는 게임이다. 새똥에는 비누와 물을 모두 뿌려 스펀지로 문지른다. 낙엽은 물로 흘려보내고 먼지는 비누나 물로 적셔 닦는다. 새똥과 낙엽이 모두 사라지고 먼지를 94% 이상 닦으면 청소 전후를 비교하거나 다음 창으로 넘어갈 수 있다.
@@ -107,7 +117,7 @@ npx esbuild entry.mjs --bundle --minify --format=esm --legal-comments=none \
 
 ## 방문 통계
 
-페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻고, 여우불 미궁은 멈춤 창 안에서, 흔들 나무탑은 시작 화면과 메뉴에서 묻는다. 보드게임은 상대를 고르는 화면과 대국 중 메뉴에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
+페이지 맨 아래에서 허용한 방문만 Google Analytics 4로 센다. 데뷔 옷장, 도마뱀 옷장, 고양이 의상실은 화면 전체를 쓰므로 내 작업실(내 고양이들)과 완성 창 안에서 묻고, 여우불 미궁은 멈춤 창 안에서, 흔들 나무탑과 플랙 리프는 시작 화면과 메뉴에서 묻는다. 보드게임은 상대를 고르는 화면과 대국 중 메뉴에서 묻는다. 허용하기 전과 거절, 철회한 뒤에는 아무것도 보내지 않고, 광고 기능은 끈다. [개인정보 처리방침](https://www.seorilabs.com/privacy/)에 적힌 방식과 같다. `game.seorilabs.com`이 아닌 주소에서는 허용해도 보내지 않는다. 코드는 `assets/stats.mjs`에 있다.
 
 ## 개발과 검증
 
@@ -127,6 +137,7 @@ python3 tests/lizard_browser.py
 python3 tests/foxfire_browser.py
 python3 tests/cannon_crest_browser.py
 python3 tests/timber_browser.py
+python3 tests/flak_reef_browser.py
 ```
 
 환경 변수 `GAME_ORIGIN`으로 검사 주소를 바꾼다. `QA_SHOTS`에 기존 임시 폴더를 지정하면 검수용 화면을 저장한다. 격리된 창에서 공유 API와 클립보드 성공, 취소와 오류를 모의하고 실제 PNG 다운로드도 확인한다. 개인 계정에 메시지를 보내지 않는다.

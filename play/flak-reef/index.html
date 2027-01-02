@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="Flak Reef - Turret Defense Game | Seori Arcade">플랙 리프 - 터렛 디펜스 게임 | Seori Arcade</title>
+<meta name="description" content="정비 로봇으로 포탑을 짓고 하늘바다 떼를 격추하는 무료 터렛 디펜스. 포탑 6종과 특화 12가지, 공격력 연구로 갑판 세 곳에서 30웨이브를 막으세요." data-en="Send robots to build turrets and shoot down the sky-sea swarm. Mix 6 turrets, 12 specializations and weapon research to hold three decks for 30 waves.">
+<meta name="theme-color" content="#0a1c27">
+<link rel="icon" href="../../assets/mark.svg">
+<link rel="stylesheet" href="../../assets/flak-reef/game.css">
+</head>
+<body>
+<main id="board">
+<section id="title">
+  <div class="bar"><a class="brand" href="../../">‹ Seori Arcade</a><span id="langHome"><button id="language" type="button" lang="en" data-en="한국어">English</button></span></div>
+  <div class="hero">
+    <h1 data-en="Flak Reef">플랙 리프</h1>
+    <p data-en="A sky-sea swarm is drawn to your refinery. Send robots to build turrets and hold the deck for 30 waves.">하늘바다 떼가 정제로의 열을 따라 몰려와요. 로봇으로 포탑을 짓고 30웨이브 동안 갑판을 지키세요.</p>
+  </div>
+  <div class="setup">
+    <button id="resume" class="action" type="button" hidden></button>
+    <div id="maps" role="radiogroup"></div>
+    <div id="levels" role="radiogroup"></div>
+    <button id="begin" class="action" type="button"></button>
+    <p id="warn" role="status"></p>
+  </div>
+  <div id="privacy"></div>
+</section>
+<section id="play" hidden>
+  <header>
+    <button id="menu" type="button"><svg viewBox="0 0 24 24"><path d="M4 6H20M4 12H20M4 18H20"/></svg></button>
+    <div class="stat" id="waveStat"><span data-en="Wave">웨이브</span><b id="wave"></b></div>
+    <div class="stat" id="coreStat"><svg viewBox="0 0 24 24"><path d="M12 2 21 6V12Q20 19 12 22 4 19 3 12V6Z"/></svg><b id="core"></b></div>
+    <div class="stat" id="crystalStat"><svg viewBox="0 0 24 24"><path d="M12 2 19 9 12 22 5 9ZM5 9H19M12 2V22"/></svg><b id="crystals"></b></div>
+    <div class="stat" id="gasStat"><svg viewBox="0 0 24 24"><path d="M12 2Q20 12 19 16A7 7 0 0 1 5 16Q4 12 12 2Z"/></svg><b id="gas"></b></div>
+    <span class="gap"></span>
+    <button id="speed" type="button"></button>
+    <button id="pause" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5V19M16 5V19"/></svg></button>
+  </header>
+  <div id="stage">
+    <canvas id="scene" tabindex="0" role="application"></canvas>
+    <p id="halt" hidden data-en="Paused · you can still give orders">멈춤 · 명령은 내릴 수 있어요</p>
+    <p id="notice" role="status" aria-live="polite"></p>
+  </div>
+  <aside>
+    <div id="next"><div id="nextText"></div><button id="launch" class="action" type="button"><b></b><small></small></button></div>
+    <div id="tabs" role="tablist"><button id="tabBuild" type="button" role="tab" aria-controls="yard" data-en="Build">건설</button><button id="tabLab" type="button" role="tab" aria-controls="lab"><span data-en="Research">연구</span> <i id="labDot" hidden></i></button></div>
+    <div id="yard"><div id="shop"></div><div id="info"></div></div>
+    <div id="lab"></div>
+  </aside>
+</section>
+</main>
+<dialog id="panel" aria-labelledby="panelTitle"><div id="panelBody"></div><div id="panelExtra"></div></dialog>
+<script type="module" src="../../src/flak-reef/game.mjs"></script>
+</body>
+</html>
