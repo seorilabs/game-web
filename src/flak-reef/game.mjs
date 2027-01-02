@@ -28,7 +28,7 @@ function turretPic(kind,size,level=1){
 const foePic=(kind,size)=>pic('foe-'+kind,6,16,1,1,size)
 const GEM='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 19 9 12 22 5 9ZM5 9H19"/></svg>',GAS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2Q20 12 19 16A7 7 0 0 1 5 16Q4 12 12 2Z"/></svg>'
 const cost=(crystals,gas=0)=>`<span class="cost">${crystals?`${GEM}<span>${crystals}</span>`:''}${gas?` ${GAS}<span>${gas}</span>`:''}</span>`
-const num=n=>n>=100?Math.round(n):Math.round(n*10)/10
+const num=n=>n>=10?Math.round(n):Math.round(n*10)/10
 
 function notify(text,bad=false,time=2600){
   const n=$('notice');put(n,text);n.className=bad?'bad':'';noticeEnd=performance.now()+time
@@ -117,7 +117,7 @@ const versus=ammo=>{
 const button=(act,label,more='',cls='')=>`<button type="button" data-do="${act}" class="${cls}" ${more}>${label}</button>`
 function facts(u,next){
   const a=u.st,b=next,out=[]
-  const fact=(name,x,y,unit='',cls='')=>out.push(`<span class="${cls}">${name}<b>${x}${y!==undefined&&y!==x?` <u>→ ${y}</u>`:''}${unit}</b></span>`)
+  const fact=(name,x,y,unit='',cls='')=>out.push(`<span class="${cls}">${name}<b>${x}${y!==undefined&&y!==x?`<u>→${y}</u>`:''}${unit}</b></span>`)
   if(u.kind!=='radar'){fact(t('피해','Damage'),num(a.dmg),b?num(b.dmg):undefined);fact(t('초당 발사','Shots/s'),num(1/a.cd),b?num(1/b.cd):undefined,'',a.slow?'rate':'')}
   else fact(t('공격력 보너스','Damage bonus'),Math.round(a.aura*100),b?Math.round(b.aura*100):undefined,'%')
   fact(t('사거리','Range'),num(a.range),b?num(b.range):undefined)
@@ -140,7 +140,7 @@ function infoHtml(){
     else if(u.ready&&u.level<3)up=button('up',`${t('강화','Upgrade')} ${cost(R.upCost(u))}`,'','action')
     else if(u.level===3)up=R.TURRETS[u.kind].specs.map((k,i)=>button('spec-'+k,`<kbd>${'QE'[i]}</kbd><span>${specs[k]} ${cost(R.upCost(u),R.upGas(u))}</span><small>${notes[k]}</small>`,`aria-keyshortcuts="${'QE'[i]}"`)).join('')
     const aim=!u.ready||u.kind==='pulse'||u.kind==='radar'||u.spec==='fog'?'':button('mode',`<small>${t('먼저 쏠 적','Target')}</small>${N.modeNames()[u.mode]}`)
-    const away=button('sell',u.ready?`<small>${selling?t('한 번 더','Press again'):t('철거','Sell')}</small><span id="refund"></span>`:t('취소하고 전부 돌려받기','Cancel for a full refund'),'',selling?'sure':'')
+    const away=button('sell',u.ready?`<small>${selling?t('한 번 더','Again?'):t('철거','Sell')}</small><span id="refund"></span>`:t('취소하고 전부 돌려받기','Cancel for a full refund'),'',selling?'sure':'')
     return title+facts(u,u.ready&&u.level<3&&!busy?nextStats(u):null)+`<div class="row up">${up}</div><div class="row fixed${aim?'':' wide'}">${aim}${away}${button('close',t('닫기','Close'))}</div>`
   }
   if(tool){
@@ -210,7 +210,7 @@ function refresh(){
   html('lab',[lang,Object.values(s.tech),s.miner,s.robots.length].join(),labHtml)
   const able={...Object.fromEntries(R.AMMO.map(a=>['tech-'+a,s.tech[a]<R.TECH&&s.gas>=R.techCost(s.tech[a])])),
     mine:s.miner<R.MINER.length&&s.crystals>=R.MINER[s.miner][0],robot:s.robots.length<=R.ROBOTS.length&&s.crystals>=R.ROBOTS[s.robots.length-1]}
-  for(const b of $('lab').children)b.disabled=!able[b.dataset.do]
+  for(const b of $('lab').children)b.disabled=!loaded||!able[b.dataset.do]
   $('labDot').hidden=lab==='lab'||!R.AMMO.some(a=>able['tech-'+a])
   if(noticeEnd&&performance.now()>noticeEnd){$('notice').classList.add('off');noticeEnd=0}
 }
@@ -345,7 +345,7 @@ function drain(){
     view.effect(e,reduced())
     audio.play(e.type==='kill'?e.kind==='whale'?'whale':'kill':e.type==='wave'?R.waveOf(e.n).some(([k])=>k==='whale')?'boss':'wave':SOUND[e.type])
     if(e.type==='zap')notify(t('포탑이 감전됐어요. 로봇이 고치러 가요.','A turret is down. A robot is on its way.'))
-    if(e.type==='wave')keep(R.pack({...s,crystals:s.crystals-e.bonus,timer:e.timer})) // Leaving comes back to the moment before the start, without the bonus for it.
+    if(e.type==='wave')keep(R.pack({...s,crystals:s.crystals-e.bonus,timer:e.timer>0?e.timer:null})) // Leaving comes back to the moment before the start, without the bonus for it.
     if(e.type==='leak'&&s.core&&performance.now()>leakEnd){leakEnd=performance.now()+1500;notify(t(`정제로가 공격받았어요. 내구도 ${s.core}`,`The refinery was hit. ${s.core} left`))}
     if(e.type==='done')dirty=true
     if(e.type==='clear'){
@@ -445,5 +445,5 @@ language(()=>{
   drawTitle();put($('notice'),'')
   if(s){if(panel.open){panel.dataset.kind==='menu'?menu():result(panel.dataset.kind==='won');$('language').focus()}refresh()}
 })
-view.ready().then(()=>{loaded=true;if(play())put($('notice'),'')},()=>{failed=true;if(play())leave();drawTitle()})
+view.ready().then(()=>{loaded=true;if(play())put($('notice'),'')},()=>{failed=true;if(panel.open){closing='leave';panel.close()}else if(play())leave();drawTitle()})
 requestAnimationFrame(frame)

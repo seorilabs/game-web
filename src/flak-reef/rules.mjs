@@ -8,7 +8,7 @@ export const AMMO=['shot','blast','wave']
 
 // Every route ends at the refinery. calm scales the creatures' health, because short routes are harder to hold. Gates open off the deck, at x=-1 or x=16.
 export const MAPS=[
-  {id:'dawn',calm:.84,core:[14,8],rocks:[[7,6],[11,0],[0,6],[6,9]],routes:[
+  {id:'dawn',calm:.88,core:[14,8],rocks:[[7,6],[11,0],[0,6],[6,9]],routes:[
     [[-1,1],[13,1],[13,4],[2,4],[2,8],[14,8]]]},
   {id:'spiral',calm:1.07,core:[8,5],rocks:[[0,0],[15,5],[0,9],[12,4]],routes:[
     [[-1,1],[13,1],[13,8],[2,8],[2,3],[10,3],[10,6],[5,6],[5,5],[8,5]]]},
@@ -45,7 +45,7 @@ export const FOES={
   lantern:{size:2,hp:3.4,speed:1.05,bite:2,pay:3.4,r:.42},
   whale:{size:2,hp:46,speed:.58,bite:10,pay:22,r:.95,armor:1.3,boss:true}
 }
-export const LEVELS={easy:{hp:.47,core:30},normal:{hp:1,core:20},hard:{hp:1.3,core:15}}
+export const LEVELS={easy:{hp:.4,core:30},normal:{hp:1,core:20},hard:{hp:1.3,core:15}}
 
 // The thirty waves: [creature, how many, seconds between them, seconds before the first].
 const PLAN=[
@@ -87,7 +87,7 @@ export const waveOf=n=>n<WAVES?PLAN[n]:ENDLESS[(n-WAVES)%ENDLESS.length]
 export const firstOf=kind=>PLAN.findIndex(wave=>wave.some(([k])=>k===kind))
 export const healthOf=(n,level='normal')=>{
   const late=Math.max(0,n-WAVES+1)
-  return 21*(1+n*.19)*1.1**n*1.07**late*LEVELS[level].hp
+  return 21*(1+n*.19)*1.11**n*1.07**late*LEVELS[level].hp
 }
 export const armorOf=(kind,n)=>FOES[kind].armor?FOES[kind].armor*(2+Math.max(0,n-5)*.55):0
 const purse=n=>62+n*13
@@ -96,7 +96,7 @@ export const gasPay=n=>3+Math.floor(n/5)+((n+1)%10?0:8)
 export const MINER=[[110,16],[170,20],[250,26],[350,34],[480,44]] // price, extra crystals after every wave
 export const ROBOTS=[160,340]
 export const THAW=.7 // Seconds after a freeze before the same creature can freeze again, so many cryo turrets do not hold a swarm for good.
-export const TECH=10,BOOST=.2 // Research levels, and what each adds to the damage.
+export const TECH=10,BOOST=.33 // Research levels, and what each adds to the damage.
 export const techCost=level=>4+level*2
 const COUNTDOWN=25
 

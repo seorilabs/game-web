@@ -50,10 +50,12 @@ class Player:
 
     def plate(self, x, y):
         # Where the game draws a plate, from the game's own view.
-        spot = self.page.evaluate("""async([x,y])=>{const {makeView}=await import('/src/flak-reef/view.mjs'),c=document.querySelector('#scene'),v=makeView(c);v.resize()
+        return self.plates([(x, y)])[0]
+
+    def plates(self, places):
+        return self.page.evaluate("""async places=>{const {makeView}=await import('/src/flak-reef/view.mjs'),c=document.querySelector('#scene'),v=makeView(c);v.resize()
           await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(f))) // The game draws again first.
-          const r=c.getBoundingClientRect(),p=v.spot(x,y);return [r.left+p.x,r.top+p.y]}""", [x, y])
-        return spot
+          const r=c.getBoundingClientRect();return places.map(([x,y])=>{const p=v.spot(x,y);return [r.left+p.x,r.top+p.y]})}""", places)
 
     def deck(self, x, y):
         spot = self.plate(x, y)
@@ -151,7 +153,7 @@ def touch_build(new):
     gas = p.number('#gas')
     p.press('[data-do=tech-blast]')
     assert p.number('#gas') == gas-4
-    expect(p.at('[data-do=tech-blast]')).to_contain_text('+20%')
+    expect(p.at('[data-do=tech-blast]')).to_contain_text('+33%')
     p.press('[data-do=mine]')
     p.press('[data-do=robot]')
     p.snap('touch-lab')
@@ -190,7 +192,7 @@ def keys_only(new):
     p.page.keyboard.press('t')
     expect(p.at('[data-do=mode]')).to_contain_text('Strongest')
     p.page.keyboard.press('x')
-    expect(p.at('[data-do=sell]')).to_contain_text('again')
+    expect(p.at('[data-do=sell]')).to_contain_text('Again')
     assert len(p.saved()['run']['turrets']) == 3
     p.page.keyboard.press('x')
     assert len(p.saved()['run']['turrets']) == 2
@@ -382,23 +384,25 @@ def nothing_moves(new):
     """Every panel of every turret keeps its rows in place and on screen, and the header keeps its buttons at any width."""
     run = ("s.wave=29;s.timer=20;s.crystals=9990;s.gas=990;s.tech={shot:10,blast:10,wave:10};const K=['gun','pulse','missile','cryo','radar','rail'];"
            "K.forEach((k,i)=>{put(k,3+i,2,1);put(k,3+i,3,2);put(k,3+i,0,3);put(k,3+i,7,4,R.TURRETS[k].specs[i%2])})")
+    mild = run.replace('{shot:10,blast:10,wave:10}', '{shot:6,blast:6,wave:6}')
     rows = """()=>{const info=document.querySelector('#info').getBoundingClientRect(),y=q=>{const e=document.querySelector('#info '+q);return e?Math.round(e.getBoundingClientRect().top):0}
-      const last=document.querySelector('#info .row:last-child').getBoundingClientRect(),cut=[...document.querySelectorAll('#info button,#info .facts b')].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent)
+      const last=document.querySelector('#info .row:last-child').getBoundingClientRect(),cut=[...document.querySelectorAll('#info button,#info .facts,#info .facts b,#lab button')].filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent)
       return {rows:[y('.row.up'),y('.row.fixed')],last:last.bottom,edge:Math.min(info.bottom,innerHeight),cut}}"""
-    for size in [(320, 568), (360, 640), (390, 844), (844, 390), (740, 360), (1280, 720), (1440, 900), (1920, 1080)]:
+    for size in [(320, 568), (360, 640), (390, 844), (844, 390), (740, 360), (1024, 600), (1366, 641), (1280, 720), (1440, 900), (1920, 1080)]:
         for lang in ('ko', 'en'):
-            p = new(size=size, lang=lang).open(run)
+            p = new(size=size, lang=lang).open(run if lang == 'ko' else mild)
             p.press('#resume')
             seen, lab = set(), p.at('#lab').bounding_box() if size[0] > 1000 else None
-            for x in range(3, 9):
-                for y in (2, 3, 0, 7):
-                    p.page.evaluate("([x,y])=>{document.querySelector('#scene').focus()}", [x, y])
-                    p.deck(x, y)
-                    expect(p.at('[data-do=close]')).to_be_visible()
-                    got = p.page.evaluate(rows)
-                    seen.add(tuple(got['rows']))
-                    assert got['last'] <= got['edge'] + .5 and not got['cut'], (size, lang, x, y, got)
-                    p.page.keyboard.press('Escape')
+            places = [(x, y) for x in range(3, 9) for y in (2, 3, 0, 7)]
+            for (x, y), spot in zip(places, p.plates(places)):
+                p.page.mouse.click(*spot)
+                expect(p.at('[data-do=close]')).to_be_visible()
+                got = p.page.evaluate(rows)
+                seen.add(tuple(got['rows']))
+                p.page.keyboard.press('x')
+                assert p.page.evaluate(rows)['last'] == got['last'], (size, lang, x, y, 'the armed sale')
+                assert got['last'] <= got['edge'] + .5 and not got['cut'], (size, lang, x, y, got)
+                p.page.keyboard.press('Escape')
             assert len(seen) == 1, (size, lang, seen)
             if lab:
                 for kind in ('gun', 'pulse', 'missile', 'cryo', 'radar', 'rail'):
@@ -408,10 +412,24 @@ def nothing_moves(new):
                     assert button['y'] + button['height'] <= box['y'] + box['height'], (size, lang, kind)
                     p.page.keyboard.press('Escape')
             p.context.close()
+    # Cryo has four numbers, and research and a radar give them decimals.
+    for size in [(320, 568), (844, 390), (1280, 720), (1920, 1080)]:
+        p = new(size=size)
+        for level in (0, 1, 3, 5, 8):
+            p.open("s.wave=20;s.crystals=900;s.tech.shot=%d;put('cryo',5,2,1);put('cryo',6,2,2);put('cryo',5,3,3);put('radar',6,3,3)" % level)
+            p.press('#resume')
+            places = [(5, 2), (6, 2), (5, 3)]
+            for (x, y), spot in zip(places, p.plates(places)):
+                p.page.mouse.click(*spot)
+                expect(p.at('#info')).to_contain_text('Slow')
+                over = p.page.evaluate("()=>{const f=document.querySelector('.facts');return Math.max(...[...f.querySelectorAll('b')].map(b=>{const r=document.createRange();r.selectNodeContents(b);return r.getBoundingClientRect().right}))-f.getBoundingClientRect().right}")
+                assert over <= .5, (size, level, x, y, over, p.at('.facts').inner_text())
+                p.page.keyboard.press('Escape')
+        p.context.close()
     p = new(lang='en').open(run)
     p.press('#resume')
-    for height in (360, 620, 956):
-        for width in [*range(568 if height < 500 else 320, 1000, 12), 428 + 240 * (height < 500), 430 + 237 * (height < 500)]:
+    for height in (360, 560, 620, 956):
+        for width in [*range(568 if height < 600 else 320, 1000, 12), 428 + 240 * (height < 600), 430 + 237 * (height < 600)]:
             p.page.set_viewport_size({'width': width, 'height': height})
             bad = p.page.evaluate("""()=>{const all=[...document.querySelector('header').children].filter(e=>!e.hidden&&e.getBoundingClientRect().width),out=[]
               const edge=document.querySelector('header').getBoundingClientRect().right;let end=0
@@ -500,7 +518,7 @@ def sizes(new):
 def announced(new):
     """The creatures of every wave fit where they are announced, and the hint is there on every screen.
     On the lowest one, 568x320, the shop comes first and the hint is below it."""
-    for size in [(320, 568), (360, 740), (390, 844), (844, 390), (568, 320), (1280, 720)]:
+    for size in [(320, 568), (360, 740), (390, 844), (844, 390), (740, 360), (667, 375), (568, 320), (1366, 625), (1280, 720)]:
         for lang in ('en', 'ko'):
             p = new(size=size, lang=lang)
             for wave in (2, 8, 19, 24, 29):
@@ -546,15 +564,30 @@ def trouble(new):
     p, late = new(), []
     p.page.route('**/foe-whale.webp', lambda route: late.append(route))
     p.page.goto(ORIGIN+GAME, wait_until='commit')
+    expect(p.at('#maps [aria-checked=true]')).to_be_visible()
     p.press('#begin')
     for key in ('1', 'ArrowRight', 'Enter', 'n'):
         p.page.keyboard.press(key)
     p.deck(5, 2)
     expect(p.at('#launch')).to_be_disabled()
+    expect(p.at('[data-do=mine]')).to_be_disabled()
     expect(p.at('#notice')).to_contain_text('Loading')
     assert p.number('#crystals') == 220
     late[0].continue_()
     expect(p.at('#launch')).to_be_enabled()
+    p.context.close()
+
+    # A picture that fails behind the open menu closes it, and nothing can be started.
+    p, late = new(), []
+    p.page.route('**/foe-whale.webp', lambda route: late.append(route))
+    p.page.goto(ORIGIN+GAME, wait_until='commit')
+    expect(p.at('#maps [aria-checked=true]')).to_be_visible()
+    p.press('#begin')
+    p.press('#menu')
+    late[0].abort()
+    expect(p.at('#title')).to_be_visible()
+    expect(p.at('#panel')).to_be_hidden()
+    expect(p.at('#begin')).to_be_disabled()
     p.context.close()
 
     # The deck picture can fail alone: plain plates stand in for it, without a storm of requests.
